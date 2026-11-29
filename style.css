@@ -281,7 +281,12 @@ button.drow:active { background: color-mix(in srgb, var(--acc) 8%, transparent);
 .low .rem strong { color: var(--warn); }
 .over .rem strong { color: var(--bad); }
 .rem small { display: block; color: var(--mute); font-size: 12px; }
-.stu-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; max-width: 440px; }
+/* Дії в картці учня: групи з підписом зліва (Оплата / Учень / Батьки / Успіхи), вік і «Видалити» — окремим рядком */
+.stu-actions { display: flex; flex-direction: column; gap: 8px; width: min(500px, 100%); }
+.act-row { display: grid; grid-template-columns: 62px 1fr; align-items: start; gap: 10px; }
+.act-lbl { padding-top: 7px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--mute); }
+.act-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.act-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; margin-top: 2px; border-top: 1px dashed var(--line); }
 .packs { display: flex; gap: 6px; }
 .pack { border: 0; box-shadow: inset 0 0 0 1px var(--line); background: var(--bg); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; color: var(--mute); }
 .pack b { color: var(--ink); }
@@ -371,7 +376,12 @@ dialog h4.sep { margin-top: 22px; }
   .mrow .seg { grid-column: 1 / -1; }
   .seg button { flex: 1; }
   .stu { grid-template-columns: 40px 1fr auto; }
-  .stu-actions { grid-column: 1 / -1; justify-content: stretch; max-width: none; }
+  .stu-actions { grid-column: 1 / -1; width: 100%; }
+  .act-row { grid-template-columns: 1fr; gap: 4px; }
+  .act-lbl { padding-top: 0; }
+  .act-btns .pack { flex: 1; }
+  .topup { flex: 1 1 100%; }
+  .topup input { flex: 1; width: 0; }
   .packs { flex: 1 1 100%; }
   .packs .pack { flex: 1; }
   .req { grid-template-columns: 40px 1fr; }
