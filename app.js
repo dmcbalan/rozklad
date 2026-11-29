@@ -780,41 +780,39 @@ function renderStudents(recs, rem) {
         ${refLine(n, st)}
         ${pRefLine(n, st)}
       </div>
-      <div class="rem"><strong>${r}</strong><small>з ${st.paid || 0} оплачених</small></div>
+      <div class="rem"><strong>${r}</strong><small>з ${st.paid || 0} оплачених</small>
+        ${sure.arch === n ? `<button class="ghost link-btn danger sure" data-archive="${esc(n)}">Точно? Перенести в «Завершили навчання»</button>`
+          : `<button class="rem-del" data-archive="${esc(n)}" title="Перенести в «Завершили навчання»">🗑 Видалити</button>`}</div>
       <div class="stu-actions">
-        <div class="act-row"><span class="act-lbl">Оплата</span><div class="act-btns">
-          ${PACKS.map((p, i) => `<button class="pack" data-pack="${i}" data-name="${esc(n)}"><b>+${p.n}</b> ${money(p.sum)}</button>`).join('')}
+        <div class="act-grp g-pay"><span class="act-lbl">💳 Оплата</span>
+          <div class="packs">${PACKS.map((p, i) => `<button class="pack" data-pack="${i}" data-name="${esc(n)}"><b>+${p.n}</b><small>${money(p.sum)}</small></button>`).join('')}</div>
           <form class="topup" data-name="${esc(n)}">
             <input name="n" type="number" min="-200" max="200" placeholder="уроків" aria-label="Уроків">
             <input name="sum" type="number" min="0" step="10" placeholder="₴" aria-label="Сума, грн">
-            <button class="ghost">Додати</button>
+            <button class="ghost" aria-label="Додати оплату">+</button>
           </form>
           ${r <= 3 && (st.paid || 0) > 0 ? `<button class="ghost link-btn warnbtn" data-msg="remind" data-name="${esc(n)}">💬 Нагадати про оплату</button>` : ''}
-        </div></div>
-        <div class="act-row"><span class="act-lbl">Учень</span><div class="act-btns">
+        </div>
+        <div class="act-grp g-stu"><span class="act-lbl">🧑‍💻 Учень</span><div class="act-btns">
           ${st.token
             ? `<a class="ghost link-btn" href="?s=${esc(st.token)}" target="_blank" rel="noopener" title="Відкрити особисту сторінку учня">Кабінет ↗</a>
                <button class="ghost link-btn" data-link="${esc(n)}" title="Скопіювати посилання для учня">🔗 Посилання</button>
                <button class="ghost link-btn" data-chatwith="${esc(n)}">💬 Чат</button>`
             : `<button class="ghost link-btn" data-link="${esc(n)}" title="Створити особисту сторінку й скопіювати посилання">+ Кабінет учня</button>`}
           ${myPhotos.length ? `<button class="ghost link-btn${fresh ? ' fresh' : ''}" data-photos="${esc(n)}">📷 ${myPhotos.length}${fresh ? ` · нових ${fresh}` : ''}</button>` : ''}
+          <label class="aud-sel" title="На яку сторінку balanstudy.com.ua йдуть відгуки учня"><select data-aud="${esc(n)}" aria-label="Вікова група">${AUDS.map(([v, t]) => `<option value="${v}"${(st.aud || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         </div></div>
-        ${st.ptok && st.aud !== 'adults' ? `<div class="act-row"><span class="act-lbl">Батьки</span><div class="act-btns">
+        ${st.ptok && st.aud !== 'adults' ? `<div class="act-grp g-par"><span class="act-lbl">👪 Батьки</span><div class="act-btns">
           <a class="ghost link-btn" href="?g=${esc(st.ptok)}" target="_blank" rel="noopener" title="Відкрити кабінет батьків">Кабінет ↗</a>
           <button class="ghost link-btn" data-plink="${esc(n)}" title="Скопіювати посилання для батьків">🔗 Посилання</button>
           <button class="ghost link-btn" data-chatwith="g:${esc(n)}">💬 Чат</button>
         </div></div>` : ''}
-        <div class="act-row"><span class="act-lbl">Успіхи</span><div class="act-btns">
+        <div class="act-grp g-win"><span class="act-lbl">🏆 Успіхи</span><div class="act-btns">
           <button class="ghost link-btn" data-report="${esc(n)}" title="Сторінка-звіт за місяць для батьків">📊 Звіт</button>
           <button class="ghost link-btn" data-awards="${esc(n)}">🏅 Медалі</button>
           <button class="ghost link-btn" data-cert="${esc(n)}">🎓 Сертифікат${(st.certs || []).length ? ` · ${st.certs.length}` : ''}</button>
           <button class="ghost link-btn" data-folio="${esc(n)}" title="Публічна сторінка з роботами, медалями й сертифікатами — для батьків">🌐 ${st.pid ? 'Портфоліо' : '+ Портфоліо'}</button>
         </div></div>
-        <div class="act-foot">
-          <label class="aud-sel" title="На яку сторінку balanstudy.com.ua йдуть відгуки учня"><select data-aud="${esc(n)}" aria-label="Вікова група">${AUDS.map(([v, t]) => `<option value="${v}"${(st.aud || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-          ${sure.arch === n ? `<button class="ghost link-btn danger sure" data-archive="${esc(n)}">Точно? Перенести в «Завершили навчання»</button>`
-            : `<button class="ghost link-btn danger" data-archive="${esc(n)}" title="Перенести в «Завершили навчання»">🗑 Видалити</button>`}
-        </div>
       </div>
     </article>`;
   }).join('') + archivedHtml();
