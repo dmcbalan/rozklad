@@ -338,7 +338,19 @@ th { text-align: left; color: var(--mute); font-size: 12px; text-transform: uppe
 td { padding: 10px; border-top: 1px solid var(--line); white-space: nowrap; }
 tr.cur td { background: color-mix(in srgb, var(--acc) 7%, transparent); font-weight: 700; }
 
-footer { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; padding: 10px 16px calc(40px + env(safe-area-inset-bottom, 0px)); }
+footer { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 10px 16px calc(40px + env(safe-area-inset-bottom, 0px)); }
+/* Кнопки внизу: «таблетки» зі своїм відтінком — сніг крижаний, Telegram блакитний, вхід/вихід нейтральний */
+footer :is(.link, .btn) { --f: var(--mute); display: inline-flex; align-items: center; gap: 8px; padding: .6rem 1.1rem; border: 0; border-radius: 999px;
+  font: inherit; font-size: .9rem; font-weight: 600; text-decoration: none; color: color-mix(in srgb, var(--f) 75%, var(--ink));
+  background: color-mix(in srgb, var(--f) 10%, var(--surf)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--f) 30%, var(--line));
+  cursor: pointer; transition: transform .15s, box-shadow .15s, background .15s; }
+footer :is(.link, .btn):hover { transform: translateY(-2px); background: color-mix(in srgb, var(--f) 18%, var(--surf)); box-shadow: inset 0 0 0 1.5px var(--f), 0 8px 20px -10px var(--f); }
+footer [hidden] { display: none !important; }
+footer #snowBtn { --f: #5BC0EB; }
+footer .tg-foot { --f: #2AABEE; color: #fff; background: #2AABEE; box-shadow: 0 8px 20px -10px #2AABEE; }
+footer .tg-foot:hover { color: #fff; background: #229ED9; }
+footer #login::before { content: '🎓'; }
+body.teacher footer #login::before { content: '🚪'; }
 
 /* ---------- Діалоги ---------- */
 dialog { position: relative; border: 0; border-radius: var(--r); padding: 24px; width: min(460px, calc(100vw - 32px)); background: var(--surf); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line), 0 30px 80px rgba(7, 11, 26, .45); }
