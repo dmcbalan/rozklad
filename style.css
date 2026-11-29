@@ -1040,3 +1040,160 @@ body:has(.chats.open) { overflow: hidden; }
 .aud-sel select { padding: 6px 10px; font-size: 13px; border-radius: 999px; border: 0; box-shadow: inset 0 0 0 2px var(--line); background: var(--surf); color: var(--ink); }
 /* кабінет дорослого учня: без дитячих вкладок, «Приведи друга» й підказки для батьків */
 .adult #me .tabs [data-tab="me-friends"], .adult #me .tabs [data-tab="me-avatar"], .adult #treeTabBtn, .adult #refTeaser, .adult .tg-note { display: none !important; }
+
+/* ---------- Кабінет батьків (?g=код): строгий стиль — нейтральні кольори, без градієнтів і снігу ---------- */
+body.parent-mode {
+  --bg: #F3F4F6; --surf: #fff; --surf2: #F8F9FA; --ink: #111827; --mute: #4B5563; --line: #E2E5EA;
+  --acc: #1E3A8A; --acc2: #1E3A8A; --hdr: rgba(243, 244, 246, .9); --ok: #15803D; --bad: #B91C1C; --warn: #B45309;
+  --shadow: 0 1px 2px rgba(17, 24, 39, .06); --r: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body.parent-mode {
+    --bg: #0F1115; --surf: #171A21; --surf2: #1C2029; --ink: #E5E7EB; --mute: #9CA3AF; --line: #2A2F3A;
+    --acc: #93A9F5; --acc2: #93A9F5; --hdr: rgba(15, 17, 21, .9); --ok: #4ADE80; --bad: #F87171; --warn: #FBBF24;
+  }
+}
+:root[data-theme="dark"] body.parent-mode {
+  --bg: #0F1115; --surf: #171A21; --surf2: #1C2029; --ink: #E5E7EB; --mute: #9CA3AF; --line: #2A2F3A;
+  --acc: #93A9F5; --acc2: #93A9F5; --hdr: rgba(15, 17, 21, .9); --ok: #4ADE80; --bad: #F87171; --warn: #FBBF24;
+}
+.parent-mode :is(.hero, .bnav, footer, #bell, #snow) { display: none !important; }
+.parent-mode main > :not(#parent) { display: none !important; }
+.parent-mode main { padding-top: 24px; padding-bottom: 48px; }
+.parent-mode .btn { background: var(--acc); color: var(--surf); box-shadow: none; border-radius: 8px; }
+
+.pc h1, .pc h2 { font-family: Onest, system-ui, 'Segoe UI', Arial, sans-serif; letter-spacing: 0; }
+.pc-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.pc-head h1 { margin: 2px 0 4px; font-size: clamp(1.6rem, 4vw, 2.1rem); font-weight: 700; line-height: 1.15; }
+.pc-kick { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.pc-sub { margin: 0; color: var(--mute); }
+.pc-tz { border: 1px solid var(--line); background: var(--surf); color: var(--ink); border-radius: 8px; padding: 8px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+.pc-tz:hover { border-color: var(--mute); }
+
+.pc-tabs { display: flex; gap: 2px; margin: 0 0 22px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.pc-tabs::-webkit-scrollbar { display: none; }
+.pc-tabs button { position: relative; display: flex; align-items: center; gap: 8px; padding: 14px 14px 12px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: var(--mute); font: inherit; font-weight: 600; font-size: 15px; white-space: nowrap; cursor: pointer; }
+.pc-tabs button:hover { color: var(--ink); }
+.pc-tabs button.on { color: var(--acc); border-bottom-color: var(--acc); }
+.pc-tabs svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pc-tabs b { min-width: 18px; padding: 1px 6px; border-radius: 9px; background: var(--bad); color: #fff; font-size: 11px; text-align: center; }
+
+.pc-card { background: var(--surf); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 22px; }
+.pc-miss { margin-top: 24px; }
+.pc-lbl { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+.pc-muted { color: var(--mute); font-size: 14px; }
+.pc-none { margin: 0; padding: 18px 0; color: var(--mute); }
+.pc-note { margin: 0 0 12px; color: var(--mute); font-size: 14px; }
+.pc a { color: var(--acc); }
+.pc .link { color: var(--acc); padding: 0; font: inherit; cursor: pointer; }
+
+.pc-alert { margin-bottom: 18px; padding: 14px 18px; border-left: 3px solid var(--warn); background: color-mix(in srgb, var(--warn) 9%, var(--surf)); border-radius: 0 var(--r) var(--r) 0; line-height: 1.6; }
+.pc-alert.ok { border-left-color: var(--ok); background: color-mix(in srgb, var(--ok) 9%, var(--surf)); }
+
+.pc-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 18px 32px; align-items: start; }
+.pc-next { border-top: 3px solid var(--acc); }
+.pc-when { margin: 0; font-size: 1.1rem; font-weight: 600; }
+.pc-time { margin: 2px 0 10px; font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.pc-tag { display: inline-block; padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--mute); vertical-align: middle; }
+.pc-more { margin-top: 6px; padding: 0; border: 0; background: none; color: var(--acc); font: inherit; font-weight: 600; cursor: pointer; }
+
+/* Ключові цифри — рядки «назва … значення», як у виписці */
+.pc-facts { margin: 0; }
+.pc-facts div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.pc-facts div:first-child { padding-top: 0; }
+.pc-facts dt { color: var(--mute); }
+.pc-facts dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.pc-facts dd.warn { color: var(--warn); }
+.pc-facts dd.bad { color: var(--bad); }
+/* в одну смугу: на «Навчанні» й «Оплатах» */
+.pc-facts.pc-row { display: flex; flex-wrap: wrap; background: var(--surf); border: 1px solid var(--line); border-radius: var(--r); }
+.pc-facts.pc-row div { flex: 1 1 160px; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 18px; border-bottom: 0; border-right: 1px solid var(--line); }
+.pc-facts.pc-row div:last-child { border-right: 0; }
+.pc-facts.pc-row dt { font-size: 13px; }
+.pc-facts.pc-row dd { font-size: 1.5rem; text-align: left; }
+
+.pc-sec { margin-top: 30px; }
+.pc-sec h2 { margin: 0 0 12px; font-size: 1.1rem; font-weight: 700; }
+.pc-sec > p { margin: 0 0 10px; }
+.pc-links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.pc-links a, .pc-links .link { font-weight: 600; }
+
+.pc-reg { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.pc-reg li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.pc-reg span { color: var(--mute); text-align: right; }
+
+/* Таблиці */
+.pc-tw { overflow-x: auto; background: var(--surf); border: 1px solid var(--line); border-radius: var(--r); }
+.pc-t { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pc-t th { padding: 10px 14px; background: var(--surf2); border-bottom: 1px solid var(--line); color: var(--mute); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.pc-t td { padding: 11px 14px; border-top: 1px solid var(--line); white-space: normal; vertical-align: top; }
+.pc-t tbody tr:first-child td { border-top: 0; }
+.pc-t tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--surf2) 60%, transparent); }
+.pc-t td:first-child { white-space: nowrap; font-weight: 600; }
+.pc-t td small { color: var(--mute); font-weight: 500; }
+.pc-t tr.off td { color: var(--mute); }
+.pc-t tr.off td:first-child { text-decoration: line-through; }
+.pc-st { display: inline-block; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.pc-st.present, .pc-st.ok { color: var(--ok); }
+.pc-st.absent, .pc-st.none { color: var(--bad); }
+.pc-st.excused, .pc-st.new, .pc-st.redo { color: var(--warn); }
+
+/* Знижки за рекомендацію */
+.pc-steps { list-style: none; margin: 14px 0; padding: 0; background: var(--surf); border: 1px solid var(--line); border-radius: var(--r); }
+.pc-steps li { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 14px; padding: 14px 18px; border-top: 1px solid var(--line); }
+.pc-steps li:first-child { border-top: 0; }
+.pc-steps b { display: block; }
+.pc-steps small { color: var(--mute); }
+.pc-step { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); font-weight: 700; color: var(--mute); }
+.pc-steps em { font-style: normal; font-size: 13px; font-weight: 600; color: var(--mute); white-space: nowrap; }
+.pc-steps .open .pc-step { background: var(--ok); border-color: var(--ok); color: #fff; }
+.pc-steps .open em { color: var(--ok); }
+.pc-steps .used { opacity: .65; }
+.pc-steps .used .pc-step { background: var(--line); }
+.pc-link { display: flex; gap: 8px; margin-bottom: 12px; }
+.pc-link input { flex: 1; min-width: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surf); color: var(--ink); font: inherit; font-size: 14px; }
+
+/* Чат батьків: та сама механіка, спокійніший вигляд */
+.pc-chat .chat-msgs { height: min(60vh, 520px); background: var(--surf2); border: 1px solid var(--line); border-radius: var(--r); }
+.parent-mode .msg.mine { background: var(--acc); color: var(--surf); }
+.parent-mode .msg.mine::before { background: var(--acc); }
+.parent-mode .chat-form .act, .parent-mode .chat-form > .btn.send { background: var(--acc); color: var(--surf); box-shadow: none; }
+.avatar.par { --h: 220; font-size: 20px; }
+
+@media (max-width: 760px) {
+  .parent-mode main { padding-top: 16px; padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+  /* вкладки — нижнє меню, як у застосунку */
+  .pc-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; margin: 0; padding: 4px 4px env(safe-area-inset-bottom, 0px); gap: 0; justify-content: space-around;
+    background: var(--surf); border-top: 1px solid var(--line); border-bottom: 0; overflow: visible; }
+  .pc-tabs button { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 3px; padding: 8px 2px 6px; border-bottom: 0; margin: 0; font-size: 11px; }
+  .pc-tabs svg { width: 22px; height: 22px; }
+  .pc-tabs b { position: absolute; top: 3px; left: calc(50% + 6px); }
+  .pc-head { padding-bottom: 14px; margin-bottom: 16px; }
+  .pc-top { grid-template-columns: 1fr; }
+  .pc-card { padding: 16px; }
+  .pc-time { font-size: 1.7rem; }
+  .pc-facts.pc-row div { flex: 1 1 45%; border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 14px; }
+  .pc-facts.pc-row dd { font-size: 1.25rem; }
+  /* таблиця → картки: кожна клітинка з підписом стовпця */
+  .pc-tw { overflow: visible; background: none; border: 0; }
+  .pc-t thead { display: none; }
+  .pc-t, .pc-t tbody, .pc-t tr, .pc-t td { display: block; }
+  .pc-t tr { margin-bottom: 10px; padding: 12px 14px; background: var(--surf); border: 1px solid var(--line); border-radius: var(--r); }
+  .pc-t tbody tr:nth-child(even) td { background: none; }
+  .pc-t td { display: flex; justify-content: space-between; gap: 14px; padding: 5px 0; border: 0; text-align: right; }
+  .pc-t td::before { content: attr(data-l); flex: none; color: var(--mute); font-size: 13px; font-weight: 500; text-align: left; }
+  .pc-t td:first-child { padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 15px; }
+  /* розклад — компактно: «дата · час» і «день · статус», тип лише якщо не звичайний */
+  .pc-t.cmp tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin-bottom: 8px; padding: 10px 14px; }
+  .pc-t.cmp td { display: block; padding: 0; margin: 0; border: 0; text-align: left; font-size: 14px; }
+  .pc-t.cmp td::before { display: none; }
+  .pc-t.cmp td:nth-child(1) { grid-area: 1 / 1; font-size: 15px; }
+  .pc-t.cmp td:nth-child(3) { grid-area: 1 / 2; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .pc-t.cmp td:nth-child(2) { grid-area: 2 / 1; color: var(--mute); }
+  .pc-t.cmp td:nth-child(5) { grid-area: 2 / 2; color: var(--mute); text-align: right; }
+  .pc-t.cmp td:nth-child(4) { grid-area: 3 / 1 / 4 / 3; }
+  .pc-t.cmp td:nth-child(4):has(.pc-reg-k) { display: none; }
+  .pc-steps li { grid-template-columns: 32px 1fr; }
+  .pc-steps em { grid-column: 2; }
+  .pc-chat .chat-msgs { height: calc(100dvh - 330px); min-height: 280px; }
+}

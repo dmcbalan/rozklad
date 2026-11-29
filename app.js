@@ -28,6 +28,15 @@ const refCode = tok => { let h = 2166136261; for (const c of String(tok)) h = Ma
 console.assert(refCode('abc') === refCode('abc') && refCode('abc') !== refCode('abd') && /^[a-z0-9]{7}$/.test(refCode('k3f9x2ab')), 'refCode()');
 const refEarned = joined => Math.min(joined, REF_MAX) * REF_BONUS;
 console.assert(refEarned(0) === 0 && refEarned(1) === 500 && refEarned(3) === 1500 && refEarned(5) === 1500, 'refEarned()');
+// Батьки за друзів (за своїм посиланням, окремо від грошей дитини) отримують знижку на абонемент P_PACK: 1-й друг −25%, 2-й −50%, 3-й — безкоштовно
+const P_DISC = [25, 50, 100], P_PACK = PACKS[1]; // shortcut: друзі понад P_DISC.length не винагороджуються — змінити тут
+const pPrice = pct => Math.round(P_PACK.sum * (100 - pct) / 100);
+// Відкриті й ще не застосовані знижки: joined — друзі, що почали займатися, used — уже використані
+const pDiscLeft = (joined, used) => P_DISC.slice(used, Math.min(joined, P_DISC.length));
+console.assert(pPrice(25) === 2625 && pPrice(100) === 0 && !pDiscLeft(0, 0).length && pDiscLeft(2, 0).join() === '25,50' && pDiscLeft(5, 1).join() === '50,100' && !pDiscLeft(3, 3).length, 'pDisc');
+// Кабінет батьків: ?g=код (окремий від коду кабінету дитини, тож дитячий кабінет батьки не відкривають і навпаки)
+const parentId = (v => /^[a-z0-9]{4,32}$/.test(v) ? v : null)((new URLSearchParams(location.search).get('g') || '').toLowerCase());
+let parent = null, pMsgs = {}, pTab = 'home';
 // Хто прийшов за посиланням: ?ref=код запам'ятовується, поки друг не залишить заявку
 const refIn = (new URLSearchParams(location.search).get('ref') || '').toLowerCase();
 if (/^[a-z0-9]{4,12}$/.test(refIn)) try { localStorage.setItem('rozklad-ref', refIn); } catch {}
@@ -112,7 +121,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOStri
 const parseIso = v => new Date(v + 'T12:00');
 const addDays = (v, n) => { const d = parseIso(v); d.setDate(d.getDate() + n); return iso(d); };
 const longDate = v => parseIso(v).toLocaleDateString('uk', { day: 'numeric', month: 'long' });
-const money = n => Math.round(n).toLocaleString('uk') + ' ₴';
+const money = n => Math.round(n).toLocaleString('uk') + ' ₴'; // нерозривний пробіл: «₴» не переноситься окремо
 const cleanName = s => s.trim().replace(/\//g, '-'); // "/" ламає id документа
 const shortSlot = s => { const [d, h] = s.split(' '); return `${SHORT[dayIdx(parseIso(d))]} ${parseIso(d).getDate()}.${pad(parseIso(d).getMonth() + 1)} ${pad(h)}:00`; };
 console.assert(progress([{ date: '2026-01-01', status: 'present' }, { date: '2026-01-02', status: 'absent' }, { date: '2026-01-03', status: 'present' }, { date: '2026-01-04', status: 'excused' }, { date: '2026-01-05', status: 'present' }]).streak === 2, 'progress()');
@@ -290,13 +299,13 @@ function renderWeek() {
 }
 
 // Мої заняття на найближчі дні (з урахуванням переносів), t — момент початку
-function myLessons(days) {
+function myLessons(days, name = me.name) {
   const out = [], now = Date.now(), start = tzParts(BASE_TZ, now).date;
   for (let i = 0; i < days; i++) {
     const dt = addDays(start, i), s = slotsOn(dt);
     for (const h of Object.keys(s).map(Number).sort((a, b) => a - b)) {
       const t = instant(dt, h * 60, BASE_TZ);
-      if (s[h].student === me.name && t + HOUR > now) out.push({ ...s[h], dt, h, t });
+      if (s[h].student === name && t + HOUR > now) out.push({ ...s[h], dt, h, t });
     }
   }
   return out;
@@ -393,11 +402,14 @@ function renderMe() {
 
 // ---------- Чат учень ↔ викладач: public/{код}/messages ----------
 const byTime = list => list.sort((a, b) => ms(a.created) - ms(b.created));
+// Чат батьків лежить у parents/{код}; у списках його токен — 'g:' + код
+const chatRoot = tok => tok.startsWith('g:') ? ['parents', tok.slice(2)] : ['public', tok];
+const chatTok = k => k?.startsWith('g:') ? (students[k.slice(2)]?.ptok ? 'g:' + students[k.slice(2)].ptok : undefined) : students[k]?.token;
 const msgText = m => m.text || { image: '📷 Фото', file: '📎 ' + (m.name || 'Файл'), voice: '🎤 Голосове' }[m.kind] || '';
 function loadMsgData(tok, id) {
   if (imgCache[id]) return;
   imgCache[id] = 'loading';
-  F.getDoc(F.doc(db, 'public', tok, 'msgData', id)).then(d => {
+  F.getDoc(F.doc(db, ...chatRoot(tok), 'msgData', id)).then(d => {
     const src = d.data()?.data;
     imgCache[id] = isData(src) ? src : 'none';
     render();
@@ -421,7 +433,7 @@ function renderMsgs(el, list, mine, key, tok) {
     const sep = d !== day ? `<p class="chat-day">${longDate(d)}</p>` : '';
     day = d;
     return `${sep}<div class="msg${m.by === mine ? ' mine' : ''}${list[i + 1]?.by !== m.by || iso(new Date(ms(list[i + 1].created))) !== d ? ' tail' : ''}">${m.by === mine && m.id ? `<button class="msg-del" data-delmsg="${m.id}" title="Скасувати повідомлення" aria-label="Скасувати повідомлення">✕</button>` : ''}${msgAtt(m, tok)}${esc(m.text || '')}<small>${t.toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' })}</small></div>`;
-  }).join('') : `<p class="empty">${mine === 'student' ? 'Напиши викладачу: питання про урок, ДЗ чи перенос заняття.' : 'Ще немає повідомлень'}</p>`;
+  }).join('') : `<p class="empty">${mine === 'parent' ? 'Напишіть викладачу: питання про оплату, розклад чи успіхи дитини.' : mine === 'student' ? 'Напиши викладачу: питання про урок, ДЗ чи перенос заняття.' : 'Ще немає повідомлень'}</p>`;
   // перемальовуємо лише при змінах — інакше голосове обривається на кожному оновленні
   if (el._html !== html) el.innerHTML = el._html = html;
   if (stick) el.scrollTop = el.scrollHeight;
@@ -446,35 +458,41 @@ const phoneChats = () => matchMedia('(max-width: 760px)').matches;
 function renderChats() {
   const byTok = {};
   for (const [id, m] of Object.entries(msgs)) (byTok[m.token] ||= []).push({ ...m, id });
-  const people = Object.entries(students).filter(([n, st]) => st.token && !isArchived(n)).map(([n, st]) => {
-    const list = byTime(byTok[st.token] || []);
-    return { n, list, last: list.at(-1), unread: list.filter(m => m.by === 'student' && ms(m.created) > (st.seenChat || 0)).length };
-  }).sort((a, b) => ms(b.last?.created) - ms(a.last?.created) || a.n.localeCompare(b.n, 'uk'));
+  // чат учня — ключ «ім'я», чат батьків — «g:ім'я» (порожні чати батьків не засмічують список)
+  const chats = Object.entries(students).filter(([n]) => !isArchived(n)).flatMap(([n, st]) => [
+    st.token && { k: n, n, label: n, tok: st.token, from: 'student', seen: 'seenChat' },
+    st.ptok && { k: 'g:' + n, n, label: '👪 Батьки · ' + n, tok: 'g:' + st.ptok, from: 'parent', seen: 'seenPChat', par: true }].filter(Boolean));
+  const people = chats.map(c => {
+    const list = byTime(byTok[c.tok] || []);
+    return { ...c, list, last: list.at(-1), unread: list.filter(m => m.by === c.from && ms(m.created) > (students[c.n][c.seen] || 0)).length };
+  }).filter(p => !p.par || p.list.length || p.k === chatName)
+    .sort((a, b) => ms(b.last?.created) - ms(a.last?.created) || a.label.localeCompare(b.label, 'uk'));
   const total = people.reduce((s, p) => s + p.unread, 0);
   $('#chatCount').hidden = !total;
   $('#chatCount').textContent = total;
-  if (!people.some(p => p.n === chatName)) chatName = people[0]?.n || null;
-  const q = $('#chatSearch').value.trim().toLowerCase(), shown = q ? people.filter(p => p.n.toLowerCase().includes(q)) : people;
+  if (!people.some(p => p.k === chatName)) chatName = people[0]?.k || null;
+  const q = $('#chatSearch').value.trim().toLowerCase(), shown = q ? people.filter(p => p.label.toLowerCase().includes(q)) : people;
   const when = m => { if (!m) return ''; const d = new Date(ms(m.created)); return iso(d) === iso(new Date()) ? d.toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('uk', { day: 'numeric', month: 'short' }); };
+  const face = p => p.par ? '<span class="avatar par">👪</span>' : faceOf(p.n);
   $('#chatList').innerHTML = !people.length ? '<p class="empty">Чат з\'являється, коли в учня є кабінет: «Учні» → «+ Кабінет учня».</p>'
-    : !shown.length ? '<p class="empty">Нікого не знайдено</p>' : shown.map(p => `<button class="chat-item${p.n === chatName ? ' on' : ''}" data-chat="${esc(p.n)}">
-      ${faceOf(p.n)}
-      <span><b>${esc(p.n)}</b>${onlineDot(p.n)}<small>${p.last ? (p.last.by === 'teacher' ? 'Ви: ' : '') + esc(msgText(p.last)) : 'Ще немає повідомлень'}</small></span>
+    : !shown.length ? '<p class="empty">Нікого не знайдено</p>' : shown.map(p => `<button class="chat-item${p.k === chatName ? ' on' : ''}" data-chat="${esc(p.k)}">
+      ${face(p)}
+      <span><b>${esc(p.label)}</b>${p.par ? '' : onlineDot(p.n)}<small>${p.last ? (p.last.by === 'teacher' ? 'Ви: ' : '') + esc(msgText(p.last)) : 'Ще немає повідомлень'}</small></span>
       <span class="meta"><small>${when(p.last)}</small>${p.unread ? `<b class="n">${p.unread}</b>` : ''}</span></button>`).join('');
-  const cur = people.find(p => p.n === chatName), st = cur && onlineState(students[cur.n].token);
-  $('#chatWith').innerHTML = cur ? `${faceOf(cur.n)}<span><b>${esc(cur.n)}</b><small class="${st.on ? 'on' : ''}">${st.t}</small></span>` : '';
+  const cur = people.find(p => p.k === chatName), st = cur && (cur.par ? { on: false, t: 'Кабінет батьків' } : onlineState(cur.tok));
+  $('#chatWith').innerHTML = cur ? `${face(cur)}<span><b>${esc(cur.label)}</b><small class="${st.on ? 'on' : ''}">${st.t}</small></span>` : '';
   $('.chats').classList.toggle('open', chatOpen && !!cur);
   $('#tChatForm').hidden = !cur;
-  renderMsgs($('#tChat'), cur?.list || [], 'teacher', chatName, students[chatName]?.token);
+  renderMsgs($('#tChat'), cur?.list || [], 'teacher', chatName, cur?.tok);
   // прочитано, коли розмова відкрита; max — щоб розбіжність годинників не зациклила запис
   if (cur?.unread && !$('#tab-chats').hidden && document.visibilityState === 'visible' && (chatOpen || !phoneChats()))
-    run(F.setDoc(F.doc(db, 'students', cur.n), { seenChat: Math.max(Date.now(), ms(cur.last.created) + 1) }, { merge: true }));
+    run(F.setDoc(F.doc(db, 'students', cur.n), { [cur.seen]: Math.max(Date.now(), ms(cur.last.created) + 1) }, { merge: true }));
 }
 
 // Вкладення: дані — у msgData (як photoData у фото), у повідомленні лише kind/name/file
 async function postMsg(tok, by, text, att) {
-  const extra = att ? { kind: att.kind, name: att.name, file: (await F.addDoc(F.collection(db, 'public', tok, 'msgData'), { data: att.data })).id } : {};
-  await F.addDoc(F.collection(db, 'public', tok, 'messages'), { by, text, created: F.serverTimestamp(), ...extra });
+  const extra = att ? { kind: att.kind, name: att.name, file: (await F.addDoc(F.collection(db, ...chatRoot(tok), 'msgData'), { data: att.data })).id } : {};
+  await F.addDoc(F.collection(db, ...chatRoot(tok), 'messages'), { by, text, created: F.serverTimestamp(), ...extra });
 }
 const chatAtt = new Map(); // форма → вкладення, що чекає на «Надіслати»
 function setAtt(form, a) {
@@ -642,6 +660,7 @@ function renderNav() {
 }
 
 function render() {
+  if (parentId) return renderParent();
   if (contestId) return renderContest();
   if (folioId) return renderFolio();
   $('#trialBtn').hidden = !!me;
@@ -759,6 +778,7 @@ function renderStudents(recs, rem) {
         <div class="medals">${g.medals.map(b => medalHtml(b, 'mini')).join('')}</div>
         ${spin ? `<small>🎡 Колесо цього тижня: <b>${esc(PRIZES[spin.prize]?.t || '')}</b></small>` : ''}
         ${refLine(n, st)}
+        ${pRefLine(n, st)}
       </div>
       <div class="rem"><strong>${r}</strong><small>з ${st.paid || 0} оплачених</small></div>
       <div class="stu-actions">
@@ -773,6 +793,10 @@ function renderStudents(recs, rem) {
           ? `<a class="ghost link-btn" href="?s=${esc(st.token)}" target="_blank" rel="noopener" title="Відкрити особисту сторінку учня">Кабінет ↗</a>
              <button class="ghost link-btn" data-link="${esc(n)}" title="Скопіювати посилання для учня">🔗 Копіювати</button>`
           : `<button class="ghost link-btn" data-link="${esc(n)}" title="Створити особисту сторінку й скопіювати посилання">+ Кабінет учня</button>`}
+        ${st.ptok && st.aud !== 'adults'
+          ? `<a class="ghost link-btn" href="?g=${esc(st.ptok)}" target="_blank" rel="noopener" title="Відкрити кабінет батьків">👪 Батьки ↗</a>
+             <button class="ghost link-btn" data-plink="${esc(n)}" title="Скопіювати посилання для батьків">🔗 Батькам</button>
+             <button class="ghost link-btn" data-chatwith="g:${esc(n)}">💬 Чат з батьками</button>` : ''}
         <label class="aud-sel" title="На яку сторінку balanstudy.com.ua йдуть відгуки учня"><select data-aud="${esc(n)}" aria-label="Вікова група">${AUDS.map(([v, t]) => `<option value="${v}"${(st.aud || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         <button class="ghost link-btn" data-folio="${esc(n)}" title="Публічна сторінка з роботами, медалями й сертифікатами — для батьків">🌐 ${st.pid ? 'Портфоліо' : '+ Портфоліо'}</button>
         <form class="topup" data-name="${esc(n)}">
@@ -828,6 +852,7 @@ async function purgeStudent(n) {
     refs.push(F.doc(db, 'public', st.token));
   }
   if (st.pid) { await all('portfolio', st.pid, 'works'); refs.push(F.doc(db, 'portfolio', st.pid)); }
+  if (st.ptok) { for (const c of ['messages', 'msgData']) await all('parents', st.ptok, c); refs.push(F.doc(db, 'parents', st.ptok)); }
   for (let i = 0; i < refs.length; i += 400) { // у пакеті Firestore до 500 операцій
     const bt = F.writeBatch(db);
     refs.slice(i, i + 400).forEach(r => bt.delete(r));
@@ -898,7 +923,22 @@ function renderStats() {
     ${absentTop.length ? `<h4 class="sep">Найчастіше пропускають (3 міс.)</h4><p>${absentTop.map(([n, c]) => `<b>${esc(n)}</b> — ${c}`).join(' · ')}</p>` : ''}`;
 }
 
-const refName = code => Object.entries(students).find(([, st]) => st.token && refCode(st.token) === code)?.[0] || '';
+// Код запрошення дитини (refCode(token)) чи батьків (refCode(ptok)) → хто запросив
+function refName(code) {
+  for (const [n, st] of Object.entries(students)) {
+    if (st.token && refCode(st.token) === code) return n;
+    if (st.ptok && refCode(st.ptok) === code) return 'батьки ' + n;
+  }
+  return '';
+}
+// Картка учня: друзі за посиланням батьків і наступна знижка (кнопка записує оплату абонемента зі знижкою)
+function pRefLine(n, st) {
+  if (!st.ptok) return '';
+  const fr = refFriends(refCode(st.ptok)), joined = fr.filter(([, c]) => c.result === 'yes').length, used = st.pdUsed || 0, left = pDiscLeft(joined, used);
+  if (!fr.length && !used) return '';
+  return `<small>👪 Друзі від батьків: ${fr.length}, займаються ${joined} · знижок використано ${used} з ${Math.min(joined, P_DISC.length)}</small>
+    ${left.length ? `<button class="ghost link-btn warnbtn" data-pdisc="${esc(n)}">🎟 ${left[0] === 100 ? `+${P_PACK.n} безкоштовно` : `+${P_PACK.n} за ${money(pPrice(left[0]))} (−${left[0]}%)`}</button>` : ''}`;
+}
 const refFriends = code => Object.entries(changes).filter(([, c]) => c.kind === 'trial' && c.ref === code);
 // Картка учня: друзі за його посиланням, зароблено/виплачено, кнопка «Виплатив»
 function refLine(n, st) {
@@ -988,6 +1028,30 @@ function syncPublic(recs, rem) {
     synced[st.token] = json;
     run(F.setDoc(F.doc(db, 'public', st.token), data));
   }
+  syncParents(recs, rem);
+}
+// Кабінет батьків є в кожного учня, крім групи «Дорослі»: код створюється сам (і новим, і тим, хто вже займається)
+function syncParents(recs, rem) {
+  for (const n of allNames()) {
+    const st = students[n] || {};
+    if (st.aud === 'adults') continue;
+    if (!st.ptok) {
+      if (!synced['pt' + n]) { synced['pt' + n] = 1; run(F.setDoc(F.doc(db, 'students', n), { name: n, ptok: newCode(10) }, { merge: true })); }
+      continue;
+    }
+    const pr = progress(recs[n] || []), g = growthOf(n, recs), hw = {};
+    for (const x of Object.values(subs)) if (st.token && x.token === st.token && ms(x.created) >= ms(hw[x.hw]?.created)) hw[x.hw] = x;
+    const data = { child: n, paid: st.paid || 0, remaining: rem(n), present: pr.present, streak: pr.streak, lvl: g.lvl, medals: g.medals.length,
+      history: (recs[n] || []).slice(0, 60).map(x => ({ date: x.date, hour: x.hour ?? null, status: x.status, kind: x.kind || 'regular' })),
+      notes: notesOf(n).slice(0, 60).map(x => ({ date: x.date, topic: x.topic || '', homework: x.homework || '', hw: hw[x.date]?.status || '' })),
+      pays: Object.values(payments).filter(p => p.student === n).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40)
+        .map(p => ({ date: p.date, lessons: p.lessons || 0, amount: p.amount || 0, disc: p.disc || 0 })),
+      certs: (st.certs || []).map(c => ({ course: c.course, date: c.date })), pid: st.pid || '', reports: Object.keys(st.reports || {}).sort().slice(-6), pdUsed: st.pdUsed || 0 };
+    const json = JSON.stringify(data);
+    if (synced['g' + st.ptok] === json) continue;
+    synced['g' + st.ptok] = json;
+    run(F.setDoc(F.doc(db, 'parents', st.ptok), data));
+  }
 }
 
 // ---------- Діалог клітинки (викладач) ----------
@@ -1040,9 +1104,10 @@ function openTrial(id) {
     ${c.note ? `<p class="muted">${esc(c.note)}</p>` : ''}
     <label class="fl">Хто був на пробному<input id="editName" list="names" value="${esc(c.student)}" autocomplete="off"></label>
     <label class="fl">Результат<select id="trRes">${Object.entries(TRIAL_RES).map(([k, v]) => `<option value="${k}"${c.result === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-    <label class="fl">Хто порадив (отримає ${money(REF_BONUS)}, якщо продовжує)<select id="trRef"><option value="">Ніхто / знайшов сам</option>${Object.entries(students)
-      .filter(([n, st]) => st.token && !isArchived(n)).sort((a, b) => a[0].localeCompare(b[0], 'uk'))
-      .map(([n, st]) => `<option value="${refCode(st.token)}"${c.ref === refCode(st.token) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+    <label class="fl">Хто порадив, якщо продовжує: учень отримає ${money(REF_BONUS)}, батьки — знижку на абонемент<select id="trRef"><option value="">Ніхто / знайшов сам</option>${Object.entries(students)
+      .filter(([n]) => !isArchived(n)).sort((a, b) => a[0].localeCompare(b[0], 'uk'))
+      .flatMap(([n, st]) => [st.token && [refCode(st.token), n], st.ptok && [refCode(st.ptok), '👪 Батьки ' + n]].filter(Boolean))
+      .map(([code, label]) => `<option value="${code}"${c.ref === code ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select></label>
     <label class="check"><input type="checkbox" id="trGift"${c.gift ? ' disabled' : c.ref ? ' checked' : ''}> 🎁 Подарунок від друга: ${giftText()} ${c.gift ? '(вже нараховано)' : '(якщо продовжує)'}</label>
     <label class="fl">Поповнення абонемента<select id="trPack"><option value="">Без оплати зараз</option>${PACKS.map((p, i) => `<option value="${i}">${p.n} ${lessonsWord(p.n)} — ${money(p.sum)}</option>`).join('')}</select></label>
     <p class="muted small">«Продовжує» додає учня в «Учні», оплата йде в абонемент. Пробний зникає з розкладу й лишається у вкладці «🎁 Пробні».</p>
@@ -1161,7 +1226,8 @@ document.querySelectorAll('.tabs').forEach(tl => tl.onclick = e => { const b = e
 
 // Чати
 document.querySelectorAll('.chat-form').forEach(f => {
-  const by = f.id === 'meChatForm' ? 'student' : 'teacher', tok = () => by === 'student' ? token : students[chatName]?.token;
+  const by = { meChatForm: 'student', pChatForm: 'parent' }[f.id] || 'teacher';
+  const tok = () => by === 'student' ? token : by === 'parent' ? 'g:' + parentId : chatTok(chatName);
   f.onsubmit = e => { e.preventDefault(); sendMsg(f, tok(), by); };
   f.onchange = e => { const i = e.target.closest('[data-att]'); if (i?.files[0]) attach(f, i.files[0]); if (i) i.value = ''; };
   f.onclick = e => {
@@ -1174,12 +1240,12 @@ document.querySelectorAll('.chat-form').forEach(f => {
   // Скасувати своє повідомлення: зникає в обох разом із файлом
   const box = f.previousElementSibling;
   box.onclick = e => {
-    const b = e.target.closest('[data-delmsg]'), id = b?.dataset.delmsg, m = id && (by === 'student' ? meMsgs : msgs)[id];
+    const b = e.target.closest('[data-delmsg]'), id = b?.dataset.delmsg, m = id && ({ student: meMsgs, parent: pMsgs }[by] || msgs)[id];
     if (!b) return e.target.closest('.msg.mine')?.classList.toggle('sel');
     if (!m || !tok() || !confirm('Скасувати це повідомлення? Воно зникне і в співрозмовника.')) return;
     const bt = F.writeBatch(db);
-    bt.delete(F.doc(db, 'public', tok(), 'messages', id));
-    if (m.file) bt.delete(F.doc(db, 'public', tok(), 'msgData', m.file));
+    bt.delete(F.doc(db, ...chatRoot(tok()), 'messages', id));
+    if (m.file) bt.delete(F.doc(db, ...chatRoot(tok()), 'msgData', m.file));
     run(bt.commit());
   };
   // поле росте разом із текстом (як у Telegram)
@@ -1424,6 +1490,17 @@ $('#students').onclick = async e => {
   const rp = e.target.closest('[data-refpay]');
   if (rp) return run(F.setDoc(F.doc(db, 'students', rp.dataset.refpay), { refPaid: F.increment(+rp.dataset.sum) }, { merge: true })
     .then(() => toast(`Виплату ${money(+rp.dataset.sum)} записано`)));
+  const pd = e.target.closest('[data-pdisc]');
+  if (pd) {
+    const n = pd.dataset.pdisc, pct = P_DISC[students[n]?.pdUsed || 0], bt = F.writeBatch(db);
+    if (pct == null) return;
+    pd.disabled = true; // подвійний клік не має списати дві знижки
+    bt.set(F.doc(db, 'students', n), { name: n, paid: F.increment(P_PACK.n), pdUsed: F.increment(1) }, { merge: true });
+    bt.set(F.doc(F.collection(db, 'payments')), { student: n, date: iso(new Date()), lessons: P_PACK.n, amount: pPrice(pct), disc: pct });
+    return run(bt.commit().then(() => toast(`${n}: +${P_PACK.n} уроків, ${pct === 100 ? 'безкоштовно' : money(pPrice(pct)) + ` (знижка ${pct}%)`}`)));
+  }
+  const pl = e.target.closest('[data-plink]');
+  if (pl) return copyText(`${location.origin}${location.pathname}?g=${students[pl.dataset.plink]?.ptok}`, `Посилання для батьків ${pl.dataset.plink} скопійовано`);
   const aw = e.target.closest('[data-awards]');
   if (aw) return openAwards(aw.dataset.awards);
   const ce = e.target.closest('[data-cert]');
@@ -1692,6 +1769,7 @@ $('#subForm').onsubmit = async e => {
 };
 
 const nameByToken = tok => Object.keys(students).find(n => students[n].token === tok) || 'Учень';
+const nameByPtok = tok => Object.keys(students).find(n => students[n].ptok === tok) || 'учня';
 function renderSubs() {
   const list = Object.values(subs).sort((a, b) => (b.status === 'new') - (a.status === 'new') || ms(b.created) - ms(a.created));
   const fresh = list.filter(x => x.status === 'new').length;
@@ -1836,6 +1914,7 @@ function feed() {
     for (const [id, m] of Object.entries(meMsgs)) if (m.by === 'teacher') out.push({ id, t: ms(m.created), icon: '💬', text: `Викладач: ${msgText(m)}`, go: 'me-chat' });
   } else if (isTeacher) {
     for (const [id, m] of Object.entries(msgs)) if (m.by === 'student') out.push({ id, t: ms(m.created), icon: '💬', text: `${nameByToken(m.token)}: ${msgText(m)}`, go: 'tab:chats', chat: nameByToken(m.token) });
+    else if (m.by === 'parent') { const n = nameByPtok(m.token.slice(2)); out.push({ id, t: ms(m.created), icon: '👪', text: `Батьки ${n}: ${msgText(m)}`, go: 'tab:chats', chat: 'g:' + n }); }
     for (const x of Object.values(subs)) out.push({ id: x.id, t: ms(x.created), icon: '📬', text: `${nameByToken(x.token)} здав(ла) ДЗ`, go: 'tab:hw' });
     for (const [id, r] of Object.entries(requests)) out.push({ id, t: ms(r.created), icon: '📝', text: `Заявка: ${r.name}, ${shortSlot(`${r.date} ${r.hour}`)}`, go: 'tab:requests' });
     for (const x of Object.values(ratings)) out.push({ id: 'r' + x.id + x.token, t: ms(x.created), icon: '⭐', text: `${nameByToken(x.token)} оцінив(ла) урок ${shortDay(x.date)}: ${'★'.repeat(x.stars)}${x.comment ? ' · ' + x.comment : ''}`, go: 'tab:stats' });
@@ -2052,6 +2131,179 @@ $('#rateBox').onclick = e => {
   if (!e.target.closest('#rateSend') || !+box.dataset.v || !token || !F) return;
   sendRating(box.dataset.id, box.dataset.d, +box.dataset.v, $('#rateText').value);
 };
+
+// ---------- Кабінет батьків: ?g=код. Дані в parents/{код} пише браузер викладача (як і кабінет учня) ----------
+const P_TABS = [['home', 'Огляд', '<path d="M4 11 12 4l8 7M6 9.5V20h12V9.5"/>'], ['sched', 'Розклад', NAV_ICON.cal],
+  ['study', 'Навчання', '<path d="M4 19V5.5A2.5 2.5 0 0 1 6.5 3H20v14H6.5A2.5 2.5 0 0 0 4 19.5 2.5 2.5 0 0 0 6.5 22H20"/>'],
+  ['pay', 'Оплати', '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/>'], ['chat', 'Чат', NAV_ICON.chat],
+  ['ref', 'Знижки', '<path d="M4 11h16v9H4ZM3 7.5h18V11H3ZM12 7.5V20M12 7.5C10 3.5 7 3.5 7 5.5s3 2 5 2ZM12 7.5c2-4 5-4 5-2s-3 2-5 2Z"/>']];
+if (parentId) { const h = location.hash.slice(1); if (P_TABS.some(t => t[0] === h)) pTab = h; }
+let pSeen = 0;
+try { pSeen = +localStorage.getItem('rozklad-pchat-' + parentId) || 0; } catch {}
+const P_LABEL = { present: 'Відвідав(ла)', absent: 'Пропуск', excused: 'Перенесено' };
+const HW_LABEL = { ok: 'Зараховано', new: 'На перевірці', redo: 'На доопрацюванні' };
+const hwState = x => x.homework ? `<span class="pc-st ${x.hw || 'none'}">${HW_LABEL[x.hw] || 'Не здано'}</span>` : '';
+const pTime = t => { const v = tzParts(tz, t); return { date: v.date, day: DAYS[dayIdx(parseIso(v.date))], time: `${hm(v.min)}–${hm(v.min + 60)}` }; };
+// Таблиця; на телефоні рядки стають картками з підписами з data-l
+const pTable = (cols, rows, empty) => rows.length ? `<div class="pc-tw"><table class="pc-t"><thead><tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map(r => `<tr${r.cls ? ` class="${r.cls}"` : ''}>${r.cells.map((v, i) => `<td data-l="${cols[i]}">${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+  : `<p class="pc-none">${empty}</p>`;
+const pRefUrl = () => `${location.origin}${location.pathname}?ref=${refCode(parentId)}`;
+const P_REF_TEXT = `Рекомендую Balan Study — індивідуальні онлайн-заняття для дітей: програмування, створення ігор і сайтів. За посиланням можна записатися на пробний урок, а якщо продовжите — ${giftText()}:`;
+
+function renderParent() {
+  document.body.classList.add('parent-mode');
+  $('#parent').hidden = false;
+  const head = $('#pHead'), body = $('#pBody'), tabs = $('#pTabs');
+  if (!parent) {
+    tabs.hidden = $('#pChatBox').hidden = true;
+    head.innerHTML = '';
+    body.innerHTML = parent === null ? `<p class="pc-none">${configured ? 'Завантаження…' : 'Firebase не підключено'}</p>`
+      : `<div class="pc-card pc-miss"><h2>Кабінет не знайдено</h2><p>Перевірте посилання або попросіть нове у викладача в <a href="${TG}" target="_blank" rel="noopener">Telegram @dmcbalan</a>.</p></div>`;
+    return;
+  }
+  const p = parent, list = byTime(Object.entries(pMsgs).map(([id, m]) => ({ ...m, id })));
+  document.title = `${p.child} — кабінет батьків | Balan Study`;
+  if (pTab === 'chat' && list.length && document.visibilityState === 'visible' && ms(list.at(-1).created) > pSeen) {
+    pSeen = ms(list.at(-1).created);
+    try { localStorage.setItem('rozklad-pchat-' + parentId, pSeen); } catch {}
+  }
+  const unread = list.filter(m => m.by === 'teacher' && ms(m.created) > pSeen).length;
+  tabs.hidden = false;
+  tabs.innerHTML = P_TABS.map(([k, t, i]) => `<button data-ptab="${k}"${k === pTab ? ' class="on" aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg><span>${t}</span>${k === 'chat' && unread ? `<b>${unread}</b>` : ''}</button>`).join('');
+  head.innerHTML = `<div><p class="pc-kick">Кабінет батьків</p><h1>${esc(p.child)}</h1><p class="pc-sub">Індивідуальні онлайн-заняття · Balan Study</p></div>
+    <button class="pc-tz" data-ptz title="Змінити часовий пояс">🌍 ${esc(tz === BASE_TZ ? 'Київський час' : `${tzName(tz)} · ${gmt(tz)}`)}</button>`;
+  $('#pChatBox').hidden = pTab !== 'chat';
+  const html = pTab === 'chat'
+    ? `<p class="pc-note">Тут можна поставити питання про оплату, розклад чи успіхи дитини. Термінове — у <a href="${TG}" target="_blank" rel="noopener">Telegram @dmcbalan</a>.</p>`
+    : { home: pHome, sched: pSched, study: pStudy, pay: pPay, ref: pRef }[pTab](p);
+  if (body._html !== html) body.innerHTML = body._html = html;
+  if (pTab === 'chat') renderMsgs($('#pChat'), list, 'parent', '', 'g:' + parentId);
+}
+
+function pHome(p) {
+  const r = p.remaining ?? 0, next = myLessons(28, p.child).find(x => !x.cancelled), m = monthKey();
+  const mon = (p.history || []).filter(x => x.date.startsWith(m)), last = (p.notes || [])[0], nt = next && pTime(next.t);
+  const low = (p.paid || 0) > 0 && r <= 2;
+  return `${low ? `<div class="pc-alert"><b>${r > 0 ? `В абонементі залишилось ${r} ${lessonsWord(r)}.` : 'Оплачені заняття закінчились.'}</b>
+      Щоб навчання йшло без перерви, поповніть абонемент: ${PACKS.filter(x => x.n > 1).map(x => `${x.n} занять — ${money(x.sum)}`).join(', ')}.
+      <button class="link" data-ptab="chat">Написати викладачу</button></div>` : ''}
+    <div class="pc-top">
+      <div class="pc-card pc-next"><p class="pc-lbl">Наступне заняття</p>
+        ${next ? `<p class="pc-when">${nt.day}, ${longDate(nt.date)}</p><p class="pc-time">${nt.time}</p>
+          ${next.kind !== 'regular' ? `<span class="pc-tag">${KIND[next.kind]}</span>` : ''}
+          <p class="pc-muted">Заняття проходить у Google Meet. Кнопка входу з'являється в кабінеті дитини за 10 хвилин до початку.</p>`
+          : '<p class="pc-when">Поки не заплановано</p>'}
+        <button class="pc-more" data-ptab="sched">Увесь розклад →</button></div>
+      <dl class="pc-facts">
+        <div><dt>Залишилось в абонементі</dt><dd class="${r <= 0 ? 'bad' : r <= 2 ? 'warn' : ''}">${r} ${lessonsWord(r)}</dd></div>
+        <div><dt>Проведено в ${monthIn(m)}</dt><dd>${mon.filter(x => x.status === 'present').length}</dd></div>
+        <div><dt>Пропуски в ${monthIn(m)}</dt><dd>${mon.filter(x => x.status === 'absent').length}</dd></div>
+        <div><dt>Усього занять</dt><dd>${p.present || 0}</dd></div>
+        <div><dt>Поспіль без пропусків</dt><dd>${p.streak || 0}</dd></div>
+        <div><dt>Рівень на платформі</dt><dd>${p.lvl || 1} · ${rank(p.lvl || 1)}</dd></div>
+      </dl>
+    </div>
+    <section class="pc-sec"><h2>Останнє заняття</h2>
+      ${last ? `<p><b>${longDate(last.date)}</b>${last.topic ? ` — ${esc(last.topic)}` : ''}</p>
+        ${last.homework ? `<p class="pc-muted">Домашнє завдання: ${esc(last.homework)} ${hwState(last)}</p>` : ''}` : '<p class="pc-muted">Записів про заняття ще немає.</p>'}
+    </section>
+    ${p.pid ? `<section class="pc-sec"><h2>Звіти й портфоліо</h2><div class="pc-links">
+      ${[...new Set([shiftMonth(m, -1), m, ...(p.reports || [])])].sort().reverse().map(x => `<a href="${esc(reportUrl(p.pid, x))}" target="_blank" rel="noopener">Звіт за ${esc(monthName(x))}</a>`).join('')}
+      <a href="${esc(folioUrl(p.pid))}" target="_blank" rel="noopener">Портфоліо робіт</a></div></section>` : ''}`;
+}
+
+function pSched(p) {
+  const reg = Object.entries(lessons).filter(([, v]) => v === p.child).map(([k]) => k.split('-').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    .map(([d, h]) => pTime(instant(addDays(weekKey(), d), h * 60, BASE_TZ)));
+  const rows = myLessons(28, p.child).map(x => {
+    const v = pTime(x.t);
+    return { cls: x.cancelled ? 'off' : '', cells: [longDate(v.date), v.day, v.time, x.kind === 'regular' ? `<span class="pc-reg-k">${KIND.regular}</span>` : `<span class="pc-tag">${KIND[x.kind] || ''}</span>`,
+      x.cancelled ? (x.to ? `Перенесено на ${shortSlot(x.to)}` : 'Скасовано') : 'Заплановано'] };
+  });
+  return `<section class="pc-sec"><h2>Постійний розклад</h2>
+      ${reg.length ? `<ul class="pc-reg">${reg.map(v => `<li><b>${v.day}</b><span>${v.time}</span></li>`).join('')}</ul>` : '<p class="pc-muted">Постійних занять немає — заняття призначаються окремо.</p>'}
+    </section>
+    <section class="pc-sec"><h2>Найближчі 4 тижні</h2>
+      ${pTable(['Дата', 'День', 'Час', 'Тип', 'Статус'], rows, 'Найближчим часом занять не заплановано.').replace('class="pc-t"', 'class="pc-t cmp"')}
+      <p class="pc-muted">Час указано: ${esc(tz === BASE_TZ ? 'за Києвом' : `${tzName(tz)} (${gmt(tz)})`)}. Перенести заняття можна, написавши викладачу в чат.</p>
+    </section>`;
+}
+
+function pStudy(p) {
+  const nb = Object.fromEntries((p.notes || []).map(x => [x.date, x]));
+  const rows = (p.history || []).map(x => {
+    const n = nb[x.date] || {}, when = x.hour != null ? pTime(instant(x.date, x.hour * 60, BASE_TZ)).time.slice(0, 5) : '';
+    return { cells: [`${longDate(x.date)}${when ? ` <small>${when}</small>` : ''}${x.kind && x.kind !== 'regular' ? ` <span class="pc-tag">${KIND[x.kind]}</span>` : ''}`,
+      `<span class="pc-st ${x.status}">${P_LABEL[x.status] || ''}</span>`, n.topic ? esc(n.topic) : '—', n.homework ? `${esc(n.homework)} ${hwState(n)}` : '—'] };
+  });
+  const hwAll = (p.notes || []).filter(x => x.homework), hwOk = hwAll.filter(x => x.hw === 'ok').length, certs = p.certs || [];
+  return `<dl class="pc-facts pc-row">
+      <div><dt>Проведено занять</dt><dd>${p.present || 0}</dd></div>
+      <div><dt>Домашніх зараховано</dt><dd>${hwOk} з ${hwAll.length}</dd></div>
+      <div><dt>Медалей</dt><dd>${p.medals || 0}</dd></div>
+      <div><dt>Сертифікатів</dt><dd>${certs.length}</dd></div>
+    </dl>
+    ${certs.length ? `<section class="pc-sec"><h2>Сертифікати</h2><ul class="pc-reg">${certs.map(c => `<li><b>«${esc(c.course)}»</b><span>${longDate(c.date)} ${c.date.slice(0, 4)}</span></li>`).join('')}</ul></section>` : ''}
+    <section class="pc-sec"><h2>Журнал занять</h2>
+      ${pTable(['Дата', 'Відвідування', 'Тема заняття', 'Домашнє завдання'], rows, 'Відміток про заняття ще немає.')}
+    </section>`;
+}
+
+function pPay(p) {
+  const r = p.remaining ?? 0, paid = p.paid || 0;
+  const rows = (p.pays || []).map(x => ({ cells: [longDate(x.date) + ' ' + x.date.slice(0, 4), `${x.lessons} ${lessonsWord(x.lessons)}`, money(x.amount),
+    x.disc === 100 ? 'Безкоштовно — за рекомендації' : x.disc ? `Знижка ${x.disc}% за рекомендацію` : ''] }));
+  return `<dl class="pc-facts pc-row">
+      <div><dt>Оплачено занять</dt><dd>${paid}</dd></div>
+      <div><dt>Проведено з абонемента</dt><dd>${Math.max(0, paid - r)}</dd></div>
+      <div><dt>Залишилось</dt><dd class="${r <= 0 ? 'bad' : r <= 2 ? 'warn' : ''}">${r}</dd></div>
+    </dl>
+    <section class="pc-sec"><h2>Історія оплат</h2>${pTable(['Дата', 'Абонемент', 'Сума', 'Примітка'], rows, 'Оплат ще не було.')}
+      <p class="pc-muted">Списуються проведені заняття й пропуски без попередження. Заняття, перенесене заздалегідь, не списується.</p></section>
+    <section class="pc-sec"><h2>Вартість</h2><ul class="pc-reg">${PACKS.map(x => `<li><b>${x.n} ${lessonsWord(x.n)}</b><span>${money(x.sum)}${x.n > 1 ? ` · ${money(x.sum / x.n)} за заняття` : ''}</span></li>`).join('')}</ul>
+      <p class="pc-muted">Реквізити для оплати надсилає викладач — <button class="link" data-ptab="chat">напишіть у чат</button>.</p></section>`;
+}
+
+function pRef(p) {
+  const fr = refFriends(refCode(parentId)).sort((a, b) => b[1].date.localeCompare(a[1].date)), joined = fr.filter(([, c]) => c.result === 'yes').length;
+  const used = p.pdUsed || 0, left = pDiscLeft(joined, used), url = pRefUrl();
+  const steps = P_DISC.map((pct, i) => {
+    const st = i < used ? ['used', 'Використано'] : i < joined ? ['open', 'Доступна'] : ['lock', 'Ще не відкрита'];
+    return `<li class="${st[0]}"><span class="pc-step">${i + 1}</span><div><b>${pct === 100 ? `Абонемент на ${P_PACK.n} занять безкоштовно` : `−${pct}% на абонемент ${P_PACK.n} занять`}</b>
+      <small>${i + 1}-ша рекомендація · ${pct === 100 ? `економія ${money(P_PACK.sum)}` : `${money(pPrice(pct))} замість ${money(P_PACK.sum)}`}</small></div><em>${st[1]}</em></li>`;
+  }).join('');
+  const rows = fr.map(([, c]) => ({ cells: [esc(c.student), longDate(c.date), c.result === 'yes' ? 'Почав(ла) займатися ✓' : c.done ? (c.result === 'think' ? 'Ще вирішує' : 'Не продовжив(ла)') : 'Пробний урок заплановано'] }));
+  return `${left.length ? `<div class="pc-alert ok"><b>Вам доступна знижка: ${left[0] === 100 ? `абонемент на ${P_PACK.n} занять безкоштовно` : `−${left[0]}% на абонемент ${P_PACK.n} занять (${money(pPrice(left[0]))})`}.</b> Викладач застосує її під час наступної оплати.</div>` : ''}
+    <section class="pc-sec"><h2>Знижки за рекомендацію</h2>
+      <p>Порекомендуйте заняття знайомим. Коли рекомендована родина після пробного уроку починає займатися, ви отримуєте знижку на абонемент, а друг — ${giftText()}.</p>
+      <ol class="pc-steps">${steps}</ol>
+      <p class="pc-muted">Знижки відкриваються по черзі й застосовуються до наступних оплат абонемента на ${P_PACK.n} занять, одна знижка — одна оплата. Знижки не обмінюються на гроші.</p>
+    </section>
+    <section class="pc-sec"><h2>Ваше посилання</h2>
+      <div class="pc-link"><input readonly value="${esc(url)}" aria-label="Посилання для рекомендації"><button class="btn sm" data-pshare>Поділитися</button></div>
+      <div class="pc-links"><a target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(url)}&amp;text=${encodeURIComponent(P_REF_TEXT)}">Telegram</a>
+        <a target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(P_REF_TEXT + ' ' + url)}">WhatsApp</a>
+        <a target="_blank" rel="noopener" href="viber://forward?text=${encodeURIComponent(P_REF_TEXT + ' ' + url)}">Viber</a>
+        <button class="link" data-pcopy>Копіювати посилання</button></div>
+    </section>
+    <section class="pc-sec"><h2>Рекомендовані родини</h2>${pTable(["Ім'я", 'Пробний урок', 'Статус'], rows, 'Поки нікого. Надішліть посилання знайомим — перша знижка відкриється після першої рекомендації.')}</section>`;
+}
+
+$('#parent').addEventListener('click', e => {
+  const t = e.target.closest('[data-ptab]')?.dataset.ptab;
+  if (t) {
+    pTab = t;
+    history.replaceState(null, '', location.pathname + location.search + (t === 'home' ? '' : '#' + t));
+    render();
+    if (t === 'chat') $('#pChat').scrollTop = $('#pChat').scrollHeight;
+    return scrollTo(0, 0);
+  }
+  if (e.target.closest('[data-ptz]')) return $('#tzBtn').click();
+  if (e.target.closest('[data-pcopy]')) return copyText(pRefUrl(), 'Посилання скопійовано');
+  if (e.target.closest('[data-pshare]')) return navigator.share
+    ? navigator.share({ title: 'Balan Study', text: P_REF_TEXT, url: pRefUrl() }).catch(() => {}) : copyText(pRefUrl(), 'Посилання скопійовано');
+});
 
 // ---------- Портфоліо: публічна сторінка ?p=код (окремий від коду кабінету, тож нею можна ділитися) ----------
 const newCode = len => [...crypto.getRandomValues(new Uint8Array(len))].map(x => (x % 36).toString(36)).join('');
@@ -2560,7 +2812,7 @@ $('#meTree').addEventListener('click', e => {
 // Без вибору користувача поважаємо «Зменшити рух» (часто вмикає енергозбереження на телефоні); явне «увімкнути» — сильніше
 const snowOn = () => { let v = null; try { v = localStorage.getItem('rozklad-snow'); } catch {} return v ? v !== '0' : !matchMedia('(prefers-reduced-motion: reduce)').matches; };
 function snow() {
-  const cv = $('#snow'), on = isWinter() && snowOn();
+  const cv = $('#snow'), on = isWinter() && snowOn() && !parentId; // кабінет батьків — строгий, без снігу
   $('#snowBtn').hidden = !isWinter();
   $('#snowBtn').textContent = snowOn() ? '❄️ Вимкнути сніг' : '❄️ Увімкнути сніг';
   cv.hidden = !on;
@@ -2634,6 +2886,7 @@ let token = new URLSearchParams(location.search).get('s');
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 // Плюс код, яким учень сам увійшов через «Профіль», — його пам'ятаємо і в браузері
 try { token ? localStorage.setItem('rozklad-token', token) : token = (standalone && localStorage.getItem('rozklad-token')) || localStorage.getItem('rozklad-login'); } catch {}
+if (parentId) token = null; // у кабінеті батьків не підписуємось на кабінет дитини (і не ставимо їй «в мережі»)
 try { meSeen = +localStorage.getItem('rozklad-chat-' + token) || 0; } catch {}
 
 { const h = decodeURIComponent(location.hash.slice(1)); setView(VIEWS.includes(h) ? h : 'schedule'); }
@@ -2694,6 +2947,12 @@ if (!configured) {
       beat.first = setInterval(() => { if (me) { beat(); clearInterval(beat.first); } }, 1000);
       F.onSnapshot(F.doc(db, 'contest', monthKey()), d => { contest[monthKey()] = d.exists() ? d.data() : null; render(); }, () => { contest[monthKey()] = null; render(); });
       if (contestId) watchEntries(contestId);
+      if (parentId) {
+        F.onSnapshot(F.doc(db, 'parents', parentId), d => { parent = d.exists() ? d.data() : false; render(); }, () => { parent = false; render(); });
+        F.onSnapshot(F.collection(db, 'parents', parentId, 'messages'), s => {
+          pMsgs = {}; s.forEach(d => pMsgs[d.id] = d.data({ serverTimestamps: 'estimate' })); render();
+        }, () => {});
+      }
       if (folioId) {
         F.onSnapshot(F.doc(db, 'portfolio', folioId), d => { folio = d.exists() ? d.data() : false; render(); }, () => { folio = false; render(); });
         F.onSnapshot(F.collection(db, 'portfolio', folioId, 'works'), s => { folioWorks = {}; s.forEach(d => folioWorks[d.id] = d.data()); render(); }, () => {});
@@ -2712,12 +2971,12 @@ if (!configured) {
         if (isTeacher) {
           // public/ оновлюємо лише після того, як завантажились і учні, і відмітки
           const loaded = new Set();
-          const mark = n => { loaded.add(n); syncPublic.ready = ['students', 'attendance', 'notes'].every(x => loaded.has(x)); };
+          const mark = n => { loaded.add(n); syncPublic.ready = ['students', 'attendance', 'notes', 'payments'].every(x => loaded.has(x)); };
           unsub = [
             sub('students', m => { students = m; mark('students'); }),
             sub('attendance', m => { attendance = m; mark('attendance'); }),
             sub('notes', m => { notes = m; mark('notes'); }),
-            sub('payments', m => payments = m),
+            sub('payments', m => { payments = m; mark('payments'); }),
             sub('requests', m => requests = m),
             // метадані всіх фото учнів (самі картинки вантажаться лише при перегляді)
             F.onSnapshot(F.collectionGroup(db, 'photos'), s => {
@@ -2735,7 +2994,7 @@ if (!configured) {
             }, e => toast(e.message))),
             F.onSnapshot(F.collection(db, 'reviews'), s => { reviewsPub = {}; s.forEach(d => reviewsPub[d.id] = d.data()); render(); }, e => toast(e.message)),
             F.onSnapshot(F.collectionGroup(db, 'messages'), s => {
-              msgs = {}; s.forEach(d => msgs[d.id] = { ...d.data({ serverTimestamps: 'estimate' }), token: d.ref.parent.parent.id }); render();
+              msgs = {}; s.forEach(d => msgs[d.id] = { ...d.data({ serverTimestamps: 'estimate' }), token: (d.ref.parent.parent.parent.id === 'parents' ? 'g:' : '') + d.ref.parent.parent.id }); render();
             }, e => toast(e.message)),
           ];
         }

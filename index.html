@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1797400000">
+<link rel="stylesheet" href="style.css?v=1797500000">
 </head>
 <body>
 
@@ -219,6 +219,26 @@
     <div id="tab-trials" class="tab" hidden><div id="trials"></div></div>
     <div id="tab-contest" class="tab" hidden><div id="contestAdmin"></div></div>
   </section>
+  <!-- Кабінет батьків (?g=код) -->
+  <section id="parent" class="pc" hidden>
+    <div id="pHead" class="pc-head"></div>
+    <nav id="pTabs" class="pc-tabs" aria-label="Розділи кабінету" hidden></nav>
+    <div id="pBody" class="pc-body"></div>
+    <div id="pChatBox" class="pc-chat" hidden>
+      <div id="pChat" class="chat-msgs"></div>
+      <form id="pChatForm" class="chat-form">
+        <div class="att" hidden></div>
+        <div class="composer">
+          <label class="ic" title="Фото з галереї"><input type="file" accept="image/*" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3.2L9 6h6l1.8 2.5H20V19H4Z"/><circle cx="12" cy="13.2" r="3.4"/></svg></label>
+          <textarea enterkeyhint="send" name="text" rows="1" maxlength="1000" placeholder="Повідомлення викладачу…" aria-label="Повідомлення"></textarea>
+          <label class="ic" title="Файл"><input type="file" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 11.5 12 19a5 5 0 0 1-7-7l7.8-7.8a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.8a1.6 1.6 0 0 1-2.3-2.3l7.1-7.1"/></svg></label>
+        </div>
+        <button type="button" class="ic cancel" data-voicecancel hidden title="Скасувати запис" aria-label="Скасувати запис">✕</button>
+        <button type="button" class="ic act" data-voice title="Голосове: натисніть, щоб почати, ще раз — надіслати" aria-label="Голосове повідомлення"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
+        <button class="btn sm act send" aria-label="Надіслати">Надіслати</button>
+      </form>
+    </div>
+  </section>
   <!-- Публічне портфоліо учня (?p=код) -->
   <section id="folio" class="folio" hidden></section>
 
@@ -385,7 +405,7 @@
 <div id="toast" role="status"></div>
 <canvas id="snow" aria-hidden="true" hidden></canvas>
 
-<script src="config.js?v=1797400000"></script>
-<script src="app.js?v=1797400000"></script>
+<script src="config.js?v=1797500000"></script>
+<script src="app.js?v=1797500000"></script>
 </body>
 </html>

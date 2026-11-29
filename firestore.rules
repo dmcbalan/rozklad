@@ -135,6 +135,31 @@ service cloud.firestore {
         allow delete: if isTeacher();
       }
     }
+    // Кабінет батьків: відкривається лише за кодом (не кодом дитини), дані пише викладач; свій чат з викладачем
+    match /parents/{ptok} {
+      allow get: if true;
+      allow list, write: if isTeacher();
+      match /messages/{id} {
+        allow read: if true;
+        allow create: if exists(/databases/$(db)/documents/parents/$(ptok))
+          && request.resource.data.keys().hasOnly(['by', 'text', 'created', 'kind', 'name', 'file'])
+          && request.resource.data.text is string && request.resource.data.text.size() <= 1000
+          && request.resource.data.get('kind', '') in ['', 'image', 'file', 'voice']
+          && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 200
+          && request.resource.data.get('file', '') is string && request.resource.data.get('file', '').size() <= 40
+          && (request.resource.data.get('kind', '') == '' ? request.resource.data.text.size() > 0 : request.resource.data.get('file', '').size() > 0)
+          && request.resource.data.created == request.time
+          && (request.resource.data.by == 'parent' || (request.resource.data.by == 'teacher' && isTeacher()));
+        allow delete: if isTeacher() || resource.data.by == 'parent';
+      }
+      match /msgData/{id} {
+        allow read: if true;
+        allow create: if exists(/databases/$(db)/documents/parents/$(ptok))
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is string && request.resource.data.data.size() < 900000;
+        allow delete: if isTeacher() || exists(/databases/$(db)/documents/parents/$(ptok));
+      }
+    }
     // Викладач бачить усі фото, чати, ДЗ, колесо й персонажі одним списком
     match /{path=**}/subs/{id} { allow read: if isTeacher(); }
     match /{path=**}/spins/{id} { allow read: if isTeacher(); }
