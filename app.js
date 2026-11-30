@@ -79,6 +79,10 @@ const WHEEL = PRIZES.map((_, i) => i).filter(i => PRIZES[i].w > 0); // сект�
 // Рівень: 1→2 потрібно 100 XP, далі кожен рівень на 50 XP довший
 function levelOf(xp) { let lvl = 1, need = 100, rest = xp; while (rest >= need) { rest -= need; lvl++; need += 50; } return { lvl, rest, need }; }
 console.assert(levelOf(0).lvl === 1 && levelOf(100).lvl === 2 && levelOf(249).lvl === 2 && levelOf(250).lvl === 3, 'levelOf()');
+// Скільки XP усього треба для рівня L і скільки ще лишилось набрати
+const xpForLevel = L => { let t = 0, need = 100; for (let i = 1; i < L; i++) { t += need; need += 50; } return t; };
+const levelXpTo = (g, L) => Math.max(0, xpForLevel(L) - g.xp);
+console.assert(levelOf(xpForLevel(5)).lvl === 5 && levelOf(xpForLevel(5) - 1).lvl === 4 && xpForLevel(1) === 0, 'xpForLevel()');
 const RANKS = ['Новачок', 'Учень', 'Дослідник', 'Винахідник', 'Майстер', 'Експерт', 'Гуру', 'Легенда'];
 const rank = lvl => RANKS[Math.min(RANKS.length - 1, Math.floor((lvl - 1) / 2))];
 const XP = { lesson: 10, hw: 15, medal: 5, review: 50 }; // review — відгук 5★ від REVIEW_MIN символів (схований викладачем не рахується)
@@ -1575,11 +1579,17 @@ const weekKey = () => { const t = tzParts(BASE_TZ, Date.now()).date; return addD
 
 // ---------- Персонаж: SVG, речі відкриваються з рівнями ----------
 const AV = {
-  kind: [['blob', 'Круглик', 1], ['cat', 'Котик', 1], ['robot', 'Робот', 4]],
-  color: [['#3D5AFE', '', 1], ['#0FB48F', '', 1], ['#E0408A', '', 1], ['#FFB020', '', 1], ['#9B5CFF', '', 3], ['#12C2A0', '', 3], ['#FF6B3D', '', 5], ['#1E293B', '', 7], ['#E8B923', '', 9]],
-  head: [['none', 'Нічого', 1], ['cap', 'Кепка', 2], ['phones', 'Навушники', 4], ['wizard', 'Капелюх мага', 6], ['crown', 'Корона', 10], ['unicorn', 'Ріг єдинорога', 'wheel']],
-  face: [['none', 'Нічого', 1], ['glasses', 'Окуляри', 3], ['shades', 'Темні окуляри', 5], ['mask', 'Маска героя', 8]],
-  back: [['none', 'Нічого', 1], ['cape', 'Плащ', 4], ['wings', 'Крила', 7], ['jet', 'Реактивний ранець', 12], ['rainbow', 'Веселкові крила', 'wheel']],
+  kind: [['blob', 'Круглик', 1], ['cat', 'Котик', 1], ['bunny', 'Зайчик', 1], ['bear', 'Ведмедик', 1], ['alien', 'Прибулець', 1],
+    ['fox', 'Лисичка', 3], ['robot', 'Робот', 4], ['dino', 'Динозаврик', 6], ['ghost', 'Привид', 9]],
+  color: [['#3D5AFE', '', 1], ['#0FB48F', '', 1], ['#E0408A', '', 1], ['#FFB020', '', 1], ['#5BC0EB', '', 1], ['#8BC34A', '', 1], ['#FF8FB1', '', 1], ['#A1887F', '', 1],
+    ['#9B5CFF', '', 3], ['#12C2A0', '', 3], ['#FF3D71', '', 4], ['#FF6B3D', '', 5], ['#6D28D9', '', 6], ['#1E293B', '', 7], ['#E8B923', '', 9], ['#C0C7D1', '', 11]],
+  head: [['none', 'Нічого', 1], ['bow', 'Бантик', 1], ['flower', 'Квітка', 1], ['santa', 'Шапка Санти', 1], ['cap', 'Кепка', 2], ['beanie', 'Шапка з помпоном', 2],
+    ['party', 'Святковий ковпак', 3], ['phones', 'Навушники', 4], ['pirate', 'Бандана пірата', 5], ['wizard', 'Капелюх мага', 6], ['halo', 'Німб', 8],
+    ['crown', 'Корона', 10], ['viking', 'Шолом вікінга', 11], ['unicorn', 'Ріг єдинорога', 'wheel']],
+  face: [['none', 'Нічого', 1], ['freckles', 'Веснянки', 1], ['mustache', 'Вуса', 1], ['glasses', 'Окуляри', 3], ['hearts', 'Окуляри-сердечка', 4],
+    ['shades', 'Темні окуляри', 5], ['monocle', 'Монокль', 6], ['mask', 'Маска героя', 8], ['vr', 'VR-окуляри', 10]],
+  back: [['none', 'Нічого', 1], ['backpack', 'Рюкзак', 1], ['balloon', 'Повітряна кулька', 2], ['guitar', 'Гітара', 3], ['cape', 'Плащ', 4], ['sword', 'Меч', 5],
+    ['wings', 'Крила', 7], ['bat', 'Крила кажана', 9], ['jet', 'Реактивний ранець', 12], ['dragon', 'Крила дракона', 14], ['rainbow', 'Веселкові крила', 'wheel']],
 };
 const AV_LABEL = { kind: 'Персонаж', color: 'Колір', head: 'Голова', face: 'Обличчя', back: 'Спина' };
 const AV_DEFAULT = { kind: 'blob', color: '#3D5AFE', head: 'none', face: 'none', back: 'none' };
@@ -1589,20 +1599,47 @@ function avatarSvg(a = AV_DEFAULT, lvl = 1, px = 120) {
   const back = { cape: '<path d="M34 62Q60 50 86 62L98 112Q60 100 22 112Z" fill="#E5364F"/>',
     wings: '<path d="M30 66Q2 38 8 80Q18 72 30 86ZM90 66Q118 38 112 80Q102 72 90 86Z" fill="#fff" stroke="#BFD0FF" stroke-width="2"/>',
     rainbow: '<defs><linearGradient id="avRb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF4D6D"/><stop offset=".25" stop-color="#FFB020"/><stop offset=".5" stop-color="#3DDC84"/><stop offset=".75" stop-color="#3D8BFF"/><stop offset="1" stop-color="#9B5CFF"/></linearGradient></defs><path d="M30 66Q-2 30 4 84Q16 74 30 90ZM90 66Q122 30 116 84Q104 74 90 90Z" fill="url(#avRb)" stroke="#fff" stroke-width="2"/>',
-    jet: '<rect x="18" y="56" width="14" height="36" rx="6" fill="#8A97AB"/><rect x="88" y="56" width="14" height="36" rx="6" fill="#8A97AB"/><path d="M20 92l5 16 5-16ZM90 92l5 16 5-16Z" fill="#FFB020"/>' }[a.back] || '';
-  const ears = a.kind === 'cat' ? `<path d="M30 52L33 16L56 38ZM90 52L87 16L64 38Z" fill="${c}"/><path d="M36 42L38 26L49 37ZM84 42L82 26L71 37Z" fill="#fff" opacity=".45"/>` : '';
-  const ant = robot ? '<path d="M60 32V18" stroke="#8A97AB" stroke-width="3"/><circle cx="60" cy="15" r="5" fill="#FFD23F"/>' : '';
-  const body = robot ? `<rect x="24" y="32" width="72" height="72" rx="18" fill="${c}"/>` : `<ellipse cx="60" cy="70" rx="38" ry="36" fill="${c}"/>`;
+    jet: '<rect x="18" y="56" width="14" height="36" rx="6" fill="#8A97AB"/><rect x="88" y="56" width="14" height="36" rx="6" fill="#8A97AB"/><path d="M20 92l5 16 5-16ZM90 92l5 16 5-16Z" fill="#FFB020"/>',
+    backpack: '<rect x="80" y="56" width="28" height="36" rx="9" fill="#FFB020"/><rect x="86" y="66" width="18" height="11" rx="4" fill="#E08A00"/>',
+    balloon: '<path d="M94 84Q110 62 102 38" fill="none" stroke="#8A97AB" stroke-width="1.5"/><ellipse cx="102" cy="24" rx="12" ry="14" fill="#FF4D6D"/><path d="M99 38l3 4 3-4Z" fill="#FF4D6D"/><ellipse cx="98" cy="19" rx="3" ry="5" fill="#fff" opacity=".45"/>',
+    guitar: '<g transform="rotate(-28 24 82)"><rect x="20" y="26" width="7" height="44" rx="2" fill="#8D5524"/><ellipse cx="23.5" cy="80" rx="13" ry="15" fill="#E08A00"/><circle cx="23.5" cy="80" r="4.5" fill="#5A3A12"/></g>',
+    sword: '<path d="M108 6L114 12L88 40L82 34Z" fill="#DDE3EC" stroke="#8A97AB" stroke-width="1.5"/><path d="M78 30L92 44" stroke="#C98B00" stroke-width="5" stroke-linecap="round"/>',
+    bat: '<path d="M30 66Q6 36 2 72Q10 64 14 76Q18 66 22 80Q26 70 30 86ZM90 66Q114 36 118 72Q110 64 106 76Q102 66 98 80Q94 70 90 86Z" fill="#3B2A5C"/>',
+    dragon: '<path d="M32 64Q0 18 4 78L14 70L16 84L26 76L30 90ZM88 64Q120 18 116 78L106 70L104 84L94 76L90 90Z" fill="#E5364F" stroke="#FFB020" stroke-width="2" stroke-linejoin="round"/>' }[a.back] || '';
+  // вуха, антени й шипи малюються за тілом — видно лише те, що виступає
+  const ears = { cat: `<path d="M30 52L33 16L56 38ZM90 52L87 16L64 38Z" fill="${c}"/><path d="M36 42L38 26L49 37ZM84 42L82 26L71 37Z" fill="#fff" opacity=".45"/>`,
+    fox: `<path d="M24 58L26 14L56 40ZM96 58L94 14L64 40Z" fill="${c}"/><path d="M30 44L31 24L45 38ZM90 44L89 24L75 38Z" fill="#14213D" opacity=".3"/>`,
+    bunny: `<ellipse cx="45" cy="22" rx="8" ry="21" fill="${c}"/><ellipse cx="75" cy="22" rx="8" ry="21" fill="${c}"/><ellipse cx="45" cy="23" rx="4" ry="14" fill="#fff" opacity=".45"/><ellipse cx="75" cy="23" rx="4" ry="14" fill="#fff" opacity=".45"/>`,
+    bear: `<circle cx="31" cy="42" r="12" fill="${c}"/><circle cx="89" cy="42" r="12" fill="${c}"/><circle cx="31" cy="42" r="6" fill="#fff" opacity=".4"/><circle cx="89" cy="42" r="6" fill="#fff" opacity=".4"/>`,
+    dino: '<path d="M34 46L40 28L48 40L56 22L64 38L72 22L78 40L86 30L88 48Z" fill="#FFB020"/>' }[a.kind] || '';
+  const ant = robot ? '<path d="M60 32V18" stroke="#8A97AB" stroke-width="3"/><circle cx="60" cy="15" r="5" fill="#FFD23F"/>'
+    : a.kind === 'alien' ? `<path d="M46 38L38 14M74 38L82 14" stroke="${c}" stroke-width="4" stroke-linecap="round"/><circle cx="38" cy="12" r="6" fill="#B8FF3D"/><circle cx="82" cy="12" r="6" fill="#B8FF3D"/>` : '';
+  const body = robot ? `<rect x="24" y="32" width="72" height="72" rx="18" fill="${c}"/>`
+    : a.kind === 'ghost' ? `<path d="M22 70Q22 32 60 32Q98 32 98 70V106L88 97L79 106L70 97L60 106L50 97L41 106L32 97L22 106Z" fill="${c}"/>`
+    : `<ellipse cx="60" cy="70" rx="38" ry="36" fill="${c}"/>`;
   const mask = a.face === 'mask' ? '<rect x="32" y="54" width="56" height="18" rx="9" fill="#14213D"/>' : '';
   const eyes = '<circle cx="47" cy="63" r="8" fill="#fff"/><circle cx="73" cy="63" r="8" fill="#fff"/><circle cx="48.5" cy="64" r="4" fill="#14213D"/><circle cx="74.5" cy="64" r="4" fill="#14213D"/>';
   const mouth = '<path d="M52 80Q60 87 68 80" fill="none" stroke="#14213D" stroke-width="3" stroke-linecap="round"/><circle cx="38" cy="76" r="4" fill="#FF6FB0" opacity=".55"/><circle cx="82" cy="76" r="4" fill="#FF6FB0" opacity=".55"/>';
   const face = { glasses: '<g fill="none" stroke="#14213D" stroke-width="2.5"><circle cx="47" cy="63" r="11"/><circle cx="73" cy="63" r="11"/><path d="M58 63h4"/></g>',
-    shades: '<rect x="34" y="56" width="24" height="14" rx="5" fill="#14213D"/><rect x="62" y="56" width="24" height="14" rx="5" fill="#14213D"/><path d="M58 61h4" stroke="#14213D" stroke-width="3"/>' }[a.face] || '';
+    shades: '<rect x="34" y="56" width="24" height="14" rx="5" fill="#14213D"/><rect x="62" y="56" width="24" height="14" rx="5" fill="#14213D"/><path d="M58 61h4" stroke="#14213D" stroke-width="3"/>',
+    freckles: '<g fill="#8D5524" opacity=".6"><circle cx="35" cy="71" r="1.7"/><circle cx="40" cy="74" r="1.7"/><circle cx="34" cy="77" r="1.7"/><circle cx="85" cy="71" r="1.7"/><circle cx="80" cy="74" r="1.7"/><circle cx="86" cy="77" r="1.7"/></g>',
+    mustache: '<path d="M60 76Q52 69 43 75Q49 81 60 78Q71 81 77 75Q68 69 60 76Z" fill="#14213D"/>',
+    hearts: ['M47 72L38 63A5.5 5.5 0 0 1 47 56A5.5 5.5 0 0 1 56 63Z', 'M73 72L64 63A5.5 5.5 0 0 1 73 56A5.5 5.5 0 0 1 82 63Z'].map(d => `<path d="${d}" fill="#FF4D8D" stroke="#C2185B" stroke-width="1.5"/>`).join('') + '<path d="M56 62h8" stroke="#C2185B" stroke-width="2"/>',
+    monocle: '<circle cx="73" cy="63" r="11" fill="#fff" fill-opacity=".15" stroke="#C98B00" stroke-width="2.5"/><path d="M83 68Q90 82 85 94" fill="none" stroke="#C98B00" stroke-width="1.5"/>',
+    vr: '<rect x="29" y="52" width="62" height="22" rx="11" fill="#14213D"/><rect x="33" y="56" width="54" height="14" rx="7" fill="#3DDCFF" opacity=".8"/><path d="M38 60h12" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>' }[a.face] || '';
   const head = { cap: '<path d="M30 46Q60 12 90 46Z" fill="#E5364F"/><path d="M80 44Q100 44 104 50H82Z" fill="#B3243A"/>',
     phones: '<path d="M22 64Q22 24 60 24Q98 24 98 64" fill="none" stroke="#14213D" stroke-width="5"/><rect x="14" y="56" width="14" height="22" rx="6" fill="#14213D"/><rect x="92" y="56" width="14" height="22" rx="6" fill="#14213D"/>',
     wizard: '<path d="M34 42L60 0L86 42Z" fill="#7A4DFF"/><path d="M26 42Q60 52 94 42Q60 34 26 42Z" fill="#5B3DF0"/><path d="M60 14l2 5 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1Z" fill="#FFD23F"/>',
     unicorn: '<path d="M53 38L60 2L67 38Z" fill="#FFE3F4" stroke="#E0408A" stroke-width="2" stroke-linejoin="round"/><path d="M55 30l10-4M57 20l7-3M58 12l4-1.5" stroke="#E0408A" stroke-width="2" stroke-linecap="round"/>',
-    crown: '<path d="M38 40L36 16L48 28L60 10L72 28L84 16L82 40Z" fill="#FFD23F" stroke="#C98B00" stroke-width="2"/><circle cx="60" cy="30" r="3" fill="#E5364F"/>' }[a.head] || '';
+    crown: '<path d="M38 40L36 16L48 28L60 10L72 28L84 16L82 40Z" fill="#FFD23F" stroke="#C98B00" stroke-width="2"/><circle cx="60" cy="30" r="3" fill="#E5364F"/>',
+    bow: '<path d="M60 30L43 19V41ZM60 30L77 19V41Z" fill="#FF4D8D"/><circle cx="60" cy="30" r="5" fill="#E0307A"/>',
+    flower: '<g fill="#FFD23F"><circle cx="80" cy="22" r="5.5"/><circle cx="88" cy="29" r="5.5"/><circle cx="85" cy="38" r="5.5"/><circle cx="75" cy="38" r="5.5"/><circle cx="72" cy="29" r="5.5"/></g><circle cx="80" cy="31" r="4.5" fill="#E5364F"/>',
+    santa: '<path d="M30 44Q50 2 92 26L84 44Z" fill="#E5364F"/><rect x="26" y="38" width="70" height="11" rx="5.5" fill="#fff"/><circle cx="94" cy="27" r="6.5" fill="#fff"/>',
+    beanie: '<path d="M28 46Q28 16 60 16Q92 16 92 46Z" fill="#12C2A0"/><rect x="26" y="39" width="68" height="10" rx="5" fill="#0E9C80"/><circle cx="60" cy="13" r="7" fill="#FFD23F"/>',
+    party: '<path d="M47 38L60 2L73 38Z" fill="#9B5CFF"/><path d="M51 28h18M55 17h10" stroke="#FFD23F" stroke-width="3"/><circle cx="60" cy="3" r="4.5" fill="#FF4D8D"/>',
+    pirate: '<path d="M26 48Q28 18 60 18Q92 18 94 48Z" fill="#14213D"/><path d="M92 40l14 4-12 8" fill="#14213D"/><circle cx="60" cy="31" r="5" fill="#fff"/><path d="M55 38l10-4M55 34l10 4" stroke="#fff" stroke-width="1.6"/>',
+    halo: '<ellipse cx="60" cy="16" rx="22" ry="6" fill="none" stroke="#FFD23F" stroke-width="4"/><ellipse cx="60" cy="16" rx="22" ry="6" fill="none" stroke="#fff" stroke-width="1" opacity=".7"/>',
+    viking: '<path d="M32 34Q12 30 14 6Q22 24 38 26ZM88 34Q108 30 106 6Q98 24 82 26Z" fill="#F4E9D8" stroke="#C9B79C" stroke-width="2"/><path d="M30 48Q30 18 60 18Q90 18 90 48Z" fill="#8A97AB"/><path d="M60 18V48" stroke="#5F6B7E" stroke-width="3"/>' }[a.head] || '';
   const aura = lvl >= 10 ? '<circle cx="60" cy="66" r="58" fill="#FFD23F" opacity=".22"/><circle cx="60" cy="66" r="50" fill="#FFD23F" opacity=".18"/>' : '';
   return `<svg viewBox="0 0 120 120" width="${px}" height="${px}" aria-hidden="true">${aura}${back}${ears}${ant}${body}<ellipse cx="60" cy="88" rx="20" ry="13" fill="#fff" opacity=".25"/>${mask}${eyes}${mouth}${face}${head}</svg>`;
 }
@@ -1611,13 +1648,21 @@ const faceOf = (n, lvl = 1) => { const a = avatars[students[n]?.token]; return a
 
 function renderAvatarTab(g) {
   const a = meAv(), won = new Set(Object.values(meSpins).map(x => PRIZES[x.prize]?.item).filter(Boolean));
-  $('#meAvatar').innerHTML = `<div class="av-stage"><div class="av-big">${avatarSvg(a, g.lvl, 170)}</div>
-      <div><h3>${esc(me.name)}</h3><p class="muted">Рівень ${g.lvl} · ${rank(g.lvl)}</p>
+  // найближча річ, що відкриється з рівнем, — мета, заради якої хочеться на урок
+  const next = Object.entries(AV).flatMap(([k, o]) => o.filter(x => typeof x[2] === 'number' && x[2] > g.lvl).map(x => ({ k, name: x[1] || 'новий колір', need: x[2] })))
+    .sort((x, y) => x.need - y.need)[0];
+  const free = Object.values(AV).flat().filter(x => x[2] === 1 || (typeof x[2] === 'number' && x[2] <= g.lvl)).length, all = Object.values(AV).flat().length;
+  const html = `<div class="av-stage"><div class="av-big">${avatarSvg(a, g.lvl, 170)}</div>
+      <div><h3>${esc(me.name)}</h3><p class="muted">Рівень ${g.lvl} · ${rank(g.lvl)} · відкрито ${free} з ${all} речей</p>
+      ${next ? `<p class="av-next">🔓 Наступна: <b>${esc(next.name)}</b> (${AV_LABEL[next.k].toLowerCase()}) на рівні ${next.need} — ще ${levelXpTo(g, next.need)} XP</p>` : '<p class="av-next">👑 Ти відкрив(ла) усі речі за рівнями!</p>'}
       <p class="muted small">Нові речі відкриваються з рівнями, а речі з 🎡 — лише в колесі фортуни. Ходи на уроки, здавай ДЗ і збирай медалі!</p></div></div>
     ${Object.entries(AV).map(([k, opts]) => `<p class="label lbl-gap">${AV_LABEL[k]}</p><div class="av-opts">${opts.map(([v, name, need]) => {
       const wheel = need === 'wheel', lock = wheel ? !won.has(v) : g.lvl < need;
-      return `<button class="av-opt${a[k] === v ? ' on' : ''}" data-av="${k}" data-v="${v}"${lock ? ` disabled title="${wheel ? 'Тільки з колеса фортуни' : 'Відкриється на рівні ' + need}"` : ''}>${k === 'color' ? `<i style="background:${v}"></i>` : esc(name)}${wheel ? ' <small>🎡</small>' : lock ? ` <small>🔒 ${need}</small>` : ''}</button>`;
+      const pic = k === 'color' ? `<i style="background:${v}"></i>` : `<span class="av-mini">${avatarSvg({ ...a, [k]: v }, 1, 34)}</span>${esc(name)}`;
+      return `<button class="av-opt${a[k] === v ? ' on' : ''}${k === 'color' ? '' : ' pic'}" data-av="${k}" data-v="${v}"${lock ? ` disabled title="${wheel ? 'Тільки з колеса фортуни' : 'Відкриється на рівні ' + need}"` : ''}>${pic}${wheel ? ' <small>🎡</small>' : lock ? ` <small>🔒 ${need}</small>` : ''}</button>`;
     }).join('')}</div>`).join('')}`;
+  const box = $('#meAvatar');
+  if (box._html !== html) box.innerHTML = box._html = html; // ~60 мініатюр — не перемальовуємо без змін
 }
 $('#meAvatar').onclick = e => {
   const b = e.target.closest('[data-av]');

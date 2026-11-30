@@ -690,6 +690,11 @@ button.medal.on { background: color-mix(in srgb, var(--mint) 12%, transparent); 
 .av-opt.on { box-shadow: inset 0 0 0 2px var(--acc); color: var(--acc); }
 .av-opt:disabled { opacity: .5; cursor: not-allowed; }
 .av-opt small { font-size: 11px; color: var(--mute); }
+/* речі з мініатюрою персонажа: видно, як виглядатиме, ще до вибору */
+.av-opt.pic { display: inline-flex; align-items: center; gap: 6px; padding: 4px 14px 4px 4px; }
+.av-mini { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--surf); overflow: hidden; }
+.av-opt:disabled .av-mini { filter: grayscale(1); }
+.av-next { margin: 6px 0; padding: 8px 12px; border-radius: 12px; font-size: 14px; background: color-mix(in srgb, var(--acc2) 12%, var(--surf)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc2) 30%, var(--line)); }
 
 /* ---------- Колесо фортуни ---------- */
 .wheel-box { text-align: center; padding: 6px 0 4px; }
