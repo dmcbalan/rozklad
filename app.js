@@ -2278,7 +2278,7 @@ function pRef(p) {
   const steps = P_DISC.map((pct, i) => {
     const st = i < used ? ['used', 'Використано'] : i < joined ? ['open', 'Доступна'] : ['lock', 'Ще не відкрита'];
     return `<li class="${st[0]}"><span class="pc-step">${i + 1}</span><div><b>${pct === 100 ? `Абонемент на ${P_PACK.n} занять безкоштовно` : `−${pct}% на абонемент ${P_PACK.n} занять`}</b>
-      <small>${i + 1}-ша рекомендація · ${pct === 100 ? `економія ${money(P_PACK.sum)}` : `${money(pPrice(pct))} замість ${money(P_PACK.sum)}`}</small></div><em>${st[1]}</em></li>`;
+      <small>${['Перша', 'Друга', 'Третя'][i] || `${i + 1}-а`} рекомендація ·${pct === 100 ? `економія ${money(P_PACK.sum)}` : `${money(pPrice(pct))} замість ${money(P_PACK.sum)}`}</small></div><em>${st[1]}</em></li>`;
   }).join('');
   const rows = fr.map(([, c]) => ({ cells: [esc(c.student), longDate(c.date), c.result === 'yes' ? 'Почав(ла) займатися ✓' : c.done ? (c.result === 'think' ? 'Ще вирішує' : 'Не продовжив(ла)') : 'Пробний урок заплановано'] }));
   return `${left.length ? `<div class="pc-alert ok"><b>Вам доступна знижка: ${left[0] === 100 ? `абонемент на ${P_PACK.n} занять безкоштовно` : `−${left[0]}% на абонемент ${P_PACK.n} занять (${money(pPrice(left[0]))})`}.</b> Викладач застосує її під час наступної оплати.</div>` : ''}
