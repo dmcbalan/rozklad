@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1799000000">
+<link rel="stylesheet" href="style.css?v=1799100000">
 </head>
 <body>
 
@@ -139,6 +139,7 @@
     <div class="panel-head">
       <h2>Кабінет <span class="grad">викладача</span></h2>
       <a class="btn ghost sm" href="https://meet.google.com/fyx-nwim-wno" target="_blank" rel="noopener">🎥 Meet</a>
+      <button type="button" class="btn ghost sm" id="backupBtn" title="Зберегти всі дані розкладу в один файл">⬇️ Копія даних</button>
       <div class="tabs" role="tablist">
         <button class="on" data-tab="marks">Відмітки</button>
         <button data-tab="students">Учні</button>
@@ -170,6 +171,10 @@
         <input name="name" placeholder="Новий учень" required>
         <button class="btn sm">Додати</button>
       </form>
+      <div class="stu-tools">
+        <label class="search stu-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="stuQ" placeholder="Пошук учня…" autocomplete="off" aria-label="Пошук учня"></label>
+        <div class="stu-filt" id="stuFilt" role="group" aria-label="Фільтр учнів"></div>
+      </div>
       <div id="students"></div>
       <p class="legend">Кнопки «+1 / +10 / +20» додають уроки й записують оплату в дохід. «Інша сума» для нестандартних випадків. Щоб виправити помилку, введи від'ємну кількість уроків без суми.</p>
     </div>
@@ -419,7 +424,7 @@
 <div id="toast" role="status"></div>
 <canvas id="snow" aria-hidden="true" hidden></canvas>
 
-<script src="config.js?v=1799000000"></script>
-<script src="app.js?v=1799000000"></script>
+<script src="config.js?v=1799100000"></script>
+<script src="app.js?v=1799100000"></script>
 </body>
 </html>

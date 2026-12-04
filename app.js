@@ -691,6 +691,7 @@ function renderNav() {
     teacherNav && ['go:tab:trials', '🎁', 'Пробні уроки', cnt('#trialCount') ? `заплановано ${cnt('#trialCount')}` : ''],
     teacherNav && ['go:tab:contest', '🏆', 'Челендж місяця', contest[monthKey()] ? contest[monthKey()].title : 'не оголошено'],
     teacherNav && ['go:tab:stats', '📊', 'Статистика', ''],
+    teacherNav && ['backup', '⬇️', 'Завантажити копію даних', lastBackupText()],
     ['notif', '🔔', 'Сповіщення на пристрої', perm],
     ['theme', '🌓', 'Тема', darkNow() ? 'Темна' : 'Світла'],
     ['tz', '🌍', 'Часовий пояс', tz === BASE_TZ ? 'Київ' : `${tzName(tz)} · ${gmt(tz)}`],
@@ -800,6 +801,7 @@ function renderMarks(rem) {
     (others.length ? `<h4 class="sep">Інші учні</h4>${others.map(row).join('')}` : '');
 }
 
+let stuFilter = 'all';
 function renderStudents(recs, rem) {
   const sched = n => Object.entries(lessons).filter(([, v]) => v === n)
     .map(([k]) => k.split('-').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1])
@@ -808,7 +810,16 @@ function renderStudents(recs, rem) {
   const due = allNames().filter(n => (students[n]?.paid || 0) > 0 && rem(n) <= 3).sort((a, b) => rem(a) - rem(b));
   const dueBox = due.length ? `<div class="due"><p><b>⏰ Час нагадати про оплату</b> <span class="muted small">натисни, щоб скопіювати готове повідомлення</span></p>
     <div class="due-list">${due.map(n => `<button class="pack" data-msg="remind" data-name="${esc(n)}">💬 ${esc(n)} · <b>${rem(n)}</b></button>`).join('')}</div></div>` : '';
-  $('#students').innerHTML = dueBox + allNames().sort((a, b) => rem(a) - rem(b)).map(n => {
+  // пошук і фільтри: ім'я, «закінчується абонемент», «заморожені», «не здали ДЗ» (останнє ДЗ без жодної здачі)
+  const today = iso(new Date()), q = ($('#stuQ').value || '').trim().toLowerCase();
+  const frozen = n => !!(students[n]?.freeze && today < students[n].freeze.to);
+  const noHw = n => { const tok = students[n]?.token, last = notesOf(n).find(x => x.homework); return !!(tok && last && !Object.values(subs).some(x => x.token === tok && x.hw === last.date)); };
+  const FILT = { all: ['Усі', () => true], low: ['💰 Закінчується абонемент', n => (students[n]?.paid || 0) > 0 && rem(n) <= 3], frozen: ['❄️ Заморожені', frozen], nohw: ['📝 Не здали ДЗ', noHw] };
+  if (!FILT[stuFilter]) stuFilter = 'all';
+  const names = allNames();
+  $('#stuFilt').innerHTML = Object.entries(FILT).map(([k, [t, f]]) => `<button type="button" data-filt="${k}"${k === stuFilter ? ' class="on"' : ''}>${t}<b>${names.filter(f).length}</b></button>`).join('');
+  const shown = names.filter(n => FILT[stuFilter][1](n) && (!q || n.toLowerCase().includes(q)));
+  $('#students').innerHTML = (stuFilter === 'all' && !q ? dueBox : '') + (shown.length ? '' : '<p class="empty">Нікого не знайдено</p>') + shown.sort((a, b) => rem(a) - rem(b)).map(n => {
     const r = rem(n), st = students[n] || {};
     const last = (recs[n] || []).slice(0, 10).reverse();
     const pr = progress(recs[n] || []);
@@ -1549,17 +1560,7 @@ $('#marks').onclick = e => {
   const del = e.target.closest('[data-del]');
   if (del) return run(F.deleteDoc(F.doc(db, 'attendance', del.dataset.del)));
   const nb = e.target.closest('[data-note]');
-  if (nb) {
-    const n = nb.dataset.note, date = $('#date').value, note = notes[`${date}_${n}`] || {};
-    const f = $('#noteForm');
-    f.dataset.name = n; f.dataset.date = date;
-    $('#noteTitle').textContent = `${n} · ${longDate(date)}`;
-    f.elements['topic'].value = note.topic || '';
-    f.elements['homework'].value = note.homework || '';
-    const prev = notesOf(n).find(x => x.date < date);
-    $('#notePrev').textContent = prev ? `Минулого разу (${longDate(prev.date)}): ${prev.topic || '—'}${prev.homework ? ' · ДЗ: ' + prev.homework : ''}` : '';
-    return $('#noteDlg').showModal();
-  }
+  if (nb) return openNote(nb.dataset.note, $('#date').value);
   const b = e.target.closest('.seg button');
   if (!b) return;
   const row = b.closest('.mrow'), student = row.dataset.student, date = $('#date').value;
@@ -1569,9 +1570,22 @@ $('#marks').onclick = e => {
   const ks = row.dataset.kinds ? row.dataset.kinds.split(',') : [];
   const i = hs[done] !== undefined ? done : 0;
   run(F.addDoc(F.collection(db, 'attendance'), { student, date, hour: hs[i] ?? null, kind: ks[i] ?? 'extra', status: b.dataset.s })
-    .then(() => { toast(`${student}: ${LABEL[b.dataset.s].toLowerCase()}`); if (b.dataset.s === 'excused') openMarkMove(student, date, hs[i] ?? null); }));
+    .then(() => { toast(`${student}: ${LABEL[b.dataset.s].toLowerCase()}`); if (b.dataset.s === 'excused') openMarkMove(student, date, hs[i] ?? null);
+      else if (b.dataset.s === 'present' && !notes[`${date}_${student}`] && !document.querySelector('dialog[open]')) openNote(student, date, true); }));
 };
 
+// Нотатка уроку: що пройшли й ДЗ. Відкривається кнопкою «📝» і сама — одразу після «Був», якщо нотатки ще немає
+function openNote(n, date, auto = false) {
+  const note = notes[`${date}_${n}`] || {}, f = $('#noteForm');
+  f.dataset.name = n; f.dataset.date = date;
+  $('#noteTitle').textContent = `${auto ? '✅ Був(ла) · ' : ''}${n} · ${longDate(date)}`;
+  f.elements['topic'].value = note.topic || '';
+  f.elements['homework'].value = note.homework || '';
+  const prev = notesOf(n).find(x => x.date < date), cut = t => (t || '').length > 300 ? t.slice(0, 300) + '…' : t || '';
+  $('#notePrev').textContent = prev ? `Минулого разу (${longDate(prev.date)}): ${cut(prev.topic) || '—'}${prev.homework ? ' · ДЗ: ' + cut(prev.homework) : ''}` : '';
+  if (!$('#noteDlg').open) $('#noteDlg').showModal();
+  f.elements['topic'].focus();
+}
 $('#noteForm').onsubmit = e => {
   e.preventDefault();
   const f = e.target, n = f.dataset.name, date = f.dataset.date;
@@ -1628,6 +1642,8 @@ function pay(name, n, sum) {
   run(bt.commit().then(() => toast(`${name}: ${n > 0 ? '+' : ''}${n} уроків${sum ? ', ' + money(sum) : ''}`)));
 }
 
+$('#stuQ').oninput = () => render();
+$('#stuFilt').onclick = e => { const b = e.target.closest('[data-filt]'); if (b) { stuFilter = b.dataset.filt; render(); } };
 $('#students').addEventListener('change', e => {
   const cs = e.target.closest('[data-course]');
   if (cs) return run(F.setDoc(F.doc(db, 'students', cs.dataset.course), { course: cs.value }, { merge: true }).then(() => toast(cs.value ? `${cs.dataset.course}: курс «${cs.value}»` : 'Курс прибрано')));
@@ -1977,6 +1993,40 @@ $('#spinBtn').onclick = async () => {
   d.style.transform = `rotate(${360 * 6 + wheelAngle(i)}deg)`;
   setTimeout(() => { spinning = false; d.style.transition = 'none'; toast(`🎉 Твій приз: ${PRIZES[i].t}`); render(); }, 4700);
 };
+
+// ---------- Резервна копія: усі дані розкладу одним JSON-файлом (фото, файли й відео — лише описи, без самих даних) ----------
+const BACKUP_TOP = ['lessons', 'changes', 'students', 'attendance', 'payments', 'notes', 'requests', 'reviews', 'portfolio', 'parents', 'public', 'contest', 'videoReviews'];
+const BACKUP_SUB = ['messages', 'subs', 'ratings', 'spins', 'gifts', 'vids', 'photos', 'avatar']; // лише ті, які правила дозволяють читати одним запитом (collectionGroup)
+const lastBackup = () => { try { return +localStorage.getItem('rozklad-backup') || 0; } catch { return 0; } };
+const lastBackupText = () => lastBackup() ? 'остання: ' + new Date(lastBackup()).toLocaleDateString('uk', { day: 'numeric', month: 'short' }) : 'ще не робили';
+async function downloadBackup() {
+  if (!isTeacher || !F) return toast('Копію може зробити лише викладач');
+  const btn = $('#backupBtn'); btn.disabled = true; btn.textContent = '⏳ Збираю…';
+  try {
+    const out = { app: 'rozklad', exportedAt: new Date().toISOString(), collections: {} };
+    // Timestamp → ISO-рядок, щоб файл читався будь-де
+    const clean = v => v && typeof v.toDate === 'function' ? v.toDate().toISOString() : Array.isArray(v) ? v.map(clean) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, clean(x)])) : v;
+    for (const c of BACKUP_TOP) {
+      const s = await F.getDocs(F.collection(db, c)), m = {};
+      s.forEach(d => m[d.id] = clean(d.data()));
+      out.collections[c] = m;
+    }
+    for (const c of BACKUP_SUB) {
+      const s = await F.getDocs(F.collectionGroup(db, c)), m = {};
+      s.forEach(d => m[d.ref.path] = clean(d.data()));
+      out.collections['*/' + c] = m;
+    }
+    const n = Object.values(out.collections).reduce((a, m) => a + Object.keys(m).length, 0);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }));
+    a.download = `rozklad-backup-${iso(new Date())}.json`;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    try { localStorage.setItem('rozklad-backup', Date.now()); } catch {}
+    toast(`⬇️ Копію збережено: ${n} записів`);
+  } catch (e) { toast(errText(e)); }
+  btn.disabled = false; btn.textContent = '⬇️ Копія даних'; render();
+}
+$('#backupBtn').onclick = downloadBackup;
 
 // ---------- Відеовідгуки: учень записує (30 с – 2 хв), шматки до 896 000 символів base64 у public/{код}/vidData; викладач схвалює ----------
 const VID_CHUNK = 896000, VID_MAX_BYTES = 8 * 1024 * 1024, VID_MAX_SEC = 120;
@@ -3302,6 +3352,7 @@ $('#setList').onclick = e => {
   if (a === 'snow') toggleSnow();
   if (a === 'tg') window.open(TG, '_blank', 'noopener');
   if (a === 'logout') forget();
+  if (a === 'backup') downloadBackup();
   if (a === 'teacher') $('#login').click();
 };
 $('#signinForm').onsubmit = e => {
