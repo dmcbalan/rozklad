@@ -1116,6 +1116,20 @@ const BUSY_FORM = `<h4 class="sep">⛔ Зайняти цей час</h4>
   <label class="fl">Причина (у розкладі не показується, лише тобі)<input id="busyNote" maxlength="80" placeholder="Напр.: созвон по сайту"></label>
   <div class="actions"><button data-act="busy" class="ghost tagbtn k-busy">Позначити зайнятим</button></div>`;
 
+// «Перенесено» у відмітках: одразу обрати новий день і час — учень з'являється там у розкладі, стара клітинка — «→ новий час»
+function openMarkMove(n, date, h) {
+  const dlg = $('#edit');
+  dlg.dataset.date = date; dlg.dataset.hour = h ?? ''; dlg.dataset.student = n;
+  dlg.innerHTML = `<button type="button" class="x" data-act="close" aria-label="Закрити">✕</button>
+    <h3>↻ ${esc(n)}: на коли перенесли урок?</h3>
+    <p class="muted small">Урок ${longDate(date)}${h != null ? ` о ${pad(h)}:00` : ''} позначено «Перенесено». Обери новий час — учень з'явиться в розкладі.</p>
+    <label class="fl">Новий день<input type="date" id="mvDate" min="${iso(new Date())}" value="${addDays(date, 1) < iso(new Date()) ? iso(new Date()) : addDays(date, 1)}"></label>
+    <label class="fl">Час<select id="mvHour">${HOURS.map(x => `<option value="${x}"${x === h ? ' selected' : ''}>${pad(x)}:00</option>`).join('')}</select></label>
+    <label class="fl">Причина<select id="mvKind"><option value="moved">Учень попросив → перенос</option><option value="makeup">Я не можу → відпрацювання</option></select></label>
+    <div class="actions"><button data-act="close" class="ghost">Пізніше</button><button data-act="markMove" class="primary">Додати в розклад</button></div>`;
+  if (!dlg.open) dlg.showModal();
+}
+
 // Пробний: після уроку — хто був, чи продовжує, поповнення абонемента; проведений зникає з розкладу
 function openTrial(id) {
   const c = changes[id], dlg = $('#edit');
@@ -1185,6 +1199,27 @@ $('#edit').onclick = e => {
       bt.set(cRef, { date, hour: h, student: s.student, kind: 'cancel', to: `${to} ${th}`, link: oRef.id });
       bt.set(oRef, { date: to, hour: th, student: s.student, kind, from: `${date} ${h}`, link: cRef.id });
       p = bt.commit();
+      break;
+    }
+    case 'markMove': {
+      const n = dlg.dataset.student, to = $('#mvDate').value, th = +$('#mvHour').value, kind = $('#mvKind').value;
+      if (!to) return toast('Обери день');
+      const busy = slotsOn(to)[th];
+      if (busy && !busy.cancelled) return toast(`Цей час уже зайнятий: ${busy.student || 'зайнято'}`);
+      const fromH = dlg.dataset.hour === '' ? null : +dlg.dataset.hour, orig = fromH != null && slotsOn(date)[fromH];
+      const bt = F.writeBatch(db), oRef = F.doc(F.collection(db, 'changes'));
+      if (orig && orig.student === n && !orig.cancelled && orig.kind === 'regular') {
+        // постійний урок цього дня: скасовуємо його з позначкою «→ новий час», як перенос із клітинки
+        const cRef = F.doc(F.collection(db, 'changes'));
+        bt.set(cRef, { date, hour: fromH, student: n, kind: 'cancel', to: `${to} ${th}`, link: oRef.id });
+        bt.set(oRef, { date: to, hour: th, student: n, kind, from: `${date} ${fromH}`, link: cRef.id });
+      } else if (orig && orig.id && orig.student === n && orig.kind !== 'trial') {
+        // разовий урок (відпрацювання, додатковий) — просто пересуваємо його; у парному «скасовано» оновлюємо, куди перенесли
+        bt.update(F.doc(db, 'changes', orig.id), { date: to, hour: th });
+        const link = changes[orig.id]?.link;
+        if (link && changes[link]) bt.update(F.doc(db, 'changes', link), { to: `${to} ${th}` });
+      } else bt.set(oRef, { date: to, hour: th, student: n, kind, ...(fromH != null ? { from: `${date} ${fromH}` } : {}) });
+      p = bt.commit().then(() => toast(`${n}: перенесено на ${shortSlot(`${to} ${th}`)}`));
       break;
     }
     case 'restore': p = delChange(s.cancelled); break;
@@ -1422,7 +1457,7 @@ $('#marks').onclick = e => {
   const ks = row.dataset.kinds ? row.dataset.kinds.split(',') : [];
   const i = hs[done] !== undefined ? done : 0;
   run(F.addDoc(F.collection(db, 'attendance'), { student, date, hour: hs[i] ?? null, kind: ks[i] ?? 'extra', status: b.dataset.s })
-    .then(() => toast(`${student}: ${LABEL[b.dataset.s].toLowerCase()}`)));
+    .then(() => { toast(`${student}: ${LABEL[b.dataset.s].toLowerCase()}`); if (b.dataset.s === 'excused') openMarkMove(student, date, hs[i] ?? null); }));
 };
 
 $('#noteForm').onsubmit = e => {
