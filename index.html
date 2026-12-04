@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1798200000">
+<link rel="stylesheet" href="style.css?v=1798300000">
 </head>
 <body>
 
@@ -51,18 +51,20 @@
   <p id="setup" class="note" hidden>Режим перегляду: Firebase ще не підключено, тому зміни ніде не зберігаються. Як підключити, описано в README.md.</p>
 
   <!-- Кабінет учня (?s=код) -->
+  <!-- Компʼютер: кабінет і розклад — окремі екрани (на телефоні це робить нижнє меню) -->
+  <nav id="snav" class="snav" aria-label="Кабінет учня" hidden><button data-view="profile">👤 Мій кабінет</button><button data-view="schedule">📅 Розклад</button></nav>
   <section id="me" class="me" hidden>
     <div id="meHi" class="me-hi"></div>
-    <div class="tabs" role="tablist">
-      <button class="on" data-tab="me-home">Огляд</button>
-      <button data-tab="me-chat">Чат <b id="meUnread" hidden></b></button>
-      <button data-tab="me-friends">🎁 Друзі</button>
-      <button data-tab="me-tree" id="treeTabBtn" hidden>🎄 Ялинка</button>
-      <button data-tab="me-lessons">Заняття</button>
-      <button data-tab="me-hw">Домашні</button>
-      <button data-tab="me-awards">Нагороди</button>
-      <button data-tab="me-avatar">Персонаж</button>
-      <button data-tab="me-photos">Мої роботи</button>
+    <div class="tabs me-tabs" role="tablist">
+      <button class="on" data-tab="me-home"><i>🏠</i>Огляд</button>
+      <button data-tab="me-chat"><i>💬</i>Чат <b id="meUnread" hidden></b></button>
+      <button data-tab="me-lessons"><i>📅</i>Заняття</button>
+      <button data-tab="me-hw"><i>📚</i>Домашні</button>
+      <button data-tab="me-awards"><i>🏆</i>Нагороди</button>
+      <button data-tab="me-avatar"><i>🧸</i>Персонаж</button>
+      <button data-tab="me-photos"><i>🖼️</i>Мої роботи</button>
+      <button data-tab="me-friends"><i>🎁</i>Друзі</button>
+      <button data-tab="me-tree" id="treeTabBtn" hidden><i>🎄</i>Ялинка</button>
     </div>
     <div id="tab-me-home" class="tab"><div id="nikBox" class="nik" hidden></div><div id="rateBox" class="rate" hidden></div><div id="meReport" hidden></div><div id="contestMe" class="contest-me" hidden></div><button id="refTeaser" class="ref-teaser" data-gotab="me-friends"></button><div id="meMain"></div></div>
     <div id="tab-me-friends" class="tab" hidden><div id="meFriends" class="ref"></div></div>
@@ -405,7 +407,7 @@
 <div id="toast" role="status"></div>
 <canvas id="snow" aria-hidden="true" hidden></canvas>
 
-<script src="config.js?v=1798200000"></script>
-<script src="app.js?v=1798200000"></script>
+<script src="config.js?v=1798300000"></script>
+<script src="app.js?v=1798300000"></script>
 </body>
 </html>

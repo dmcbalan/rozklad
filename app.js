@@ -645,6 +645,10 @@ const NAV_ICON = {
 const cnt = id => $(id).hidden ? 0 : +$(id).textContent || 0;
 function renderNav() {
   const teacherNav = isTeacher && !me;
+  // компʼютер: перемикач «Мій кабінет / Розклад» — щоб розклад не висів під кожною вкладкою кабінету
+  document.body.classList.toggle('student', !!me && !teacherNav);
+  $('#snav').hidden = !me || teacherNav;
+  $('#snav').querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', (b.dataset.view === 'schedule') === (curView === 'schedule')));
   const items = teacherNav
     ? [['schedule', 'cal', 'Розклад'], ['tab:marks', 'check', 'Відмітки'], ['tab:students', 'users', 'Учні'], ['tab:chats', 'chat', 'Чати', cnt('#chatCount')],
        ['settings', 'more', 'Ще', cnt('#hwCount') + cnt('#reqCount') + cnt('#trialCount')]]
@@ -2995,6 +2999,7 @@ $('#tab-stats').addEventListener('click', e => {
 // ---------- PWA ----------
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 let installEvt;
+$('#snav').onclick = e => { const b = e.target.closest('[data-view]'); if (b) setView(b.dataset.view); };
 $('.bnav').onclick = e => {
   const b = e.target.closest('[data-view]');
   if (!b) return;
@@ -3034,7 +3039,7 @@ try { token ? localStorage.setItem('rozklad-token', token) : token = (standalone
 if (parentId) token = null; // у кабінеті батьків не підписуємось на кабінет дитини (і не ставимо їй «в мережі»)
 try { meSeen = +localStorage.getItem('rozklad-chat-' + token) || 0; } catch {}
 
-{ const h = decodeURIComponent(location.hash.slice(1)); setView(VIEWS.includes(h) ? h : 'schedule'); }
+{ const h = decodeURIComponent(location.hash.slice(1)); setView(VIEWS.includes(h) ? h : token ? 'profile' : 'schedule'); } // учень за посиланням — одразу в кабінет
 
 if (!configured) {
   lessons = { ...SEED };

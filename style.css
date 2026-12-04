@@ -1254,3 +1254,24 @@ body.parent-mode {
 /* Обов'язкова оцінка уроку: без «✕» і «Пізніше» */
 .rate-dlg.must [data-close] { display: none; }
 .rate-dlg.must .muted.small { color: var(--acc); font-weight: 600; }
+
+/* ---------- Кабінет учня: окремий екран розкладу + вкладки-плитки ---------- */
+.snav { display: none; }
+.me-tabs button i { font-style: normal; margin-right: 6px; }
+@media (min-width: 761px) {
+  .snav:not([hidden]) { display: inline-flex; gap: 4px; margin: 0 0 16px; padding: 5px; border-radius: 999px; background: var(--surf); box-shadow: inset 0 0 0 1px var(--line); }
+  .snav button { border: 0; background: none; padding: 10px 20px; border-radius: 999px; font: inherit; font-weight: 700; color: var(--mute); cursor: pointer; }
+  .snav button.on { background: linear-gradient(120deg, var(--acc), var(--acc2)); color: #fff; box-shadow: 0 8px 20px -10px var(--acc); }
+  body.student[data-view="schedule"] #me { display: none; }
+  body.student:not([data-view="schedule"]) .hero { display: none; }
+  body.student:not([data-view="schedule"]) main > :not(#me, #snav, #folio, #parent) { display: none !important; }
+  body.student main { padding-top: 22px; }
+}
+@media (max-width: 760px) {
+  /* вкладки кабінету — сітка плиток з іконками: усе видно одразу, без прокрутки вбік */
+  #me .me-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; padding: 6px; border-radius: 20px; overflow: visible; }
+  #me .me-tabs button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 2px 7px; border-radius: 14px; font-size: 11.5px; line-height: 1.15; white-space: normal; text-align: center; position: relative; }
+  #me .me-tabs button i { margin: 0; font-size: 22px; line-height: 1.1; }
+  #me .me-tabs button.on { background: var(--surf); color: var(--acc); box-shadow: inset 0 0 0 2px var(--acc); }
+  #me .me-tabs b { position: absolute; top: 2px; right: 6px; margin: 0; }
+}
