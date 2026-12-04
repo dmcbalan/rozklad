@@ -85,7 +85,7 @@ const levelXpTo = (g, L) => Math.max(0, xpForLevel(L) - g.xp);
 console.assert(levelOf(xpForLevel(5)).lvl === 5 && levelOf(xpForLevel(5) - 1).lvl === 4 && xpForLevel(1) === 0, 'xpForLevel()');
 const RANKS = ['Новачок', 'Учень', 'Дослідник', 'Винахідник', 'Майстер', 'Експерт', 'Гуру', 'Легенда'];
 const rank = lvl => RANKS[Math.min(RANKS.length - 1, Math.floor((lvl - 1) / 2))];
-const XP = { lesson: 10, hw: 15, medal: 5, review: 50 }; // review — відгук 5★ від REVIEW_MIN символів (схований викладачем не рахується)
+const XP = { lesson: 10, hw: 15, medal: 5, review: 50, prac: 30, exam: 60 }; // review — відгук 5★ від REVIEW_MIN символів (схований викладачем не рахується)
 const plural = (n, one, few, many) => { const m = Math.abs(n) % 100, k = m % 10; return m > 10 && m < 20 ? many : k === 1 ? one : k >= 2 && k <= 4 ? few : many; };
 console.assert(plural(1, 'а', 'б', 'в') === 'а' && plural(3, 'а', 'б', 'в') === 'б' && plural(11, 'а', 'б', 'в') === 'в' && plural(22, 'а', 'б', 'в') === 'б', 'plural()');
 // Серія = уроки «Був» поспіль; «Пропустив» обнуляє, «Перенесено» не впливає
@@ -105,6 +105,10 @@ const autoBadges = ({ present, best, hwOk = 0, lucky = false, certs = 0, lvl = 1
   ...[[5, 'Рівень 5 🌟'], [10, 'Рівень 10 💎']].filter(([n]) => lvl >= n),
   ...(lucky ? [[0, 'Щасливчик 🍀']] : []), ...(certs ? [[0, 'Випускник 🎓']] : []),
 ].map(x => x[1]);
+// Роботи: id = тип (p — практична, e — екзаменаційна) + 9 символів; 10 символів, як дата ДЗ, тож здача йде тим самим шляхом (subs.hw)
+const isWork = id => /^[pe][a-z0-9]{9}$/.test(id || '');
+const WORK = { p: ['🛠', 'Практична робота', 'prac'], e: ['🎓', 'Екзаменаційна робота', 'exam'] };
+console.assert(isWork('pabc123def') && isWork('e123456789') && !isWork('2026-12-04') && !isWork('x123456789'), 'isWork()');
 // Подарунки (public/{код}/gifts): Святий Миколай — учень відкриває сам 6–19 грудня, випадковий приз; відеовідгук — видає викладач
 const NIK = [{ t: '+50 XP', xp: 50, w: 30 }, { t: '+100 XP', xp: 100, w: 28 }, { t: '+150 XP', xp: 150, w: 14 }, { t: '+200 XP', xp: 200, w: 6 },
   { t: 'Митра Святого Миколая для персонажа 🎅 і +50 XP', xp: 50, item: 'mitre', w: 12 }, { t: 'Мішок подарунків для персонажа 🎁 і +50 XP', xp: 50, item: 'giftbag', w: 10 }];
@@ -114,14 +118,16 @@ const giftItem = (id, g) => id.startsWith('nik-') ? NIK[g.prize]?.item : id.star
 console.assert(giftXp('nik-2026', { prize: 3 }) === 200 && giftXp('video-x', {}) === VIDEO_XP && giftItem('nik-2026', { prize: 5 }) === 'giftbag' && !giftXp('x', {}), 'gifts');
 // Рівень і всі медалі учня: відвідування, зараховані ДЗ, медалі від викладача, бонуси колеса й подарунків
 function growth({ present = 0, best = 0, manual = [], subsList = [], spinsList = [], certs = [], reviews = 0, gifts = [] }) {
-  const hwOk = subsList.filter(x => x.status === 'ok').length;
-  const bonus = spinsList.reduce((a, x) => a + (PRIZES[x.prize]?.xp || 0), 0) + gifts.reduce((a, [id, g]) => a + giftXp(id, g), 0);
+  const okSubs = subsList.filter(x => x.status === 'ok'), hwOk = okSubs.length;
+  const workXp = okSubs.reduce((a, x) => a + (isWork(x.hw) ? (x.hw[0] === 'e' ? XP.exam : XP.prac) - XP.hw : 0), 0);
+  const bonus = workXp + spinsList.reduce((a, x) => a + (PRIZES[x.prize]?.xp || 0), 0) + gifts.reduce((a, [id, g]) => a + giftXp(id, g), 0);
   const xp = present * XP.lesson + hwOk * XP.hw + manual.length * XP.medal + bonus + reviews * XP.review;
   const lv = levelOf(xp);
   const auto = autoBadges({ present, best, hwOk, lucky: spinsList.some(x => PRIZES[x.prize]?.lucky), certs: certs.length, lvl: lv.lvl });
   return { xp, hwOk, ...lv, medals: [...new Set([...manual, ...auto])] };
 }
 console.assert(growth({ present: 10, manual: ['Логік 🧩'], subsList: [{ status: 'ok' }, { status: 'new' }], spinsList: [{ prize: 6 }], reviews: 2 }).xp === 100 + 15 + 5 + 20 + 100, 'growth()');
+console.assert(growth({ subsList: [{ status: 'ok', hw: 'pabc123def' }, { status: 'ok', hw: 'e123456789' }, { status: 'ok', hw: '2026-12-01' }] }).xp === XP.prac + XP.exam + XP.hw, 'growth works');
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -397,8 +403,16 @@ function renderMe() {
       <p class="label lbl-gap">Історія відвідувань</p>
       ${histList(me.history || [])}
     </div>`;
-  const ns = me.notes || [];
-  $('#meHw').innerHTML = ns.length ? ns.map(x => {
+  const ns = me.notes || [], works = me.works || [];
+  const worksHtml = works.length ? `<p class="label">📝 Практичні та екзаменаційні роботи</p>${works.map(w => {
+    const mine = Object.values(meSubs).filter(y => y.hw === w.id).sort((a, b) => ms(a.created) - ms(b.created)), lastSub = mine.at(-1), [ic, title, k] = WORK[w.type] || WORK.p;
+    return `<div class="hw-item work">
+      <p class="work-h"><span class="tag k-${k}">${ic} ${title}</span> <b>${esc(w.topic || '')}</b> <small class="muted">до ${w.max || 12} балів · +${XP[k]} XP</small></p>
+      ${w.task ? `<p class="hw-text">${esc(w.task)}</p>` : ''}${safeUrl(w.link) ? `<p><a class="ghost link-btn" href="${esc(w.link)}" target="_blank" rel="noopener">🔗 Матеріали до роботи</a></p>` : ''}
+      ${mine.map(subLine).join('')}
+      ${!lastSub || lastSub.status === 'redo' ? `<button class="btn sm" data-submit="${w.id}">📤 ${lastSub ? 'Надіслати ще раз' : 'Здати роботу'}</button>` : ''}</div>`;
+  }).join('')}<p class="label lbl-gap">📚 Домашні завдання</p>` : '';
+  $('#meHw').innerHTML = worksHtml + (ns.length ? ns.map(x => {
     const mine = Object.values(meSubs).filter(y => y.hw === x.date).sort((a, b) => ms(a.created) - ms(b.created)), lastSub = mine.at(-1);
     return `<div class="hw-item">
       <p class="muted small"><b>${longDate(x.date)}</b>${x.topic ? ' · тема: ' + esc(x.topic) : ''}</p>
@@ -406,7 +420,7 @@ function renderMe() {
       ${mine.map(subLine).join('')}
       ${x.homework && (!lastSub || lastSub.status === 'redo') ? `<button class="btn sm" data-submit="${x.date}">📤 ${lastSub ? 'Надіслати ще раз' : 'Здати ДЗ'}</button>` : ''}</div>`;
   }).join('')
-    : '<p class="muted">Тут з\'являться теми уроків і домашні завдання</p>';
+    : '<p class="muted">Тут з\'являться теми уроків і домашні завдання</p>');
   $('#forget').onclick = forget;
   renderMeChat();
   renderAwards(g);
@@ -835,6 +849,7 @@ function renderStudents(recs, rem) {
         </div></div>` : ''}
         <div class="act-grp g-win"><span class="act-lbl">🏆 Успіхи</span><div class="act-btns">
           <button class="ghost link-btn" data-report="${esc(n)}" title="Сторінка-звіт за місяць для батьків">📊 Звіт</button>
+          <button class="ghost link-btn" data-works="${esc(n)}">📝 Роботи${Object.keys(st.works || {}).length ? ` · ${Object.keys(st.works).length}` : ''}</button>
           <button class="ghost link-btn" data-awards="${esc(n)}">🏅 Медалі</button>
           <button class="ghost link-btn" data-cert="${esc(n)}">🎓 Сертифікат${(st.certs || []).length ? ` · ${st.certs.length}` : ''}</button>
           <button class="ghost link-btn" data-folio="${esc(n)}" title="Публічна сторінка з роботами, медалями й сертифікатами — для батьків">🌐 ${st.pid ? 'Портфоліо' : '+ Портфоліо'}</button>
@@ -1055,7 +1070,8 @@ function syncPublic(recs, rem) {
     const data = { name: n, paid: st.paid || 0, remaining: rem(n),
       history: (recs[n] || []).slice(0, 30).map(x => ({ id: x.id, date: x.date, hour: x.hour ?? null, status: x.status, kind: x.kind || 'regular' })),
       notes: notesOf(n).slice(0, 20).map(x => ({ date: x.date, topic: x.topic || '', homework: x.homework || '' })),
-      streak: pr.streak, present: pr.present, best: pr.best, badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', refPaid: st.refPaid || 0, aud: st.aud || '', course: st.course || '', freeze: st.freeze || null, reports: Object.keys(st.reports || {}).sort().slice(-3) };
+      streak: pr.streak, present: pr.present, best: pr.best, badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', refPaid: st.refPaid || 0, aud: st.aud || '', course: st.course || '', freeze: st.freeze || null,
+      works: Object.entries(st.works || {}).sort((a, b) => b[1].date.localeCompare(a[1].date)).map(([id, w]) => ({ id, ...w })), reports: Object.keys(st.reports || {}).sort().slice(-3) };
     const json = JSON.stringify(data);
     if (synced[st.token] === json) continue;
     synced[st.token] = json;
@@ -1080,7 +1096,8 @@ function syncParents(recs, rem) {
       notes: notesOf(n).slice(0, 60).map(x => ({ date: x.date, topic: (x.topic || '').slice(0, 300), homework: (x.homework || '').length > 500 ? x.homework.slice(0, 500) + '…' : x.homework || '', hw: hw[x.date]?.status || '' })),
       pays: Object.values(payments).filter(p => p.student === n).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40)
         .map(p => ({ date: p.date, lessons: p.lessons || 0, amount: p.amount || 0, disc: p.disc || 0 })),
-      certs: (st.certs || []).map(c => ({ course: c.course, date: c.date })), pid: st.pid || '', reports: Object.keys(st.reports || {}).sort().slice(-6), pdUsed: st.pdUsed || 0, course: st.course || '', freeze: st.freeze || null };
+      certs: (st.certs || []).map(c => ({ course: c.course, date: c.date })), pid: st.pid || '', reports: Object.keys(st.reports || {}).sort().slice(-6), pdUsed: st.pdUsed || 0, course: st.course || '', freeze: st.freeze || null,
+      works: Object.entries(st.works || {}).sort((a, b) => b[1].date.localeCompare(a[1].date)).map(([id, w]) => ({ type: w.type, topic: (w.topic || '').slice(0, 200), date: w.date, max: w.max || 12, hw: hw[id]?.status || '', score: hw[id]?.score ?? null })) };
     const json = JSON.stringify(data);
     if (synced['g' + st.ptok] === json) continue;
     synced['g' + st.ptok] = json;
@@ -1168,6 +1185,26 @@ function openTrial(id) {
   if (!dlg.open) dlg.showModal();
 }
 
+// Практичні й екзаменаційні роботи (викладач): відкрити учню роботу по пройденій темі
+function openWorks(n) {
+  const dlg = $('#edit'), st = students[n] || {}, list = Object.entries(st.works || {}).sort((a, b) => b[1].date.localeCompare(a[1].date));
+  const topics = [...new Set(notesOf(n).map(x => x.topic).filter(Boolean))].slice(0, 40), tok = st.token;
+  const state = id => { const l = Object.values(subs).filter(x => x.token === tok && x.hw === id).sort((a, b) => ms(a.created) - ms(b.created)).at(-1);
+    return l ? `${ST_LABEL[l.status]}${l.score != null ? ` · ${l.score} балів` : ''}` : 'ще не здано'; };
+  dlg.dataset.student = n; dlg.dataset.date = iso(new Date()); dlg.dataset.hour = '';
+  dlg.innerHTML = `<button type="button" class="x" data-act="close" aria-label="Закрити">✕</button>
+    <h3>📝 Роботи: ${esc(n)}</h3>
+    ${list.length ? `<div class="work-list">${list.map(([id, w]) => `<div class="work-row"><span>${WORK[w.type]?.[0] || '🛠'}</span><div><b>${esc(w.topic || '')}</b><small>${WORK[w.type]?.[1] || ''} · ${shortDate(w.date)} · до ${w.max || 12} балів · ${esc(state(id))}</small></div>
+      <button class="ghost link-btn danger" data-act="workDel" data-id="${id}">Прибрати</button></div>`).join('')}</div>` : '<p class="muted small">Ще немає робіт. Створи першу нижче — учень побачить її у вкладці «Домашні».</p>'}
+    <h4 class="sep">Нова робота</h4>
+    <label class="fl">Тип<select id="wkType"><option value="p">🛠 Практична (+${XP.prac} XP)</option><option value="e">🎓 Екзаменаційна (+${XP.exam} XP)</option></select></label>
+    <label class="fl">Тема (з пройдених або своя)<input id="wkTopic" list="wkTopics" maxlength="200" placeholder="Напр.: Цикли в Scratch"><datalist id="wkTopics">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist></label>
+    <label class="fl">Завдання<textarea id="wkTask" rows="5" maxlength="20000" placeholder="Що зробити, як здати, критерії оцінки"></textarea></label>
+    <label class="fl">Посилання на матеріали (необов'язково)<input id="wkLink" type="url" maxlength="500" placeholder="https://"></label>
+    <label class="fl">Максимум балів<input id="wkMax" type="number" min="1" max="100" value="12"></label>
+    <div class="actions"><button data-act="workAdd" class="primary">Відкрити учню</button></div>`;
+  if (!dlg.open) dlg.showModal();
+}
 // Заморозка абонемента (викладач): з якого дня і день повернення
 function openFreeze(n) {
   const dlg = $('#edit'), fz = students[n]?.freeze, today = iso(new Date());
@@ -1259,6 +1296,19 @@ $('#edit').onclick = e => {
       bt.set(F.doc(db, 'students', name), { name }, { merge: true });
       p = bt.commit().then(() => toast(`${name}: ${n} ${lessonsWord(n)} до ${shortDate(s.frozen)}`));
       break;
+    }
+    case 'workAdd': case 'workDel': {
+      const n = dlg.dataset.student;
+      if (b.dataset.act === 'workDel') { run(F.setDoc(F.doc(db, 'students', n), { works: { [b.dataset.id]: F.deleteField() } }, { merge: true }).then(() => { toast('Роботу прибрано'); openWorks(n); })); return; }
+      const type = $('#wkType').value, topic = $('#wkTopic').value.trim().slice(0, 200), task = $('#wkTask').value.trim().slice(0, 20000), link = $('#wkLink').value.trim().slice(0, 500), max = Math.max(1, Math.min(100, +$('#wkMax').value || 12));
+      if (!topic) return toast('Вкажи тему роботи');
+      if (link && !safeUrl(link)) return toast('Посилання має починатися з https://');
+      const id = type + newCode(9);
+      run(F.setDoc(F.doc(db, 'students', n), { works: { [id]: { type, topic, task, link, max, date: iso(new Date()) } } }, { merge: true }).then(() => {
+        notifyStudent(n, 'hw', `${WORK[type][0]} Нова ${WORK[type][1].toLowerCase()}: ${topic}`);
+        toast(`${n}: ${WORK[type][1].toLowerCase()} відкрито`); openWorks(n);
+      }));
+      return;
     }
     case 'freezeSave': case 'freezeOff': {
       const n = dlg.dataset.student, keys = Object.entries(lessons).filter(([, v]) => v === n).map(([k]) => k), bt = F.writeBatch(db);
@@ -1603,6 +1653,8 @@ $('#students').onclick = async e => {
   const rp = e.target.closest('[data-refpay]');
   if (rp) return run(F.setDoc(F.doc(db, 'students', rp.dataset.refpay), { refPaid: F.increment(+rp.dataset.sum) }, { merge: true })
     .then(() => toast(`Виплату ${money(+rp.dataset.sum)} записано`)));
+  const wkb = e.target.closest('[data-works]');
+  if (wkb) return openWorks(wkb.dataset.works);
   const fzb = e.target.closest('[data-freeze]');
   if (fzb) return openFreeze(fzb.dataset.freeze);
   const pd = e.target.closest('[data-pdisc]');
@@ -1921,7 +1973,7 @@ $('#spinBtn').onclick = async () => {
 // ---------- ДЗ: учень здає (текст, посилання, файл), викладач перевіряє ----------
 const safeUrl = u => /^https?:\/\/\S+$/i.test(u || '') ? u : '';
 const ST_LABEL = { new: '⏳ На перевірці', ok: '✅ Зараховано', redo: '↩ Треба доопрацювати' };
-const subLine = x => `<div class="sub-line st-${x.status}"><b>${ST_LABEL[x.status] || ''}</b>
+const subLine = x => `<div class="sub-line st-${x.status}"><b>${ST_LABEL[x.status] || ''}${x.score != null ? ` · оцінка ${esc(x.score)}` : ''}</b>
   <small class="muted">${x.created ? new Date(ms(x.created)).toLocaleDateString('uk', { day: 'numeric', month: 'short' }) : ''}${x.file ? ' · 📎 ' + esc(x.file) : ''}${safeUrl(x.link) ? ' · 🔗 посилання' : ''}</small>
   ${x.comment ? `<p>💬 ${esc(x.comment)}</p>` : ''}</div>`;
 const readData = file => new Promise((ok, bad) => {
@@ -1931,9 +1983,9 @@ const readData = file => new Promise((ok, bad) => {
 $('#meHw').onclick = e => {
   const b = e.target.closest('[data-submit]');
   if (!b) return;
-  const f = $('#subForm'), note = (me.notes || []).find(x => x.date === b.dataset.submit);
+  const f = $('#subForm'), note = (me.notes || []).find(x => x.date === b.dataset.submit), w = (me.works || []).find(x => x.id === b.dataset.submit);
   f.dataset.hw = b.dataset.submit;
-  $('#subTask').textContent = note?.homework || '';
+  $('#subTask').textContent = w ? `${WORK[w.type]?.[1] || 'Робота'}: ${w.topic || ''}${w.task ? '\n' + w.task : ''}` : note?.homework || '';
   $('#subDlg').showModal();
 };
 $('#subForm').onsubmit = async e => {
@@ -1951,7 +2003,7 @@ $('#subForm').onsubmit = async e => {
     bt.set(F.doc(db, 'public', token, 'subs', id), { hw: f.dataset.hw, text, link, file: file ? file.name.slice(0, 200) : '', status: 'new', created: F.serverTimestamp() });
     await bt.commit();
     $('#subDlg').close(); f.reset();
-    toast('ДЗ надіслано на перевірку 📬');
+    toast(isWork(f.dataset.hw) ? 'Роботу надіслано на перевірку 📬' : 'ДЗ надіслано на перевірку 📬');
   } catch (err) { toast('Не вдалося надіслати: ' + err.message); }
   btn.disabled = false;
 };
@@ -1964,17 +2016,18 @@ function renderSubs() {
   $('#hwCount').hidden = !fresh;
   $('#hwCount').textContent = fresh;
   $('#subsList').innerHTML = list.length ? list.slice(0, fresh + 30).map(x => {
-    const n = nameByToken(x.token), task = notes[`${x.hw}_${n}`]?.homework, url = safeUrl(x.link);
+    const n = nameByToken(x.token), w = isWork(x.hw) ? students[n]?.works?.[x.hw] : null, task = w ? w.task : notes[`${x.hw}_${n}`]?.homework, url = safeUrl(x.link);
     return `<div class="sub st-${x.status}">
       ${faceOf(n)}
-      <div class="who"><b>${esc(n)}</b> <small>здано ${x.created ? new Date(ms(x.created)).toLocaleString('uk', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'щойно'} · ДЗ від ${longDate(x.hw)}</small>
+      <div class="who"><b>${esc(n)}</b> <small>здано ${x.created ? new Date(ms(x.created)).toLocaleString('uk', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'щойно'} · ${isWork(x.hw) ? `${WORK[x.hw[0]][0]} ${WORK[x.hw[0]][1]}${w ? ': ' + esc(w.topic || '') : ''}` : `ДЗ від ${longDate(x.hw)}`}</small>
         ${task ? `<p class="nprev">Завдання: ${esc(task)}</p>` : ''}
         ${x.text ? `<p class="sub-text">${esc(x.text)}</p>` : ''}
         <div class="sub-att">${url ? `<a class="ghost link-btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">🔗 Відкрити посилання</a>` : ''}
           ${x.file ? `<button class="ghost link-btn" data-file="${x.id}" data-tok="${esc(x.token)}" data-fname="${esc(x.file)}">📎 ${esc(x.file)}</button>` : ''}</div>
-        ${x.status !== 'new' ? `<p class="sub-res"><b>${ST_LABEL[x.status]}</b>${x.comment ? ' · ' + esc(x.comment) : ''}</p>` : ''}
+        ${x.status !== 'new' ? `<p class="sub-res"><b>${ST_LABEL[x.status]}${x.score != null ? ` · ${esc(x.score)}${w ? ' з ' + (w.max || 12) : ''} балів` : ''}</b>${x.comment ? ' · ' + esc(x.comment) : ''}</p>` : ''}
       </div>
       ${x.status === 'new' ? `<form class="review" data-sub="${x.id}" data-tok="${esc(x.token)}">
+        ${isWork(x.hw) ? `<input name="score" type="number" min="0" max="${w?.max || 100}" step="0.5" placeholder="Бали${w ? ' з ' + (w.max || 12) : ''}" aria-label="Бали" class="score-in">` : ''}
         <input name="comment" maxlength="500" placeholder="Коментар учню (необов'язково)" aria-label="Коментар">
         <button class="ghost" data-st="redo">↩ Доопрацювати</button><button class="primary" data-st="ok">✅ Зарахувати</button></form>` : ''}
     </div>`;
@@ -1983,8 +2036,10 @@ function renderSubs() {
 $('#subsList').onsubmit = e => {
   e.preventDefault();
   const f = e.target, st = e.submitter?.dataset.st || 'ok', comment = f.elements['comment'].value.trim().slice(0, 500), n = nameByToken(f.dataset.tok);
-  run(F.updateDoc(F.doc(db, 'public', f.dataset.tok, 'subs', f.dataset.sub), { status: st, comment, reviewed: F.serverTimestamp() }).then(() => {
-    notifyStudent(n, 'review', st === 'ok' ? `ДЗ зараховано ✅ +${XP.hw} XP${comment ? ` · ${comment}` : ''}` : `ДЗ треба доопрацювати ↩${comment ? `: ${comment}` : ''}`);
+  const sc = f.elements['score']?.value, sx = subs[f.dataset.sub + '@' + f.dataset.tok], wk = isWork(sx?.hw) ? sx.hw : null;
+  run(F.updateDoc(F.doc(db, 'public', f.dataset.tok, 'subs', f.dataset.sub), { status: st, comment, reviewed: F.serverTimestamp(), ...(sc !== undefined && sc !== '' ? { score: +sc } : {}) }).then(() => {
+    const what = wk ? WORK[wk[0]][1] : 'ДЗ', xp = wk ? XP[WORK[wk[0]][2]] : XP.hw;
+    notifyStudent(n, 'review', st === 'ok' ? `${wk ? { p: 'Практичну роботу', e: 'Екзаменаційну роботу' }[wk[0]] : 'ДЗ'} зараховано ✅ +${xp} XP${sc ? ` · оцінка ${sc}` : ''}${comment ? ` · ${comment}` : ''}` : `${what}: треба доопрацювати ↩${comment ? `: ${comment}` : ''}`);
     toast(`${n}: ${ST_LABEL[st].toLowerCase()}`);
   }));
 };
@@ -2446,6 +2501,8 @@ function pStudy(p) {
       <div><dt>Сертифікатів</dt><dd>${certs.length}</dd></div>
     </dl>
     ${certs.length ? `<section class="pc-sec"><h2>Сертифікати</h2><ul class="pc-reg">${certs.map(c => `<li><b>«${esc(c.course)}»</b><span>${longDate(c.date)} ${c.date.slice(0, 4)}</span></li>`).join('')}</ul></section>` : ''}
+    ${(p.works || []).length ? `<section class="pc-sec"><h2>Практичні та екзаменаційні роботи</h2>${pTable(['Дата', 'Робота', 'Тема', 'Оцінка'], p.works.map(w => ({ cells: [longDate(w.date), WORK[w.type]?.[1] || '', esc(w.topic || ''),
+      w.score != null ? `<b>${esc(w.score)}</b> з ${w.max}` : `<span class="pc-st ${w.hw || 'none'}">${HW_LABEL[w.hw] || 'Не здано'}</span>`] })), '')}</section>` : ''}
     <section class="pc-sec"><h2>Журнал занять</h2>
       ${pTable(['Дата', 'Відвідування', 'Тема заняття', 'Домашнє завдання'], rows, 'Відміток про заняття ще немає.')}
     </section>`;
