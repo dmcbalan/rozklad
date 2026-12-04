@@ -2149,6 +2149,10 @@ function ratingFor(x) {
 const unrated = () => { const today = tzParts(BASE_TZ, Date.now()).date;
   return (me.history || []).filter(x => x.status === 'present' && x.date >= addDays(today, -7) && !ratingFor(x)); };
 const rateCandidate = () => unrated()[0];
+// Обов'язкова оцінка: найсвіжіший урок «Був» за 7 днів без оцінки — вікно не закривається, поки не поставлять зірки
+const mustRate = () => { const today = tzParts(BASE_TZ, Date.now()).date, last = (me.history || []).find(x => x.status === 'present');
+  return last && last.date >= addDays(today, -7) && !ratingFor(last) && !justRated.has(rkey(last)) ? last : null; };
+const justRated = new Set(); // щойно надіслані оцінки — поки база не підтвердила, вікно не відкриваємо знову
 const RATE_HINT = ['', 'Зовсім не сподобалось 😕', 'Могло бути краще 🤔', 'Нормально 🙂', 'Добре! 😊', 'Супер! 🤩'];
 const XP_TIP = `<b>✍️ Напиши відгук про урок — отримай +${XP.review} XP!</b>
   <span>2–3 речення: що робили і що сподобалось. Пиши грамотно, без помилок 🙂 Не впевнений — попроси ChatGPT або дорослих перевірити текст.</span><em></em>`;
@@ -2159,12 +2163,15 @@ function xpCount(box, text) {
   box.classList.toggle('ok', n >= REVIEW_MIN);
 }
 const starButtons = () => [1, 2, 3, 4, 5].map(i => `<button type="button" data-star="${i}" aria-label="${i} з 5">★</button>`).join('');
-const sendRating = (id, date, stars, comment) => run(F.setDoc(F.doc(db, 'public', token, 'ratings', id), { date, stars, comment: comment.trim().slice(0, 300), created: F.serverTimestamp() })
-  .then(() => toast(revOk({ stars, comment }) ? `🎉 +${XP.review} XP за відгук! Дякую 💙` : stars >= 4 ? 'Дякую за відгук! 💙' : 'Дякую! Врахуємо, щоб наступний урок був кращим 💙')));
+const sendRating = (id, date, stars, comment) => (justRated.add(id), run(F.setDoc(F.doc(db, 'public', token, 'ratings', id), { date, stars, comment: comment.trim().slice(0, 300), created: F.serverTimestamp() })
+  .then(() => toast(revOk({ stars, comment }) ? `🎉 +${XP.review} XP за відгук! Дякую 💙` : stars >= 4 ? 'Дякую за відгук! 💙' : 'Дякую! Врахуємо, щоб наступний урок був кращим 💙'))));
 // Спливне вікно після кожної відмітки «Був» — один раз на урок.
 // Показуючи його, позначаємо «запитано» всі неоцінені уроки, щоб старі не вискакували чергою одне за одним.
-function askRating(x, force) {
+function askRating(x, force, must = false) {
   const k = id => `rozklad-rateask-${token}-${id}`;
+  $('#rateDlg').classList.toggle('must', must);
+  if (must) try { unrated().forEach(u => localStorage.setItem(k(rkey(u)), 1)); } catch {} // після обов'язкової — без черги вікон за старі уроки
+  $('#rateForm .muted.small').textContent = must ? 'Постав оцінку уроку, щоб продовжити 🙂 Це займе кілька секунд' : 'Твоя оцінка допомагає робити уроки ще цікавішими';
   if (!force) try { if (localStorage.getItem(k(rkey(x)))) return; unrated().forEach(u => localStorage.setItem(k(rkey(u)), 1)); } catch { return; }
   const f = $('#rateForm'), today = tzParts(BASE_TZ, Date.now()).date;
   f.dataset.id = rkey(x); f.dataset.date = x.date; f.dataset.v = ''; f.reset();
@@ -2176,6 +2183,7 @@ function askRating(x, force) {
   $('#rateDlgSend').disabled = true;
   $('#rateDlg').showModal();
 }
+$('#rateDlg').addEventListener('cancel', e => { if ($('#rateDlg').classList.contains('must')) e.preventDefault(); }); // Esc не закриває обов'язкову оцінку
 $('#rateStars').onclick = e => {
   const b = e.target.closest('[data-star]');
   if (!b) return;
@@ -2198,7 +2206,9 @@ $('#rateForm').onsubmit = e => {
 
 function renderRate() {
   const box = $('#rateBox'), x = rateCandidate();
-  if (x && meRatingsReady && !isTeacher && !document.querySelector('dialog[open]')) askRating(x);
+  const must = meRatingsReady && !isTeacher ? mustRate() : null;
+  if (must && !document.querySelector('dialog[open]')) askRating(must, true, true);
+  else if (x && meRatingsReady && !isTeacher && !document.querySelector('dialog[open]')) askRating(x);
   const key = x ? rkey(x) : '';
   if (box.dataset.id === key) return;
   box.dataset.id = key;

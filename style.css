@@ -1250,3 +1250,7 @@ body.parent-mode {
 @keyframes nikOpen { 30% { transform: scale(1.2) rotate(-8deg); } 60% { transform: scale(1.3) rotate(8deg); } 100% { transform: scale(0); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .nik-gift, .nik-gift.open { animation: none; } }
 @media (max-width: 760px) { .nik { padding: 12px 14px; gap: 12px; } .nik-gift { width: 62px; height: 62px; font-size: 36px; } .nik b { font-size: 15px; } }
+
+/* Обов'язкова оцінка уроку: без «✕» і «Пізніше» */
+.rate-dlg.must [data-close] { display: none; }
+.rate-dlg.must .muted.small { color: var(--acc); font-weight: 600; }
