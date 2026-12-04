@@ -85,7 +85,11 @@ const levelXpTo = (g, L) => Math.max(0, xpForLevel(L) - g.xp);
 console.assert(levelOf(xpForLevel(5)).lvl === 5 && levelOf(xpForLevel(5) - 1).lvl === 4 && xpForLevel(1) === 0, 'xpForLevel()');
 const RANKS = ['Новачок', 'Учень', 'Дослідник', 'Винахідник', 'Майстер', 'Експерт', 'Гуру', 'Легенда'];
 const rank = lvl => RANKS[Math.min(RANKS.length - 1, Math.floor((lvl - 1) / 2))];
-const XP = { lesson: 10, hw: 15, medal: 5, review: 50, prac: 30, exam: 60 }; // review — відгук 5★ від REVIEW_MIN символів (схований викладачем не рахується)
+const XP = { lesson: 10, hw: 15, medal: 5, review: 50, reviewNext: 15, prac: 30, exam: 60 }; // review — за перший текстовий відгук, reviewNext — за кожен наступний
+const REVIEW_CUT = '2026-12-05'; // відгуки до цієї дати лишаються по +50 (вже нараховані), з неї — +50 лише за перший
+const reviewXp = dates => dates.slice().sort().reduce((a, d, i) => a + (d < REVIEW_CUT || i === 0 ? XP.review : XP.reviewNext), 0);
+console.assert(reviewXp([]) === 0 && reviewXp(['2026-12-10']) === 50 && reviewXp(['2026-12-10', '2026-12-11', '2026-12-12']) === 80
+  && reviewXp(['2026-11-01', '2026-11-20']) === 100 && reviewXp(['2026-11-01', '2026-12-10']) === 65, 'reviewXp()'); // review — відгук 5★ від REVIEW_MIN символів (схований викладачем не рахується)
 const plural = (n, one, few, many) => { const m = Math.abs(n) % 100, k = m % 10; return m > 10 && m < 20 ? many : k === 1 ? one : k >= 2 && k <= 4 ? few : many; };
 console.assert(plural(1, 'а', 'б', 'в') === 'а' && plural(3, 'а', 'б', 'в') === 'б' && plural(11, 'а', 'б', 'в') === 'в' && plural(22, 'а', 'б', 'в') === 'б', 'plural()');
 // Серія = уроки «Був» поспіль; «Пропустив» обнуляє, «Перенесено» не впливає
@@ -117,16 +121,16 @@ const giftXp = (id, g) => id.startsWith('nik-') ? NIK[g.prize]?.xp || 0 : id.sta
 const giftItem = (id, g) => id.startsWith('nik-') ? NIK[g.prize]?.item : id.startsWith('video-') ? VIDEO_ITEM : null;
 console.assert(giftXp('nik-2026', { prize: 3 }) === 200 && giftXp('video-x', {}) === VIDEO_XP && giftItem('nik-2026', { prize: 5 }) === 'giftbag' && !giftXp('x', {}), 'gifts');
 // Рівень і всі медалі учня: відвідування, зараховані ДЗ, медалі від викладача, бонуси колеса й подарунків
-function growth({ present = 0, best = 0, manual = [], subsList = [], spinsList = [], certs = [], reviews = 0, gifts = [] }) {
+function growth({ present = 0, best = 0, manual = [], subsList = [], spinsList = [], certs = [], reviews = [], gifts = [] }) { // reviews — дати зарахованих текстових відгуків
   const okSubs = subsList.filter(x => x.status === 'ok'), hwOk = okSubs.length;
   const workXp = okSubs.reduce((a, x) => a + (isWork(x.hw) ? (x.hw[0] === 'e' ? XP.exam : XP.prac) - XP.hw : 0), 0);
   const bonus = workXp + spinsList.reduce((a, x) => a + (PRIZES[x.prize]?.xp || 0), 0) + gifts.reduce((a, [id, g]) => a + giftXp(id, g), 0);
-  const xp = present * XP.lesson + hwOk * XP.hw + manual.length * XP.medal + bonus + reviews * XP.review;
+  const xp = present * XP.lesson + hwOk * XP.hw + manual.length * XP.medal + bonus + reviewXp(reviews);
   const lv = levelOf(xp);
   const auto = autoBadges({ present, best, hwOk, lucky: spinsList.some(x => PRIZES[x.prize]?.lucky), certs: certs.length, lvl: lv.lvl });
   return { xp, hwOk, ...lv, medals: [...new Set([...manual, ...auto])] };
 }
-console.assert(growth({ present: 10, manual: ['Логік 🧩'], subsList: [{ status: 'ok' }, { status: 'new' }], spinsList: [{ prize: 6 }], reviews: 2 }).xp === 100 + 15 + 5 + 20 + 100, 'growth()');
+console.assert(growth({ present: 10, manual: ['Логік 🧩'], subsList: [{ status: 'ok' }, { status: 'new' }], spinsList: [{ prize: 6 }], reviews: ['2026-12-10', '2026-12-11'] }).xp === 100 + 15 + 5 + 20 + 50 + 15, 'growth()');
 console.assert(growth({ subsList: [{ status: 'ok', hw: 'pabc123def' }, { status: 'ok', hw: 'e123456789' }, { status: 'ok', hw: '2026-12-01' }] }).xp === XP.prac + XP.exam + XP.hw, 'growth works');
 
 const $ = s => document.querySelector(s);
@@ -1717,7 +1721,7 @@ setInterval(render, 30_000); // оновлює підсвітку поточно
 
 // ---------- Рівні й медалі ----------
 // Зараховані відгуки: 5★ з текстом від REVIEW_MIN символів, якщо викладач не сховав їх з сайту
-const goodReviews = list => list.filter(x => revOk(x) && !reviewsPub?.[revId(x)]?.hidden).length;
+const goodReviews = list => list.filter(x => revOk(x) && !reviewsPub?.[revId(x)]?.hidden).map(x => x.date || ''); // дати — для reviewXp
 const myGrowth = () => growth({ present: me.present || 0, best: me.best || 0, manual: (me.badges || []).filter(isManual),
   subsList: Object.values(meSubs), spinsList: Object.values(meSpins), certs: me.certs || [], gifts: Object.entries(meGifts),
   reviews: goodReviews(Object.entries(meRatings).map(([id, x]) => ({ ...x, id, token }))) });
@@ -1726,7 +1730,7 @@ function growthOf(n, recs) {
   return growth({ present: pr.present, best: pr.best, manual: st.badges || [], certs: st.certs || [],
     subsList: tok ? Object.values(subs).filter(x => x.token === tok) : [], spinsList: tok ? Object.values(spins).filter(x => x.token === tok) : [],
     gifts: tok ? Object.values(gifts).filter(x => x.token === tok).map(x => [x.id, x]) : [],
-    reviews: tok ? goodReviews(Object.values(ratings).filter(x => x.token === tok)) : 0 });
+    reviews: tok ? goodReviews(Object.values(ratings).filter(x => x.token === tok)) : [] });
 }
 const lvlHtml = g => `<div class="lvl"><b>${g.lvl}</b><div><span><b>${rank(g.lvl)}</b> · ${g.xp} XP</span>
   <div class="xpbar"><i style="width:${g.rest / g.need * 100}%"></i></div><small class="muted">до рівня ${g.lvl + 1}: ${g.need - g.rest} XP</small></div></div>`;
@@ -1897,7 +1901,7 @@ function renderAwards(g) {
   $('#meLevel').innerHTML = `${me.pid ? `<div class="folio-link"><span>🌐</span><div><b>Моє портфоліо</b><small class="muted">Сторінка з твоїми роботами, медалями й сертифікатами — покажи рідним</small></div>
       <a class="ghost link-btn" href="${esc(folioUrl(me.pid))}" target="_blank" rel="noopener">Відкрити</a><button class="btn sm" data-sharefolio>Поділитися</button></div>` : ''}
     <div class="lvl-card"><span class="av-face">${avatarSvg(meAv(), g.lvl, 72)}</span>${lvlHtml(g)}</div>
-    <p class="muted small">XP: урок +${XP.lesson} · зараховане ДЗ +${XP.hw} · медаль від викладача +${XP.medal} · відгук про урок на 5★ +${XP.review} · бонуси колеса</p>
+    <p class="muted small">XP: урок +${XP.lesson} · зараховане ДЗ +${XP.hw} · медаль від викладача +${XP.medal} · відгук про урок на 5★ +${XP.review} (перший), далі +${XP.reviewNext} · бонуси колеса</p>
     ${certs.length ? `<p class="label lbl-gap">🎓 Сертифікати</p><div class="certs">${certs.map((c, i) => `<button class="cert-card" data-showcert="${i}"><b>«${esc(c.course)}»</b><small>${longDate(c.date)} · відкрити</small></button>`).join('')}</div>` : ''}`;
   const have = new Set(g.medals), cats = [...new Set(MEDALS.map(m => m[3]))];
   $('#meMedals').innerHTML = `<p class="label lbl-gap">🏅 Колекція медалей · ${MEDALS.filter(m => have.has(`${m[0]} ${m[1]}`)).length} з ${MEDALS.length}</p>
@@ -2466,17 +2470,21 @@ const mustRate = () => { const today = tzParts(BASE_TZ, Date.now()).date, last =
   return last && last.date >= addDays(today, -7) && !ratingFor(last) && !justRated.has(rkey(last)) ? last : null; };
 const justRated = new Set(); // щойно надіслані оцінки — поки база не підтвердила, вікно не відкриваємо знову
 const RATE_HINT = ['', 'Зовсім не сподобалось 😕', 'Могло бути краще 🤔', 'Нормально 🙂', 'Добре! 😊', 'Супер! 🤩'];
-const XP_TIP = `<b>✍️ Напиши відгук про урок — отримай +${XP.review} XP!</b>
+const myReviewCount = () => me ? goodReviews(Object.entries(meRatings).map(([id, x]) => ({ ...x, id, token }))).length : 0;
+const nextReviewXp = () => myReviewCount() ? XP.reviewNext : XP.review;
+const XP_TIP = `<b>✍️ Напиши відгук про урок — отримай +<i class="rxp">${XP.review}</i> XP!</b>
   <span>2–3 речення: що робили і що сподобалось. Пиши грамотно, без помилок 🙂 Не впевнений — попроси ChatGPT або дорослих перевірити текст.</span><em></em>`;
-// Лічильник під полем: скільки ще написати до +50 XP
+// Лічильник під полем: скільки ще написати до бонусу XP (+50 за перший відгук, далі +15)
 function xpCount(box, text) {
   const n = text.trim().length, em = box.querySelector('em');
-  if (em) em.textContent = n >= REVIEW_MIN ? `✅ Чудово! За цей відгук отримаєш +${XP.review} XP` : `Ще ${REVIEW_MIN - n} ${plural(REVIEW_MIN - n, 'символ', 'символи', 'символів')} до +${XP.review} XP`;
+  const v = nextReviewXp();
+  box.querySelectorAll('.rxp').forEach(x => x.textContent = v);
+  if (em) em.textContent = n >= REVIEW_MIN ? `✅ Чудово! За цей відгук отримаєш +${v} XP` : `Ще ${REVIEW_MIN - n} ${plural(REVIEW_MIN - n, 'символ', 'символи', 'символів')} до +${v} XP`;
   box.classList.toggle('ok', n >= REVIEW_MIN);
 }
 const starButtons = () => [1, 2, 3, 4, 5].map(i => `<button type="button" data-star="${i}" aria-label="${i} з 5">★</button>`).join('');
-const sendRating = (id, date, stars, comment) => (justRated.add(id), run(F.setDoc(F.doc(db, 'public', token, 'ratings', id), { date, stars, comment: comment.trim().slice(0, 300), created: F.serverTimestamp() })
-  .then(() => toast(revOk({ stars, comment }) ? `🎉 +${XP.review} XP за відгук! Дякую 💙` : stars >= 4 ? 'Дякую за відгук! 💙' : 'Дякую! Врахуємо, щоб наступний урок був кращим 💙'))));
+const sendRating = (id, date, stars, comment, xpNow = nextReviewXp()) => (justRated.add(id), run(F.setDoc(F.doc(db, 'public', token, 'ratings', id), { date, stars, comment: comment.trim().slice(0, 300), created: F.serverTimestamp() })
+  .then(() => toast(revOk({ stars, comment }) ? `🎉 +${xpNow} XP за відгук! Дякую 💙` : stars >= 4 ? 'Дякую за відгук! 💙' : 'Дякую! Врахуємо, щоб наступний урок був кращим 💙'))));
 // Спливне вікно після кожної відмітки «Був» — один раз на урок.
 // Показуючи його, позначаємо «запитано» всі неоцінені уроки, щоб старі не вискакували чергою одне за одним.
 function askRating(x, force, must = false) {
@@ -2826,7 +2834,7 @@ function growthAt(n, recs, upto) {
     subsList: tok ? Object.values(subs).filter(x => x.token === tok && before(x)) : [],
     spinsList: tok ? Object.values(spins).filter(x => x.token === tok && before(x)) : [],
     gifts: tok ? Object.values(gifts).filter(x => x.token === tok && before(x)).map(x => [x.id, x]) : [],
-    reviews: tok ? goodReviews(Object.values(ratings).filter(x => x.token === tok && x.date < upto)) : 0 });
+    reviews: tok ? goodReviews(Object.values(ratings).filter(x => x.token === tok && x.date < upto)) : [] });
 }
 function monthReport(n, st, recs, m) {
   const start = m + '-01', end = shiftMonth(m, 1) + '-01', a = growthAt(n, recs, start), b = growthAt(n, recs, end);
