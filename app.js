@@ -777,7 +777,9 @@ function renderMarks(rem) {
       || (off[n] ? `<s>${off[n].join(', ')}</s>` : 'не за розкладом');
     const note = notes[`${date}_${n}`];
     const prev = sl.length && Object.values(notes).filter(x => x.student === n && x.date < date).sort((a, b) => b.date.localeCompare(a.date))[0];
-    const noteTxt = x => `${esc(x.topic || '')}${x.homework ? `${x.topic ? ' · ' : ''}ДЗ: ${esc(x.homework)}` : ''}`;
+    // коротко: довгі ДЗ (цілі списки задач) не розтягують рядок учня — повністю вони в «📝 Нотатка»
+    const cut = (t, k) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > k ? t.slice(0, k).replace(/\s+\S*$/, '') + '…' : t; };
+    const noteTxt = x => `${esc(cut(x.topic, 80))}${x.homework ? `${x.topic ? ' · ' : ''}ДЗ: ${esc(cut(x.homework, 160))}` : ''}`;
     return `<div class="mrow${count('present') ? ' done' : ''}" data-student="${esc(n)}" data-hours="${sl.map(x => x.h)}" data-kinds="${sl.map(x => x.kind)}">
       <span class="avatar" style="--h:${hue(n)}">${esc(n[0])}</span>
       <div class="who">
