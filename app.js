@@ -134,6 +134,7 @@ const addDays = (v, n) => { const d = parseIso(v); d.setDate(d.getDate() + n); r
 const longDate = v => parseIso(v).toLocaleDateString('uk', { day: 'numeric', month: 'long' });
 const money = n => Math.round(n).toLocaleString('uk') + ' ₴'; // нерозривний пробіл: «₴» не переноситься окремо
 const cleanName = s => s.trim().replace(/\//g, '-'); // "/" ламає id документа
+const shortDate = v => parseIso(v).toLocaleDateString('uk', { day: 'numeric', month: 'short' });
 const shortSlot = s => { const [d, h] = s.split(' '); return `${SHORT[dayIdx(parseIso(d))]} ${parseIso(d).getDate()}.${pad(parseIso(d).getMonth() + 1)} ${pad(h)}:00`; };
 console.assert(progress([{ date: '2026-01-01', status: 'present' }, { date: '2026-01-02', status: 'absent' }, { date: '2026-01-03', status: 'present' }, { date: '2026-01-04', status: 'excused' }, { date: '2026-01-05', status: 'present' }]).streak === 2, 'progress()');
 
@@ -172,6 +173,7 @@ let tz = BASE_TZ;
 try { const t = localStorage.getItem('rozklad-tz'); if (t && validTz(t)) tz = norm(t); } catch {}
 
 const configured = !!(window.FIREBASE_CONFIG && FIREBASE_CONFIG.projectId);
+let lessonFreeze = {}; // клітинка постійного розкладу → заморозка учня {from, to}: до дати to клітинка вільна
 let lessons = {}, changes = {}, students = {}, attendance = {}, payments = {}, requests = {}, notes = {}, photos = {}, mePhotos = {}, msgs = {}, meMsgs = {};
 // ДЗ на перевірку, колесо, персонажі, сповіщення (subs/spins/avatars — у викладача по всіх учнях, me* — в учня свої)
 let subs = {}, spins = {}, avatars = {}, meSubs = {}, meSpins = {}, meNotifs = {}, meAvatar = {};
@@ -216,7 +218,10 @@ const run = p => p.catch(e => toast(errText(e)));
 // Розклад на конкретну дату: постійні заняття + разові зміни (changes)
 function slotsOn(date) {
   const d = dayIdx(parseIso(date)), res = {};
-  for (const h of HOURS) if (lessons[`${d}-${h}`]) res[h] = { student: lessons[`${d}-${h}`], kind: 'regular' };
+  for (const h of HOURS) if (lessons[`${d}-${h}`]) {
+    const fz = lessonFreeze[`${d}-${h}`];
+    res[h] = { student: lessons[`${d}-${h}`], kind: 'regular', ...(fz && date >= fz.from && date < fz.to ? { frozen: fz.to } : {}) };
+  }
   for (const [id, c] of Object.entries(changes)) {
     if (c.date !== date) continue;
     if (c.kind === 'trial' && c.done) continue; // проведений пробний знімається з розкладу, лишається у вкладці «🎁 Пробні»
@@ -227,6 +232,7 @@ function slotsOn(date) {
 }
 
 function chip(s, q) {
+  if (s.frozen) return `<span class="chip k-frozen${q && !s.student.toLowerCase().includes(q) ? ' dim' : ''}"><span>❄️ Вільно</span><em>з ${shortDate(s.frozen)} — ${esc(s.student)}</em></span>`;
   if (s.kind === 'busy') return `<span class="chip k-busy${q ? ' dim' : ''}"><span>⛔ Зайнято</span>${isTeacher && s.note ? `<em>${esc(s.note)}</em>` : ''}</span>`;
   const dim = q && !s.student.toLowerCase().includes(q) ? ' dim' : '';
   const tag = s.cancelled ? `<em>${s.to ? '→ ' + shortSlot(s.to) : 'скасовано'}</em>`
@@ -263,7 +269,7 @@ function renderGrid(q, v, on) {
       const c = v.cells[`${dt} ${m}`];
       if (!c) { html += '<div class="cell slot none"></div>'; continue; }
       const s = on(c.date)[c.h], past = now >= c.t;
-      const isFree = free && !past && (!s || s.cancelled);
+      const isFree = free && !past && (!s || s.cancelled || s.frozen);
       const cls = `cell slot${dt === cur.date ? ' today' : ''}${past && now < c.t + HOUR ? ' live' : ''}${isFree ? ' open' : ''}`;
       html += `<${tag} class="${cls}" data-date="${c.date}" data-hour="${c.h}"${tag === 'button' && free && !isFree && !isTeacher ? ' disabled' : ''}>${s ? chip(s, q) : ''}</${tag}>`;
     }
@@ -280,14 +286,14 @@ function renderAgenda(q, v, on) {
   const free = document.body.classList.contains('free');
   const day = dt => v.rows.map(m => ({ m, c: v.cells[`${dt} ${m}`] })).filter(r => r.c).map(r => ({ ...r, s: on(r.c.date)[r.c.h] }));
   const strip = v.dates.map((dt, i) => {
-    const n = day(dt).filter(r => r.s && !r.s.cancelled).length;
+    const n = day(dt).filter(r => r.s && !r.s.cancelled && !r.s.frozen).length;
     return `<button class="dchip${i === mDay ? ' on' : ''}${dt === today ? ' today' : ''}" data-i="${i}" aria-label="${DAYS[i]}">
       <small>${SHORT[i]}</small><b>${parseIso(dt).getDate()}</b><i>${n ? n + ' зан.' : '—'}</i></button>`;
   }).join('');
   const dt = v.dates[mDay];
   const rows = day(dt).filter(r => isTeacher || free || r.s).map(({ m, c, s: x }) => {
     const past = now >= c.t, live = past && now < c.t + HOUR;
-    const open = free && !past && (!x || x.cancelled);
+    const open = free && !past && (!x || x.cancelled || x.frozen);
     const tag = isTeacher || open ? 'button' : 'div';
     const hint = open ? 'вільно · записатися' : isTeacher && !x ? '+ додати' : '';
     return `<${tag} class="drow${live ? ' live' : ''}${open ? ' open' : ''}${past ? ' past' : ''}" data-date="${c.date}" data-hour="${c.h}">
@@ -304,7 +310,7 @@ function renderWeek() {
   $('#weekLabel').textContent = a.getMonth() === b.getMonth()
     ? `${a.getDate()} – ${longDate(end)}` : `${longDate(week)} – ${longDate(end)}`;
   $('#thisWeek').hidden = week <= today && today <= end;
-  const all = DAYS.map((_, i) => Object.values(slotsOn(addDays(week, i)))).flat().filter(s => !s.cancelled && s.kind !== 'busy');
+  const all = DAYS.map((_, i) => Object.values(slotsOn(addDays(week, i)))).flat().filter(s => !s.cancelled && !s.frozen && s.kind !== 'busy');
   $('#stats').innerHTML = `<div><b>${all.length}</b><small>занять цього тижня</small></div>
     <div><b>${new Set(all.filter(s => s.kind !== 'trial').map(s => s.student)).size}</b><small>учнів</small></div>
     <div><b>1:1</b><small>індивідуально</small></div>`;
@@ -317,7 +323,7 @@ function myLessons(days, name = me.name) {
     const dt = addDays(start, i), s = slotsOn(dt);
     for (const h of Object.keys(s).map(Number).sort((a, b) => a - b)) {
       const t = instant(dt, h * 60, BASE_TZ);
-      if (s[h].student === name && t + HOUR > now) out.push({ ...s[h], dt, h, t });
+      if (s[h].student === name && !s[h].frozen && t + HOUR > now) out.push({ ...s[h], dt, h, t });
     }
   }
   return out;
@@ -348,7 +354,8 @@ function renderMe() {
     <span class="av-face">${avatarSvg(meAv(), g.lvl, 56)}</span>
     <div><h2>Привіт, ${esc(me.name)}!</h2><p class="muted">${me.course ? `📘 Курс: <b>${esc(me.course)}</b>` : 'Твій кабінет учня'}</p></div>
     <button class="x" id="forget" title="Це не я" aria-label="Закрити кабінет">✕</button>`;
-  $('#meMain').innerHTML = `
+  const fz = me.freeze && tzParts(BASE_TZ, Date.now()).date < me.freeze.to ? me.freeze : null;
+  $('#meMain').innerHTML = `${fz ? `<p class="frozen-note">❄️ Абонемент заморожено${tzParts(BASE_TZ, Date.now()).date < fz.from ? ` з ${longDate(fz.from)}` : ''} до <b>${longDate(fz.to)}</b>. Заняття відновляться в твій звичний час. Уроки за цей час не списуються.</p>` : ''}
     <div class="me-body">
       <div class="ring${r <= 0 ? ' bad' : r <= 2 ? ' warn' : ''}" style="--p:${pct}">
         <strong>${r}</strong><small>${r === 1 ? 'урок' : r >= 2 && r <= 4 ? 'уроки' : 'уроків'}<br>залишилось</small>
@@ -737,7 +744,7 @@ function renderMarks(rem) {
   for (const [id, x] of Object.entries(attendance)) if (x.date === date) (dayRecs[x.student] ||= []).push([id, x]);
   const slots = {}, off = {};
   for (const [h, s] of Object.entries(slotsOn(date))) {
-    if (s.kind === 'busy' || s.kind === 'trial') continue; // пробний закривається у своєму вікні, не абонементом
+    if (s.kind === 'busy' || s.kind === 'trial' || s.frozen) continue; // пробний закривається у своєму вікні, не абонементом; заморожений — не ходить
     if (s.cancelled) (off[s.student] ||= []).push(s.to ? '→ ' + shortSlot(s.to) : 'скасовано');
     else (slots[s.student] ||= []).push({ h: +h, kind: s.kind });
   }
@@ -809,6 +816,7 @@ function renderStudents(recs, rem) {
             <button class="ghost" aria-label="Додати оплату">+</button>
           </form>
           ${r <= 3 && (st.paid || 0) > 0 ? `<button class="ghost link-btn warnbtn" data-msg="remind" data-name="${esc(n)}">💬 Нагадати про оплату</button>` : ''}
+          <button class="ghost link-btn${st.freeze && iso(new Date()) < st.freeze.to ? ' has' : ''}" data-freeze="${esc(n)}">❄️ ${st.freeze && iso(new Date()) < st.freeze.to ? `Заморожено до ${shortDate(st.freeze.to)}` : 'Заморозити'}</button>
         </div>
         <div class="act-grp g-stu"><span class="act-lbl">🧑‍💻 Учень</span><div class="act-btns">
           ${st.token
@@ -1047,7 +1055,7 @@ function syncPublic(recs, rem) {
     const data = { name: n, paid: st.paid || 0, remaining: rem(n),
       history: (recs[n] || []).slice(0, 30).map(x => ({ id: x.id, date: x.date, hour: x.hour ?? null, status: x.status, kind: x.kind || 'regular' })),
       notes: notesOf(n).slice(0, 20).map(x => ({ date: x.date, topic: x.topic || '', homework: x.homework || '' })),
-      streak: pr.streak, present: pr.present, best: pr.best, badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', refPaid: st.refPaid || 0, aud: st.aud || '', course: st.course || '', reports: Object.keys(st.reports || {}).sort().slice(-3) };
+      streak: pr.streak, present: pr.present, best: pr.best, badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', refPaid: st.refPaid || 0, aud: st.aud || '', course: st.course || '', freeze: st.freeze || null, reports: Object.keys(st.reports || {}).sort().slice(-3) };
     const json = JSON.stringify(data);
     if (synced[st.token] === json) continue;
     synced[st.token] = json;
@@ -1072,7 +1080,7 @@ function syncParents(recs, rem) {
       notes: notesOf(n).slice(0, 60).map(x => ({ date: x.date, topic: (x.topic || '').slice(0, 300), homework: (x.homework || '').length > 500 ? x.homework.slice(0, 500) + '…' : x.homework || '', hw: hw[x.date]?.status || '' })),
       pays: Object.values(payments).filter(p => p.student === n).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40)
         .map(p => ({ date: p.date, lessons: p.lessons || 0, amount: p.amount || 0, disc: p.disc || 0 })),
-      certs: (st.certs || []).map(c => ({ course: c.course, date: c.date })), pid: st.pid || '', reports: Object.keys(st.reports || {}).sort().slice(-6), pdUsed: st.pdUsed || 0, course: st.course || '' };
+      certs: (st.certs || []).map(c => ({ course: c.course, date: c.date })), pid: st.pid || '', reports: Object.keys(st.reports || {}).sort().slice(-6), pdUsed: st.pdUsed || 0, course: st.course || '', freeze: st.freeze || null };
     const json = JSON.stringify(data);
     if (synced['g' + st.ptok] === json) continue;
     synced['g' + st.ptok] = json;
@@ -1094,6 +1102,11 @@ function openCell(date, h) {
   } else if (s && s.kind !== 'regular') {
     body += `<p class="kind-line"><span class="tag k-${s.kind}">${KIND[s.kind]}</span> <b>${esc(s.student)}</b> — разове заняття${s.from ? `, перенесено з ${shortSlot(s.from)}` : ''}</p>
       <div class="actions"><button data-act="delOnce" class="ghost danger">${s.from ? 'Скасувати перенос (повернути назад)' : 'Видалити разове заняття'}</button></div>`;
+  } else if (s?.frozen) {
+    body += `<p class="kind-line">❄️ <b>${esc(s.student)}</b> на заморозці — повернеться ${longDate(s.frozen)}. До того цей час вільний.</p>
+      <label class="fl">Інший учень на цей час<input id="editName" list="names" placeholder="Ім'я учня" autocomplete="off"></label>
+      <div class="actions"><button data-act="freezeWeekly" class="primary">Щотижня до ${shortDate(s.frozen)}</button><button data-act="once-extra" class="ghost tagbtn k-extra">+ Лише ${shortDate(date)}</button><button data-act="once-trial" class="ghost tagbtn k-trial">+ Пробний</button></div>
+      <p class="muted small">З ${longDate(s.frozen)} клітинка автоматично знову стане «${esc(s.student)}».</p>` + BUSY_FORM;
   } else if (s?.cancelled) {
     body += `<p class="kind-line"><b>${esc(s.student)}</b>: цього тижня ${s.to ? 'перенесено на ' + shortSlot(s.to) : 'скасовано'}</p>
       <div class="actions"><button data-act="restore" class="primary">Повернути заняття на місце</button></div>` + BUSY_FORM;
@@ -1155,6 +1168,18 @@ function openTrial(id) {
   if (!dlg.open) dlg.showModal();
 }
 
+// Заморозка абонемента (викладач): з якого дня і день повернення
+function openFreeze(n) {
+  const dlg = $('#edit'), fz = students[n]?.freeze, today = iso(new Date());
+  dlg.dataset.student = n; dlg.dataset.date = today; dlg.dataset.hour = '';
+  dlg.innerHTML = `<button type="button" class="x" data-act="close" aria-label="Закрити">✕</button>
+    <h3>❄️ Заморозити абонемент: ${esc(n)}</h3>
+    <p class="muted small">На час заморозки клітинки учня в розкладі стають вільними: туди можна поставити іншого учня. У день повернення вони автоматично знову його. Уроки з абонемента не списуються.</p>
+    <label class="fl">Заморозити з<input type="date" id="fzFrom" value="${fz?.from || today}"></label>
+    <label class="fl">Повертається (перший урок не раніше)<input type="date" id="fzTo" value="${fz?.to || addDays(today, 14)}"></label>
+    <div class="actions">${fz ? '<button data-act="freezeOff" class="ghost danger">Зняти заморозку</button>' : ''}<button data-act="freezeSave" class="primary">${fz ? 'Зберегти' : 'Заморозити'}</button></div>`;
+  if (!dlg.open) dlg.showModal();
+}
 function delChange(id) {
   const b = F.writeBatch(db), link = changes[id]?.link;
   b.delete(F.doc(db, 'changes', id));
@@ -1224,6 +1249,30 @@ $('#edit').onclick = e => {
         if (link && changes[link]) bt.update(F.doc(db, 'changes', link), { to: `${to} ${th}` });
       } else bt.set(oRef, { date: to, hour: th, student: n, kind, ...(fromH != null ? { from: `${date} ${fromH}` } : {}) });
       p = bt.commit().then(() => toast(`${n}: перенесено на ${shortSlot(`${to} ${th}`)}`));
+      break;
+    }
+    case 'freezeWeekly': { // інший учень щотижня в замороженій клітинці — разові «додаткові» до кінця заморозки
+      if (needName()) return;
+      const bt = F.writeBatch(db);
+      let n = 0;
+      for (let d = date; d < s.frozen; d = addDays(d, 7)) if (!changes || !Object.values(changes).some(c => c.date === d && c.hour === h && c.kind !== 'cancel')) { bt.set(F.doc(F.collection(db, 'changes')), { date: d, hour: h, student: name, kind: 'extra' }); n++; }
+      bt.set(F.doc(db, 'students', name), { name }, { merge: true });
+      p = bt.commit().then(() => toast(`${name}: ${n} ${lessonsWord(n)} до ${shortDate(s.frozen)}`));
+      break;
+    }
+    case 'freezeSave': case 'freezeOff': {
+      const n = dlg.dataset.student, keys = Object.entries(lessons).filter(([, v]) => v === n).map(([k]) => k), bt = F.writeBatch(db);
+      if (b.dataset.act === 'freezeSave') {
+        const from = $('#fzFrom').value, to = $('#fzTo').value;
+        if (!from || !to || to <= from) return toast('Дата повернення має бути пізніше за початок заморозки');
+        bt.set(F.doc(db, 'students', n), { freeze: { from, to } }, { merge: true });
+        keys.forEach(k => bt.update(F.doc(db, 'lessons', k), { frozenFrom: from, frozenTo: to }));
+        p = bt.commit().then(() => toast(`❄️ ${n}: заморожено з ${shortDate(from)} до ${shortDate(to)}`));
+      } else {
+        bt.set(F.doc(db, 'students', n), { freeze: F.deleteField() }, { merge: true });
+        keys.forEach(k => bt.update(F.doc(db, 'lessons', k), { frozenFrom: F.deleteField(), frozenTo: F.deleteField() }));
+        p = bt.commit().then(() => toast(`${n}: заморозку знято`));
+      }
       break;
     }
     case 'restore': p = delChange(s.cancelled); break;
@@ -1427,9 +1476,10 @@ $('#requests').onclick = e => {
   const id = b.dataset.req, r = requests[id];
   if (b.dataset.act === 'no') return run(F.deleteDoc(F.doc(db, 'requests', id)));
   const name = cleanName(r.name), slot = slotsOn(r.date)[r.hour];
-  if (slot && !slot.cancelled) return toast(`Цей час уже зайнятий: ${slot.student || 'зайнято'}`);
+  if (slot && !slot.cancelled && !slot.frozen) return toast(`Цей час уже зайнятий: ${slot.student || 'зайнято'}`);
   const bt = F.writeBatch(db);
-  if (r.type === 'regular') bt.set(F.doc(db, 'lessons', `${dayIdx(parseIso(r.date))}-${r.hour}`), { student: name });
+  if (slot?.frozen && r.type === 'regular') for (let d = r.date; d < slot.frozen; d = addDays(d, 7)) bt.set(F.doc(F.collection(db, 'changes')), { date: d, hour: r.hour, student: name, kind: 'extra' });
+  else if (r.type === 'regular') bt.set(F.doc(db, 'lessons', `${dayIdx(parseIso(r.date))}-${r.hour}`), { student: name });
   else if (r.type === 'trial') bt.set(F.doc(F.collection(db, 'changes')), { date: r.date, hour: r.hour, student: name, kind: 'trial', note: [r.contact, r.note].filter(Boolean).join(' · ').slice(0, 300), ...(r.ref ? { ref: r.ref } : {}) });
   else bt.set(F.doc(F.collection(db, 'changes')), { date: r.date, hour: r.hour, student: name, kind: 'extra' });
   if (r.type !== 'trial') bt.set(F.doc(db, 'students', name), { name }, { merge: true });
@@ -1553,6 +1603,8 @@ $('#students').onclick = async e => {
   const rp = e.target.closest('[data-refpay]');
   if (rp) return run(F.setDoc(F.doc(db, 'students', rp.dataset.refpay), { refPaid: F.increment(+rp.dataset.sum) }, { merge: true })
     .then(() => toast(`Виплату ${money(+rp.dataset.sum)} записано`)));
+  const fzb = e.target.closest('[data-freeze]');
+  if (fzb) return openFreeze(fzb.dataset.freeze);
   const pd = e.target.closest('[data-pdisc]');
   if (pd) {
     const n = pd.dataset.pdisc, pct = P_DISC[students[n]?.pdUsed || 0], bt = F.writeBatch(db);
@@ -2333,7 +2385,8 @@ function pHome(p) {
   const r = p.remaining ?? 0, next = myLessons(28, p.child).find(x => !x.cancelled), m = monthKey();
   const mon = (p.history || []).filter(x => x.date.startsWith(m)), last = (p.notes || [])[0], nt = next && pTime(next.t);
   const low = (p.paid || 0) > 0 && r <= 2;
-  return `${low ? `<div class="pc-alert"><b>${r > 0 ? `В абонементі залишилось ${r} ${lessonsWord(r)}.` : 'Оплачені заняття закінчились.'}</b>
+  const fz = p.freeze && tzParts(BASE_TZ, Date.now()).date < p.freeze.to ? p.freeze : null;
+  return `${fz ? `<div class="pc-alert"><b>❄️ Абонемент заморожено до ${longDate(fz.to)}.</b> Заняття відновляться за постійним розкладом, уроки за цей час не списуються.</div>` : ''}${low ? `<div class="pc-alert"><b>${r > 0 ? `В абонементі залишилось ${r} ${lessonsWord(r)}.` : 'Оплачені заняття закінчились.'}</b>
       Щоб навчання йшло без перерви, поповніть абонемент: ${PACKS.filter(x => x.n > 1).map(x => `${x.n} занять — ${money(x.sum)}`).join(', ')}.
       <button class="link" data-ptab="chat">Написати викладачу</button></div>` : ''}
     <div class="pc-top">
@@ -3060,8 +3113,8 @@ if (!configured) {
       }, onErr || (e => toast(e.message)));
 
       F.onSnapshot(F.collection(db, 'lessons'), s => {
-        lessons = {};
-        s.forEach(d => lessons[d.id] = d.data().student);
+        lessons = {}; lessonFreeze = {};
+        s.forEach(d => { const x = d.data(); lessons[d.id] = x.student; if (x.frozenTo) lessonFreeze[d.id] = { from: x.frozenFrom || '', to: x.frozenTo }; });
         render();
       }, e => toast('Не вдалося завантажити розклад: ' + e.message));
       sub('changes', m => changes = m);
