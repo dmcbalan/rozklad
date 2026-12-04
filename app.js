@@ -2132,6 +2132,30 @@ async function vidUrl(path, id, n, mime) {
   const blob = await (await fetch(`data:${vidMime(mime)};base64,${b64}`)).blob();
   return vidCache[id] = URL.createObjectURL(blob);
 }
+// Публікація на сайт: шматки в videoReviews/{id}/data (по одному — пакет Firestore до 10 МБ), потім картка
+async function publishVid(tok, id, n, parts, mime, dur, edited) {
+  for (let i = 0; i < parts.length; i++) await F.setDoc(F.doc(db, 'videoReviews', id, 'data', String(i)), { data: parts[i] });
+  const st = students[n] || {};
+  await F.setDoc(F.doc(db, 'videoReviews', id), { name: n.split(' ')[0], aud: st.aud || '', course: st.course || '', mime: vidMime(mime), dur: Math.round(dur) || 0, chunks: parts.length, date: iso(new Date()) });
+  await F.updateDoc(F.doc(db, 'public', tok, 'vids', id), { pub: true, pubChunks: parts.length, edited });
+}
+const VID_PUB_MAX = 25 * 1024 * 1024; // змонтоване відео викладача — до 25 МБ
+$('#vidList').addEventListener('change', async e => {
+  const inp = e.target.closest('[data-vidpubfile]'), file = inp?.files[0];
+  if (!file) return;
+  inp.value = '';
+  const id = inp.dataset.vidpubfile, tok = inp.dataset.tok, n = nameByToken(tok), lbl = inp.closest('label');
+  if (file.size > VID_PUB_MAX) return toast('Файл більший за 25 МБ — збережіть відео з меншою якістю (720p)');
+  try {
+    lbl.firstChild.textContent = '⏳ Публікую… ';
+    const b64 = await blobB64(file);
+    if (b64.length < file.size) throw new Error('не вдалося прочитати файл');
+    const parts = [];
+    for (let i = 0; i < b64.length; i += VID_CHUNK) parts.push(b64.slice(i, i + VID_CHUNK));
+    await publishVid(tok, id, n, parts, file.type || 'video/mp4', await vidDuration(file), true);
+    toast(`${n}: змонтоване відео опубліковано на сайті 🌐`);
+  } catch (err) { toast(errText(err)); lbl.firstChild.textContent = '🌐 Опублікувати змонтоване… '; }
+});
 // Викладач: список відеовідгуків у вкладці «ДЗ»
 function renderVids() {
   const list = Object.values(vids).sort((a, b) => (b.status === 'new') - (a.status === 'new') || ms(b.created) - ms(a.created));
@@ -2140,18 +2164,22 @@ function renderVids() {
   const html = list.length ? `<h4 class="sep">🎬 Відеовідгуки учнів${fresh ? ` · нових ${fresh}` : ''}</h4>` + list.slice(0, fresh + 10).map(x => {
     const n = nameByToken(x.token);
     return `<div class="sub st-${x.status === 'ok' ? 'ok' : x.status === 'no' ? 'redo' : 'new'} vid-item">${faceOf(n)}
-      <div class="who"><b>${esc(n)}</b> <small>${x.created ? new Date(ms(x.created)).toLocaleString('uk', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'щойно'} · ${x.dur} с · ${(x.size / 1048576).toFixed(1)} МБ · ${VID_ST[x.status] || ''}${x.pub ? ' · 🌐 на сайті' : ''}</small>
+      <div class="who"><b>${esc(n)}</b> <small>${x.created ? new Date(ms(x.created)).toLocaleString('uk', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'щойно'} · ${x.dur} с · ${(x.size / 1048576).toFixed(1)} МБ · ${VID_ST[x.status] || ''}${x.pub ? ` · 🌐 на сайті${x.edited ? ' (змонтоване)' : ''}` : x.status === 'ok' ? ' · ще не на сайті' : ''}</small>
         <div class="vid-box" id="vb-${x.id}"><button class="ghost link-btn" data-vidplay="${x.id}" data-tok="${esc(x.token)}">▶ Переглянути</button></div>
-        <div class="sub-att">${x.status === 'new' ? `<button class="primary" data-vidok="${x.id}" data-tok="${esc(x.token)}">✅ Схвалити й опублікувати (+${VIDEO_XP} XP)</button><button class="ghost" data-vidno="${x.id}" data-tok="${esc(x.token)}">↩ Не підійшло</button>` : ''}
+        <div class="sub-att">
+          <button class="ghost link-btn" data-viddl="${x.id}" data-tok="${esc(x.token)}">⬇️ Зберегти відео</button>
+          ${x.status === 'new' ? `<button class="primary" data-vidok="${x.id}" data-tok="${esc(x.token)}">✅ Схвалити (+${VIDEO_XP} XP учню)</button><button class="ghost" data-vidno="${x.id}" data-tok="${esc(x.token)}">↩ Не підійшло</button>` : ''}
+          ${x.status === 'ok' && !x.pub ? `<label class="ghost link-btn">🌐 Опублікувати змонтоване…<input type="file" accept="video/*" data-vidpubfile="${x.id}" data-tok="${esc(x.token)}" hidden></label>
+            <button class="ghost link-btn" data-vidpuborig="${x.id}" data-tok="${esc(x.token)}">Опублікувати оригінал</button>` : ''}
           ${x.status === 'ok' && x.pub ? `<button class="ghost link-btn danger" data-vidunpub="${x.id}" data-tok="${esc(x.token)}">Прибрати з сайту</button>` : ''}</div></div></div>`;
   }).join('') : '';
   const box = $('#vidList');
   if (box._html !== html) box.innerHTML = box._html = html;
 }
 $('#vidList').onclick = async e => {
-  const b = e.target.closest('[data-vidplay],[data-vidok],[data-vidno],[data-vidunpub],[data-vidredo]');
+  const b = e.target.closest('[data-vidplay],[data-vidok],[data-vidno],[data-vidunpub],[data-vidredo],[data-viddl],[data-vidpuborig]');
   if (!b || b.disabled) return;
-  const id = b.dataset.vidplay || b.dataset.vidok || b.dataset.vidno || b.dataset.vidunpub || b.dataset.vidredo, tok = b.dataset.tok, x = vids[id + '@' + tok], n = nameByToken(tok);
+  const id = b.dataset.vidplay || b.dataset.vidok || b.dataset.vidno || b.dataset.vidunpub || b.dataset.vidredo || b.dataset.viddl || b.dataset.vidpuborig, tok = b.dataset.tok, x = vids[id + '@' + tok], n = nameByToken(tok);
   if (!x) return;
   const src = () => vidUrl(i => ['public', tok, 'vidData', `${id}_${i}`], id, x.chunks, x.mime);
   b.disabled = true;
@@ -2176,24 +2204,33 @@ $('#vidList').onclick = async e => {
       notifyStudent(n, 'review', 'Відеовідгук не підійшов 🙁 Спробуй записати ще раз: 30 секунд – 2 хвилини, у тихому місці');
       return toast('Позначено «не підійшло»');
     }
-    if (b.dataset.vidunpub) {
-      for (let i = 0; i < x.chunks; i++) await F.deleteDoc(F.doc(db, 'videoReviews', id, 'data', String(i)));
+    if (b.dataset.viddl) { // оригінал учня — файлом на компʼютер, щоб змонтувати
+      b.textContent = '⏳ Готую файл…';
+      const a = document.createElement('a'), ext = vidMime(x.mime).includes('mp4') ? 'mp4' : 'webm';
+      a.href = await src(); a.download = `vidguk-${n.replace(/[^\p{L}\d]+/gu, '-')}-${x.created ? iso(new Date(ms(x.created))) : iso(new Date())}.${ext}`;
+      document.body.append(a); a.click(); a.remove();
+      b.textContent = '⬇️ Зберегти відео';
+      return toast('Відео збережено в «Завантаження»');
+    }
+    if (b.dataset.vidunpub) { // прибирає лише копію на сайті; оригінал учня лишається
+      for (let i = 0; i < (x.pubChunks ?? x.chunks); i++) await F.deleteDoc(F.doc(db, 'videoReviews', id, 'data', String(i)));
       await F.deleteDoc(F.doc(db, 'videoReviews', id));
       await F.updateDoc(F.doc(db, 'public', tok, 'vids', id), { pub: false });
-      return toast('Прибрано з сайту');
+      return toast('Прибрано з сайту (оригінал учня лишився)');
     }
-    // схвалення: копія в публічний videoReviews (без коду кабінету), нагорода, сповіщення
-    b.textContent = 'Публікую…';
-    for (let i = 0; i < x.chunks; i++) {
-      const d = (await F.getDoc(F.doc(db, 'public', tok, 'vidData', `${id}_${i}`))).data()?.data || '';
-      await F.setDoc(F.doc(db, 'videoReviews', id, 'data', String(i)), { data: d }); // по одному: пакет Firestore — до 10 МБ
+    if (b.dataset.vidpuborig) { // опублікувати як є — копія шматків оригіналу
+      b.textContent = 'Публікую…';
+      const parts = [];
+      for (let i = 0; i < x.chunks; i++) parts.push((await F.getDoc(F.doc(db, 'public', tok, 'vidData', `${id}_${i}`))).data()?.data || '');
+      if (parts.join('').length < 1000) return toast('Оригінал зіпсований — опублікуйте змонтований файл');
+      await publishVid(tok, id, n, parts, x.mime, x.dur, false);
+      return toast(`${n}: відеовідгук опубліковано на сайті`);
     }
-    const st = students[n] || {};
-    await F.setDoc(F.doc(db, 'videoReviews', id), { name: n.split(' ')[0], aud: st.aud || '', course: st.course || '', mime: x.mime, dur: x.dur, chunks: x.chunks, date: iso(new Date()) });
-    await F.updateDoc(F.doc(db, 'public', tok, 'vids', id), { status: 'ok', pub: true });
+    // схвалення: лише статус і нагорода учню; на сайт — окремою кнопкою (оригінал або змонтований файл)
+    await F.updateDoc(F.doc(db, 'public', tok, 'vids', id), { status: 'ok' });
     await F.setDoc(F.doc(db, 'public', tok, 'gifts', 'video-' + id), { created: F.serverTimestamp() });
     notifyStudent(n, 'badge', `🎬 Відеовідгук схвалено! +${VIDEO_XP} XP і персонаж «Зірочка» ⭐ — вдягни його у вкладці «Персонаж»`);
-    toast(`${n}: відеовідгук опубліковано`);
+    toast(`${n}: схвалено, бонус нараховано. Тепер можна зберегти відео, змонтувати й опублікувати`);
   } catch (err) { toast(errText(err)); }
   finally { b.disabled = false; }
 };
