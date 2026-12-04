@@ -2171,15 +2171,16 @@ function renderVids() {
           ${x.status === 'new' ? `<button class="primary" data-vidok="${x.id}" data-tok="${esc(x.token)}">✅ Схвалити (+${VIDEO_XP} XP учню)</button><button class="ghost" data-vidno="${x.id}" data-tok="${esc(x.token)}">↩ Не підійшло</button>` : ''}
           ${x.status === 'ok' && !x.pub ? `<label class="ghost link-btn">🌐 Опублікувати змонтоване…<input type="file" accept="video/*" data-vidpubfile="${x.id}" data-tok="${esc(x.token)}" hidden></label>
             <button class="ghost link-btn" data-vidpuborig="${x.id}" data-tok="${esc(x.token)}">Опублікувати оригінал</button>` : ''}
-          ${x.status === 'ok' && x.pub ? `<button class="ghost link-btn danger" data-vidunpub="${x.id}" data-tok="${esc(x.token)}">Прибрати з сайту</button>` : ''}</div></div></div>`;
+          ${x.status === 'ok' && x.pub ? `<button class="ghost link-btn danger" data-vidunpub="${x.id}" data-tok="${esc(x.token)}">Прибрати з сайту</button>` : ''}
+          <button class="ghost link-btn danger" data-viddel="${x.id}" data-tok="${esc(x.token)}">🗑 Видалити</button></div></div></div>`;
   }).join('') : '';
   const box = $('#vidList');
   if (box._html !== html) box.innerHTML = box._html = html;
 }
 $('#vidList').onclick = async e => {
-  const b = e.target.closest('[data-vidplay],[data-vidok],[data-vidno],[data-vidunpub],[data-vidredo],[data-viddl],[data-vidpuborig]');
+  const b = e.target.closest('[data-vidplay],[data-vidok],[data-vidno],[data-vidunpub],[data-vidredo],[data-viddl],[data-vidpuborig],[data-viddel]');
   if (!b || b.disabled) return;
-  const id = b.dataset.vidplay || b.dataset.vidok || b.dataset.vidno || b.dataset.vidunpub || b.dataset.vidredo || b.dataset.viddl || b.dataset.vidpuborig, tok = b.dataset.tok, x = vids[id + '@' + tok], n = nameByToken(tok);
+  const id = b.dataset.vidplay || b.dataset.vidok || b.dataset.vidno || b.dataset.vidunpub || b.dataset.vidredo || b.dataset.viddl || b.dataset.vidpuborig || b.dataset.viddel, tok = b.dataset.tok, x = vids[id + '@' + tok], n = nameByToken(tok);
   if (!x) return;
   const src = () => vidUrl(i => ['public', tok, 'vidData', `${id}_${i}`], id, x.chunks, x.mime);
   b.disabled = true;
@@ -2203,6 +2204,19 @@ $('#vidList').onclick = async e => {
       await F.updateDoc(F.doc(db, 'public', tok, 'vids', id), { status: 'no' });
       notifyStudent(n, 'review', 'Відеовідгук не підійшов 🙁 Спробуй записати ще раз: 30 секунд – 2 хвилини, у тихому місці');
       return toast('Позначено «не підійшло»');
+    }
+    if (b.dataset.viddel) { // перше натискання — питаємо, друге (протягом 8 с) — видаляємо назавжди
+      if (b.dataset.sure !== '1') {
+        b.dataset.sure = '1'; b.textContent = x.status === 'ok' ? 'Точно? Відео зникне назавжди (бонус учню лишиться)' : 'Точно? Видалити назавжди';
+        clearTimeout(b._t); b._t = setTimeout(() => { b.dataset.sure = ''; b.textContent = '🗑 Видалити'; }, 8000);
+        return;
+      }
+      b.textContent = 'Видаляю…';
+      if (x.pub) { for (let i = 0; i < (x.pubChunks ?? x.chunks); i++) await F.deleteDoc(F.doc(db, 'videoReviews', id, 'data', String(i))); await F.deleteDoc(F.doc(db, 'videoReviews', id)); }
+      for (let i = 0; i < x.chunks; i++) await F.deleteDoc(F.doc(db, 'public', tok, 'vidData', `${id}_${i}`));
+      await F.deleteDoc(F.doc(db, 'public', tok, 'vids', id)); // картку — останньою: якщо щось обірветься, запис лишиться в списку й можна повторити
+      delete vidCache[id];
+      return toast('Відеовідгук видалено');
     }
     if (b.dataset.viddl) { // оригінал учня — файлом на компʼютер, щоб змонтувати
       b.textContent = '⏳ Готую файл…';
