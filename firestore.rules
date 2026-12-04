@@ -38,7 +38,7 @@ service cloud.firestore {
         allow read: if true;
         allow create: if exists(/databases/$(db)/documents/public/$(token))
           && request.resource.data.keys().hasOnly(['by', 'text', 'created', 'kind', 'name', 'file'])
-          && request.resource.data.text is string && request.resource.data.text.size() <= 1000
+          && request.resource.data.text is string && request.resource.data.text.size() <= 20000
           // вкладення: kind + name + file (id документа в msgData); без вкладення текст обов'язковий
           && request.resource.data.get('kind', '') in ['', 'image', 'file', 'voice']
           && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 200
@@ -68,7 +68,7 @@ service cloud.firestore {
         allow create: if exists(/databases/$(db)/documents/public/$(token))
           && request.resource.data.keys().hasOnly(['hw', 'text', 'link', 'file', 'status', 'created'])
           && request.resource.data.hw is string && request.resource.data.hw.size() == 10
-          && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+          && request.resource.data.text is string && request.resource.data.text.size() <= 20000
           && request.resource.data.link is string && request.resource.data.link.size() <= 500
           && (request.resource.data.link == '' || request.resource.data.link.matches('https?://.+'))
           && request.resource.data.file is string && request.resource.data.file.size() <= 200
@@ -153,7 +153,7 @@ service cloud.firestore {
         allow read: if true;
         allow create: if exists(/databases/$(db)/documents/parents/$(ptok))
           && request.resource.data.keys().hasOnly(['by', 'text', 'created', 'kind', 'name', 'file'])
-          && request.resource.data.text is string && request.resource.data.text.size() <= 1000
+          && request.resource.data.text is string && request.resource.data.text.size() <= 20000
           && request.resource.data.get('kind', '') in ['', 'image', 'file', 'voice']
           && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 200
           && request.resource.data.get('file', '') is string && request.resource.data.get('file', '').size() <= 40

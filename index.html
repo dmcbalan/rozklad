@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1798100000">
+<link rel="stylesheet" href="style.css?v=1798200000">
 </head>
 <body>
 
@@ -74,7 +74,7 @@
         <div class="att" hidden></div>
         <div class="composer">
           <label class="ic" title="Фото з галереї"><input type="file" accept="image/*" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3.2L9 6h6l1.8 2.5H20V19H4Z"/><circle cx="12" cy="13.2" r="3.4"/></svg></label>
-          <textarea enterkeyhint="send" name="text" rows="1" maxlength="1000" placeholder="Напиши викладачу…" aria-label="Повідомлення"></textarea>
+          <textarea enterkeyhint="send" name="text" rows="1" maxlength="20000" placeholder="Напиши викладачу…" aria-label="Повідомлення"></textarea>
           <label class="ic" title="Файл"><input type="file" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 11.5 12 19a5 5 0 0 1-7-7l7.8-7.8a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.8a1.6 1.6 0 0 1-2.3-2.3l7.1-7.1"/></svg></label>
         </div>
         <button type="button" class="ic cancel" data-voicecancel hidden title="Скасувати запис" aria-label="Скасувати запис">✕</button>
@@ -202,7 +202,7 @@
             <div class="att" hidden></div>
             <div class="composer">
               <label class="ic" title="Фото з галереї"><input type="file" accept="image/*" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3.2L9 6h6l1.8 2.5H20V19H4Z"/><circle cx="12" cy="13.2" r="3.4"/></svg></label>
-              <textarea enterkeyhint="send" name="text" rows="1" maxlength="1000" placeholder="Відповісти учню…" aria-label="Повідомлення"></textarea>
+              <textarea enterkeyhint="send" name="text" rows="1" maxlength="20000" placeholder="Відповісти учню…" aria-label="Повідомлення"></textarea>
               <label class="ic" title="Файл"><input type="file" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 11.5 12 19a5 5 0 0 1-7-7l7.8-7.8a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.8a1.6 1.6 0 0 1-2.3-2.3l7.1-7.1"/></svg></label>
             </div>
             <button type="button" class="ic cancel" data-voicecancel hidden title="Скасувати запис" aria-label="Скасувати запис">✕</button>
@@ -230,7 +230,7 @@
         <div class="att" hidden></div>
         <div class="composer">
           <label class="ic" title="Фото з галереї"><input type="file" accept="image/*" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3.2L9 6h6l1.8 2.5H20V19H4Z"/><circle cx="12" cy="13.2" r="3.4"/></svg></label>
-          <textarea enterkeyhint="send" name="text" rows="1" maxlength="1000" placeholder="Повідомлення викладачу…" aria-label="Повідомлення"></textarea>
+          <textarea enterkeyhint="send" name="text" rows="1" maxlength="20000" placeholder="Повідомлення викладачу…" aria-label="Повідомлення"></textarea>
           <label class="ic" title="Файл"><input type="file" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 11.5 12 19a5 5 0 0 1-7-7l7.8-7.8a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.8a1.6 1.6 0 0 1-2.3-2.3l7.1-7.1"/></svg></label>
         </div>
         <button type="button" class="ic cancel" data-voicecancel hidden title="Скасувати запис" aria-label="Скасувати запис">✕</button>
@@ -280,8 +280,8 @@
     <h3>Нотатка до уроку</h3>
     <p id="noteTitle" class="muted"></p>
     <p id="notePrev" class="nprev"></p>
-    <label class="fl">Що пройшли<input name="topic" maxlength="200" placeholder="Напр.: цикли в Scratch, гра «Лабіринт»"></label>
-    <label class="fl">Домашнє завдання (бачить учень)<textarea name="homework" maxlength="600" rows="3" placeholder="Напр.: додати 2 рівні в гру"></textarea></label>
+    <label class="fl">Що пройшли<input name="topic" maxlength="1000" placeholder="Напр.: цикли в Scratch, гра «Лабіринт»"></label>
+    <label class="fl">Домашнє завдання (бачить учень)<textarea name="homework" maxlength="20000" rows="5" placeholder="Напр.: додати 2 рівні в гру"></textarea></label>
     <div class="actions"><button class="btn">Зберегти</button></div>
   </form>
 </dialog>
@@ -314,7 +314,7 @@
     <button type="button" class="x" data-close aria-label="Закрити">✕</button>
     <h3>Здати ДЗ</h3>
     <p id="subTask" class="hw-text"></p>
-    <label class="fl">Відповідь або коментар<textarea name="text" maxlength="2000" rows="3" placeholder="Що зробив(ла), що вийшло, що було складно"></textarea></label>
+    <label class="fl">Відповідь або коментар<textarea name="text" maxlength="20000" rows="3" placeholder="Що зробив(ла), що вийшло, що було складно"></textarea></label>
     <label class="fl">Посилання (Scratch, Google Диск, сайт…)<input name="link" type="url" maxlength="500" placeholder="https://"></label>
     <label class="fl">Файл (фото, PDF, проєкт до 650 КБ)<input name="file" type="file"></label>
     <div class="actions"><button class="btn">Надіслати на перевірку</button></div>
@@ -405,7 +405,7 @@
 <div id="toast" role="status"></div>
 <canvas id="snow" aria-hidden="true" hidden></canvas>
 
-<script src="config.js?v=1798100000"></script>
-<script src="app.js?v=1798100000"></script>
+<script src="config.js?v=1798200000"></script>
+<script src="app.js?v=1798200000"></script>
 </body>
 </html>

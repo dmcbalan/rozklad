@@ -346,7 +346,7 @@ function renderMe() {
   const g = myGrowth();
   $('#meHi').innerHTML = `
     <span class="av-face">${avatarSvg(meAv(), g.lvl, 56)}</span>
-    <div><h2>Привіт, ${esc(me.name)}!</h2><p class="muted">Твій кабінет учня</p></div>
+    <div><h2>Привіт, ${esc(me.name)}!</h2><p class="muted">${me.course ? `📘 Курс: <b>${esc(me.course)}</b>` : 'Твій кабінет учня'}</p></div>
     <button class="x" id="forget" title="Це не я" aria-label="Закрити кабінет">✕</button>`;
   $('#meMain').innerHTML = `
     <div class="me-body">
@@ -522,7 +522,7 @@ async function attach(form, file) {
   } catch (e) { toast('Не додано: ' + e.message); }
 }
 function sendMsg(form, tok, by) {
-  const ta = form.elements['text'], text = ta.value.trim().slice(0, 1000), att = chatAtt.get(form);
+  const ta = form.elements['text'], text = ta.value.trim().slice(0, 20000), att = chatAtt.get(form);
   if ((!text && !att) || !tok || !configured || !F) return;
   ta.value = ''; ta.style.height = '';
   setAtt(form, null);
@@ -813,6 +813,7 @@ function renderStudents(recs, rem) {
                <button class="ghost link-btn" data-chatwith="${esc(n)}">💬 Чат</button>`
             : `<button class="ghost link-btn" data-link="${esc(n)}" title="Створити особисту сторінку й скопіювати посилання">+ Кабінет учня</button>`}
           ${myPhotos.length ? `<button class="ghost link-btn${fresh ? ' fresh' : ''}" data-photos="${esc(n)}">📷 ${myPhotos.length}${fresh ? ` · нових ${fresh}` : ''}</button>` : ''}
+          <label class="aud-sel course-sel" title="Курс, який учень зараз проходить"><select data-course="${esc(n)}" aria-label="Поточний курс"><option value="">📘 Курс: ?</option>${COURSES.map(c => `<option${st.course === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}${st.course && !COURSES.includes(st.course) ? `<option selected>${esc(st.course)}</option>` : ''}</select></label>
           <label class="aud-sel" title="На яку сторінку balanstudy.com.ua йдуть відгуки учня"><select data-aud="${esc(n)}" aria-label="Вікова група">${AUDS.map(([v, t]) => `<option value="${v}"${(st.aud || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         </div></div>
         ${st.ptok && st.aud !== 'adults' ? `<div class="act-grp g-par"><span class="act-lbl">👪 Батьки</span><div class="act-btns">
@@ -1042,7 +1043,7 @@ function syncPublic(recs, rem) {
     const data = { name: n, paid: st.paid || 0, remaining: rem(n),
       history: (recs[n] || []).slice(0, 30).map(x => ({ id: x.id, date: x.date, hour: x.hour ?? null, status: x.status, kind: x.kind || 'regular' })),
       notes: notesOf(n).slice(0, 20).map(x => ({ date: x.date, topic: x.topic || '', homework: x.homework || '' })),
-      streak: pr.streak, present: pr.present, best: pr.best, badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', refPaid: st.refPaid || 0, aud: st.aud || '', reports: Object.keys(st.reports || {}).sort().slice(-3) };
+      streak: pr.streak, present: pr.present, best: pr.best, badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', refPaid: st.refPaid || 0, aud: st.aud || '', course: st.course || '', reports: Object.keys(st.reports || {}).sort().slice(-3) };
     const json = JSON.stringify(data);
     if (synced[st.token] === json) continue;
     synced[st.token] = json;
@@ -1063,10 +1064,11 @@ function syncParents(recs, rem) {
     for (const x of Object.values(subs)) if (st.token && x.token === st.token && ms(x.created) >= ms(hw[x.hw]?.created)) hw[x.hw] = x;
     const data = { child: n, paid: st.paid || 0, remaining: rem(n), present: pr.present, streak: pr.streak, lvl: g.lvl, medals: g.medals.length,
       history: (recs[n] || []).slice(0, 60).map(x => ({ date: x.date, hour: x.hour ?? null, status: x.status, kind: x.kind || 'regular' })),
-      notes: notesOf(n).slice(0, 60).map(x => ({ date: x.date, topic: x.topic || '', homework: x.homework || '', hw: hw[x.date]?.status || '' })),
+      // ДЗ обрізаємо: 60 записів по 20 000 символів не влізли б у документ (ліміт 1 МБ); повний текст — у кабінеті дитини
+      notes: notesOf(n).slice(0, 60).map(x => ({ date: x.date, topic: (x.topic || '').slice(0, 300), homework: (x.homework || '').length > 500 ? x.homework.slice(0, 500) + '…' : x.homework || '', hw: hw[x.date]?.status || '' })),
       pays: Object.values(payments).filter(p => p.student === n).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40)
         .map(p => ({ date: p.date, lessons: p.lessons || 0, amount: p.amount || 0, disc: p.disc || 0 })),
-      certs: (st.certs || []).map(c => ({ course: c.course, date: c.date })), pid: st.pid || '', reports: Object.keys(st.reports || {}).sort().slice(-6), pdUsed: st.pdUsed || 0 };
+      certs: (st.certs || []).map(c => ({ course: c.course, date: c.date })), pid: st.pid || '', reports: Object.keys(st.reports || {}).sort().slice(-6), pdUsed: st.pdUsed || 0, course: st.course || '' };
     const json = JSON.stringify(data);
     if (synced['g' + st.ptok] === json) continue;
     synced['g' + st.ptok] = json;
@@ -1480,6 +1482,8 @@ function pay(name, n, sum) {
 }
 
 $('#students').addEventListener('change', e => {
+  const cs = e.target.closest('[data-course]');
+  if (cs) return run(F.setDoc(F.doc(db, 'students', cs.dataset.course), { course: cs.value }, { merge: true }).then(() => toast(cs.value ? `${cs.dataset.course}: курс «${cs.value}»` : 'Курс прибрано')));
   const s = e.target.closest('[data-aud]');
   if (s) run(F.setDoc(F.doc(db, 'students', s.dataset.aud), { aud: s.value }, { merge: true }).then(() => toast(s.value ? 'Відгуки учня підуть і на сторінку «' + AUDS.find(a => a[0] === s.value)[1].slice(3) + '»' : 'Вікову групу прибрано')));
 });
@@ -1843,7 +1847,7 @@ $('#meHw').onclick = e => {
 };
 $('#subForm').onsubmit = async e => {
   e.preventDefault();
-  const f = e.target, el = f.elements, text = el['text'].value.trim().slice(0, 2000), link = el['link'].value.trim().slice(0, 500), file = el['file'].files[0];
+  const f = e.target, el = f.elements, text = el['text'].value.trim().slice(0, 20000), link = el['link'].value.trim().slice(0, 500), file = el['file'].files[0];
   if (link && !safeUrl(link)) return toast('Посилання має починатися з https://');
   if (!text && !link && !file) return toast('Додай відповідь, посилання або файл');
   if (!token || !F) return;
@@ -1925,12 +1929,13 @@ $('#awardGrid').onclick = e => {
 const COURSES = ['Розробка ігор у Scratch', 'Розробка ігор у Roblox Studio', 'Розробка ігор у Kodu Game Lab', 'Розробка ігор у Construct 3',
   'Відеомонтаж у CapCut', 'Створення сайтів на Wix', 'Створення сайтів на WordPress', 'Створення сайтів: HTML, CSS, JavaScript', 'Веб-дизайн у Figma',
   'Штучний інтелект', '3D-моделювання в Tinkercad', 'Arduino в Tinkercad', "Комп'ютерна грамотність (базова інформатика)",
-  'Програмування на Python', 'Програмування на C++'];
+  'Програмування на Python', 'Програмування на C++', 'Графічний дизайн'];
 $('#courses').innerHTML = COURSES.map(c => `<option value="${esc(c)}">`).join('');
 function openCertIssue(n) {
   const f = $('#certForm'), certs = students[n]?.certs || [];
   f.dataset.name = n;
   $('#certWho').textContent = n;
+  if (students[n]?.course && !f.elements['course'].value) f.elements['course'].value = students[n].course; // поточний курс — підказкою
   $('#certList').innerHTML = certs.map((c, i) => `<button type="button" class="cert-card" data-showcert="${i}"><b>«${esc(c.course)}»</b><small>${longDate(c.date)} · відкрити</small></button>`).join('');
   $('#certIssue').showModal();
 }
@@ -2265,7 +2270,7 @@ function renderParent() {
   const unread = list.filter(m => m.by === 'teacher' && ms(m.created) > pSeen).length;
   tabs.hidden = false;
   tabs.innerHTML = P_TABS.map(([k, t, i]) => `<button data-ptab="${k}"${k === pTab ? ' class="on" aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${i}</svg><span>${t}</span>${k === 'chat' && unread ? `<b>${unread}</b>` : ''}</button>`).join('');
-  head.innerHTML = `<div><p class="pc-kick">Кабінет батьків</p><h1>${esc(p.child)}</h1><p class="pc-sub">Індивідуальні онлайн-заняття · Balan Study</p></div>
+  head.innerHTML = `<div><p class="pc-kick">Кабінет батьків</p><h1>${esc(p.child)}</h1><p class="pc-sub">${p.course ? `Курс: ${esc(p.course)} · ` : ''}Індивідуальні онлайн-заняття · Balan Study</p></div>
     <button class="pc-tz" data-ptz title="Змінити часовий пояс">🌍 ${esc(tz === BASE_TZ ? 'Київський час' : `${tzName(tz)} · ${gmt(tz)}`)}</button>`;
   $('#pChatBox').hidden = pTab !== 'chat';
   const html = pTab === 'chat'
