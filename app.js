@@ -2428,11 +2428,20 @@ function syncReviews() {
 function reviewsHtml() {
   const all = Object.values(ratings).sort((a, b) => b.date.localeCompare(a.date) || ms(b.created) - ms(a.created)), a = avgRating(all);
   if (!all.length) return '<h4 class="sep">Відгуки учнів</h4><p class="empty">Ще немає відгуків. Учні оцінюють урок у кабінеті після відмітки «Був».</p>';
-  return `<h4 class="sep">Відгуки учнів · загалом ★ ${a.rate.toFixed(1)} (${a.rated})</h4>
-    <div class="reviews">${all.slice(0, 8).map(x => `<div class="rev">${starsHtml(x.stars)}
-      <b>${esc(nameByToken(x.token))}</b> <small class="muted">урок ${shortDay(x.date)}</small>${x.comment ? `<p>${esc(x.comment)}</p>` : ''}
-      ${revOk(x) && reviewsPub ? `<button class="ghost link-btn${reviewsPub[revId(x)]?.hidden ? '' : ' has'}" data-revhide="${esc(revId(x))}">${reviewsPub[revId(x)]?.hidden ? '🙈 Сховано з сайту · показати' : '🌐 На сайті · сховати'}</button>` : ''}</div>`).join('')}</div>
-    <p class="muted small">Оцінки 5★ з коментарем від ${REVIEW_MIN} символів автоматично з'являються в розділі відгуків на balanstudy.com.ua (лише ім'я).</p>`;
+  // зведення: середня й розподіл зірок; коментарі — картками-цитатами, оцінки без тексту — компактними «таблетками»
+  const dist = [5, 4, 3, 2, 1].map(k => [k, all.filter(x => x.stars === k).length]), top = Math.max(1, ...dist.map(d => d[1]));
+  const withText = all.filter(x => (x.comment || '').trim()).slice(0, 10), plain = all.filter(x => !(x.comment || '').trim()).slice(0, 14);
+  const pubBtn = x => revOk(x) && reviewsPub ? `<button class="rv-pub${reviewsPub[revId(x)]?.hidden ? '' : ' on'}" data-revhide="${esc(revId(x))}" title="${reviewsPub[revId(x)]?.hidden ? 'Сховано з balanstudy.com.ua — натисни, щоб показати' : 'Показується на balanstudy.com.ua — натисни, щоб сховати'}">${reviewsPub[revId(x)]?.hidden ? '🙈 Сховано' : '🌐 На сайті'}</button>` : '';
+  return `<h4 class="sep">Відгуки учнів</h4>
+    <div class="rv-sum">
+      <div class="rv-big"><strong>${a.rate.toFixed(1)}</strong>${starsHtml(Math.round(a.rate))}<small>${a.rated} ${plural(a.rated, 'оцінка', 'оцінки', 'оцінок')}</small></div>
+      <div class="rv-dist">${dist.map(([k, c]) => `<div><span>${k}★</span><i><b style="width:${c / top * 100}%"></b></i><small>${c}</small></div>`).join('')}</div>
+    </div>
+    ${withText.length ? `<div class="rv-cards">${withText.map(x => { const n = nameByToken(x.token); return `<figure class="rv-card s${x.stars}">
+      <header>${faceOf(n)}<div><b>${esc(n)}</b><small>урок ${shortDay(x.date)}</small></div>${starsHtml(x.stars)}</header>
+      <blockquote>${esc(x.comment)}</blockquote>${pubBtn(x)}</figure>`; }).join('')}</div>` : ''}
+    ${plain.length ? `<p class="label lbl-gap">Оцінки без коментаря</p><div class="rv-chips">${plain.map(x => `<span class="rv-chip s${x.stars}"><b>${esc(nameByToken(x.token))}</b> ${'★'.repeat(x.stars)}<small>${shortDay(x.date)}</small></span>`).join('')}</div>` : ''}
+    <p class="muted small">🌐 Оцінки 5★ з коментарем від ${REVIEW_MIN} символів автоматично з'являються на balanstudy.com.ua (лише ім'я). Кнопкою на картці відгук можна сховати.</p>`;
 }
 // Картка оцінки перемальовується лише коли змінюється урок — щоб не стерти обрані зірки й текст
 // Урок, який можна оцінити: щойно минув за розкладом (останні 3 дні) або відмічений «Був» за 7 днів; пропущені — ні
