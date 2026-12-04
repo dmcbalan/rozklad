@@ -1357,3 +1357,5 @@ body.parent-mode {
 .stu-filt button.on { background: linear-gradient(120deg, var(--acc), var(--acc2)); color: #fff; box-shadow: none; }
 .stu-filt button.on b { background: rgba(255,255,255,.25); color: #fff; }
 @media (max-width: 760px) { .stu-search { flex: 1 1 100%; } }
+
+.vid-broken { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--warn) 12%, var(--surf)); font-size: 14px; }

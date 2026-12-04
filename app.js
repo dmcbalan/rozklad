@@ -2100,12 +2100,15 @@ $('#vidFile').onchange = async e => {
   vidReset();
   vidReady(file, await vidDuration(file));
 };
-const blobB64 = blob => new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = () => bad(fr.error); fr.readAsDataURL(blob); });
+// дані — після «;base64,»: у типі відео з камери є кома («codecs=vp8,opus»), тож ділити по першій комі не можна
+const blobB64 = blob => new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => { const u = String(fr.result), i = u.indexOf(';base64,'); ok(i < 0 ? '' : u.slice(i + 8)); }; fr.onerror = () => bad(fr.error); fr.readAsDataURL(blob); });
+const vidMime = m => /^video\/[\w.+-]+$/.test(String(m || '').split(';')[0]) ? String(m).split(';')[0] : 'video/webm'; // без кодеків — у data: URL кома зайва
 $('#vidSend').onclick = async () => {
   if (!vidBlob || !token || !F) return;
   const btn = $('#vidSend'); btn.disabled = true;
   try {
     const b64 = await blobB64(vidBlob), n = Math.ceil(b64.length / VID_CHUNK), id = F.doc(F.collection(db, 'public', token, 'vids')).id;
+    if (b64.length < vidBlob.size) throw new Error('не вдалося прочитати відео, спробуй ще раз'); // base64 завжди ~4/3 розміру файлу
     if (n > 20) throw new Error('відео завелике');
     // спершу шматки, потім картка — викладач не побачить недовантажене відео
     for (let i = 0; i < n; i++) {
@@ -2124,7 +2127,9 @@ async function vidUrl(path, id, n, mime) {
   if (vidCache[id]) return vidCache[id];
   const parts = [];
   for (let i = 0; i < n; i++) parts.push((await F.getDoc(F.doc(db, ...path(i)))).data()?.data || '');
-  const blob = await (await fetch(`data:${mime || 'video/webm'};base64,${parts.join('')}`)).blob();
+  const b64 = parts.join('');
+  if (b64.length < 1000) throw new Error('broken'); // зіпсоване надсилання (стара помилка з комою в типі відео)
+  const blob = await (await fetch(`data:${vidMime(mime)};base64,${b64}`)).blob();
   return vidCache[id] = URL.createObjectURL(blob);
 }
 // Викладач: список відеовідгуків у вкладці «ДЗ»
@@ -2144,17 +2149,27 @@ function renderVids() {
   if (box._html !== html) box.innerHTML = box._html = html;
 }
 $('#vidList').onclick = async e => {
-  const b = e.target.closest('[data-vidplay],[data-vidok],[data-vidno],[data-vidunpub]');
+  const b = e.target.closest('[data-vidplay],[data-vidok],[data-vidno],[data-vidunpub],[data-vidredo]');
   if (!b || b.disabled) return;
-  const id = b.dataset.vidplay || b.dataset.vidok || b.dataset.vidno || b.dataset.vidunpub, tok = b.dataset.tok, x = vids[id + '@' + tok], n = nameByToken(tok);
+  const id = b.dataset.vidplay || b.dataset.vidok || b.dataset.vidno || b.dataset.vidunpub || b.dataset.vidredo, tok = b.dataset.tok, x = vids[id + '@' + tok], n = nameByToken(tok);
   if (!x) return;
   const src = () => vidUrl(i => ['public', tok, 'vidData', `${id}_${i}`], id, x.chunks, x.mime);
   b.disabled = true;
   try {
     if (b.dataset.vidplay) {
       b.textContent = 'Завантажую…';
-      $('#vb-' + id).innerHTML = `<video src="${await src()}" controls playsinline class="vid-player"></video>`;
+      try { $('#vb-' + id).innerHTML = `<video src="${await src()}" controls playsinline class="vid-player"></video>`; }
+      catch (err) {
+        if (err.message !== 'broken') throw err;
+        $('#vb-' + id).innerHTML = `<p class="vid-broken">⚠️ Це відео не збереглося через технічну помилку на сайті (вже виправлено). Попросіть учня записати ще раз — нагорода його дочекається.</p>
+          <button class="ghost link-btn" data-vidredo="${id}" data-tok="${esc(tok)}">📩 Попросити перезаписати</button>`;
+      }
       return;
+    }
+    if (b.dataset.vidredo) {
+      await F.updateDoc(F.doc(db, 'public', tok, 'vids', id), { status: 'no' });
+      notifyStudent(n, 'review', `🎬 Вибач, твоє відео не збереглося через технічну помилку на сайті — її вже виправлено. Запиши, будь ласка, ще раз: +${VIDEO_XP} XP і «Зірочка» чекають на тебе 🙏`);
+      return toast(`${n}: попросили перезаписати`);
     }
     if (b.dataset.vidno) {
       await F.updateDoc(F.doc(db, 'public', tok, 'vids', id), { status: 'no' });
