@@ -103,6 +103,28 @@ service cloud.firestore {
           && request.resource.data.created == request.time;
         allow write: if isTeacher();
       }
+      // Відеовідгук: картка (тривалість ≥ 30 с, до 20 шматків) і шматки base64; перевіряє й змінює лише викладач
+      match /vids/{id} {
+        allow read: if true;
+        allow create: if exists(/databases/$(db)/documents/public/$(token))
+          && id.size() <= 40
+          && request.resource.data.keys().hasOnly(['status', 'dur', 'size', 'mime', 'chunks', 'created'])
+          && request.resource.data.status == 'new'
+          && request.resource.data.dur is int && request.resource.data.dur >= 30 && request.resource.data.dur <= 300
+          && request.resource.data.size is int && request.resource.data.size <= 13000000
+          && request.resource.data.mime is string && request.resource.data.mime.size() <= 60
+          && request.resource.data.chunks is int && request.resource.data.chunks >= 1 && request.resource.data.chunks <= 20
+          && request.resource.data.created == request.time;
+        allow update, delete: if isTeacher();
+      }
+      match /vidData/{id} {
+        allow read: if true;
+        allow create: if exists(/databases/$(db)/documents/public/$(token))
+          && id.size() <= 45
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+        allow delete: if isTeacher();
+      }
       // Відгук про урок: документ = id відмітки «Був», лише створення → одна оцінка на урок
       match /ratings/{id} {
         allow read: if true;
@@ -174,6 +196,7 @@ service cloud.firestore {
     match /{path=**}/subs/{id} { allow read: if isTeacher(); }
     match /{path=**}/spins/{id} { allow read: if isTeacher(); }
     match /{path=**}/gifts/{id} { allow read: if isTeacher(); }
+    match /{path=**}/vids/{id} { allow read: if isTeacher(); }
     match /{path=**}/avatar/{id} { allow read: if isTeacher(); }
     match /{path=**}/ratings/{id} { allow read: if isTeacher(); }
     match /{path=**}/presence/{id} { allow read: if isTeacher(); }
@@ -214,6 +237,15 @@ service cloud.firestore {
             && request.resource.data.created == request.time;
           allow delete: if isTeacher();
         }
+      }
+    }
+    // Схвалені відеовідгуки для balanstudy.com.ua: читає будь-хто, пише лише викладач
+    match /videoReviews/{id} {
+      allow read: if true;
+      allow write: if isTeacher();
+      match /data/{i} {
+        allow read: if true;
+        allow write: if isTeacher();
       }
     }
     // Відгуки для лендингу balanstudy.com.ua: читає будь-хто, пише лише викладач (копія 5★ з коментарем)

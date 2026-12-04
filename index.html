@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1798400000">
+<link rel="stylesheet" href="style.css?v=1798500000">
 </head>
 <body>
 
@@ -66,7 +66,7 @@
       <button data-tab="me-friends"><i>🎁</i>Друзі</button>
       <button data-tab="me-tree" id="treeTabBtn" hidden><i>🎄</i>Ялинка</button>
     </div>
-    <div id="tab-me-home" class="tab"><div id="nikBox" class="nik" hidden></div><div id="rateBox" class="rate" hidden></div><div id="meReport" hidden></div><div id="contestMe" class="contest-me" hidden></div><button id="refTeaser" class="ref-teaser" data-gotab="me-friends"></button><div id="meMain"></div></div>
+    <div id="tab-me-home" class="tab"><div id="nikBox" class="nik" hidden></div><div id="rateBox" class="rate" hidden></div><div id="meReport" hidden></div><div id="contestMe" class="contest-me" hidden></div><button id="refTeaser" class="ref-teaser" data-gotab="me-friends"></button><div id="vidTeaser" class="vid-teaser" hidden></div><div id="meMain"></div></div>
     <div id="tab-me-friends" class="tab" hidden><div id="meFriends" class="ref"></div></div>
     <div id="tab-me-tree" class="tab" hidden><div id="meTree"></div></div>
     <div id="tab-me-chat" class="tab" hidden>
@@ -183,7 +183,7 @@
       <div id="statsBody"></div>
     </div>
 
-    <div id="tab-hw" class="tab" hidden><div id="subsList"></div></div>
+    <div id="tab-hw" class="tab" hidden><div id="vidList"></div><div id="subsList"></div></div>
 
     <div id="tab-chats" class="tab" hidden>
       <div class="chats">
@@ -365,6 +365,18 @@
   <div class="actions"><button id="certDl" class="btn">Завантажити PNG</button></div>
 </dialog>
 
+<dialog id="vidDlg" class="vid-dlg">
+  <button type="button" class="x" data-close aria-label="Закрити">✕</button>
+  <h3>🎬 Відеовідгук про навчання</h3>
+  <p class="muted small">Розкажи від 30 секунд до 2 хвилин: що вивчаєш, що вже вмієш робити, що найбільше сподобалось. Після перевірки викладачем — <b>+150 XP</b> і преміальний персонаж <b>«Зірочка»</b> ⭐ Відео може з'явитися на сайті Balan Study.</p>
+  <div class="vid-stage"><video id="vidCam" playsinline muted autoplay hidden></video><video id="vidPrev" playsinline controls hidden></video><p id="vidTimer" class="vid-timer" hidden></p></div>
+  <div class="actions vid-acts">
+    <button type="button" class="btn" id="vidRec">⏺ Записати з камери</button>
+    <label class="ghost link-btn">📁 Обрати відео (до 8 МБ)<input type="file" accept="video/*" id="vidFile" hidden></label>
+  </div>
+  <div class="actions"><button type="button" class="btn" id="vidSend" hidden>Надіслати викладачу</button></div>
+</dialog>
+
 <dialog id="rateDlg" class="rate-dlg">
   <form id="rateForm">
     <button type="button" class="x" data-close aria-label="Закрити">✕</button>
@@ -407,7 +419,7 @@
 <div id="toast" role="status"></div>
 <canvas id="snow" aria-hidden="true" hidden></canvas>
 
-<script src="config.js?v=1798400000"></script>
-<script src="app.js?v=1798400000"></script>
+<script src="config.js?v=1798500000"></script>
+<script src="app.js?v=1798500000"></script>
 </body>
 </html>

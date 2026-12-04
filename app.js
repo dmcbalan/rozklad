@@ -183,7 +183,7 @@ let lessonFreeze = {}; // клітинка постійного розкладу
 let lessons = {}, changes = {}, students = {}, attendance = {}, payments = {}, requests = {}, notes = {}, photos = {}, mePhotos = {}, msgs = {}, meMsgs = {};
 // ДЗ на перевірку, колесо, персонажі, сповіщення (subs/spins/avatars — у викладача по всіх учнях, me* — в учня свої)
 let subs = {}, spins = {}, avatars = {}, meSubs = {}, meSpins = {}, meNotifs = {}, meAvatar = {};
-let gifts = {}, meGifts = {}; // подарунки: у викладача — усіх учнів (id@код), в учня — свої
+let gifts = {}, meGifts = {}, vids = {}, meVids = {}; // vids — відеовідгуки (у викладача — усіх учнів) // подарунки: у викладача — усіх учнів (id@код), в учня — свої
 // Відгуки про уроки (ratings) і публічне портфоліо (?p=код портфоліо, окремий від коду кабінету)
 let ratings = {}, meRatings = {}, folio = null, folioWorks = {};
 // Відгуки на лендингу (reviews/): 5★ з коментарем копіюються туди автоматично, сховати можна в «Статистиці»
@@ -431,6 +431,7 @@ function renderMe() {
   renderTree(g);
   renderRate();
   renderNik();
+  renderVidTeaser();
   renderPhotoGrid($('#photoGrid'), token, mePhotos, false);
 }
 
@@ -744,6 +745,7 @@ function renderTeacher() {
   renderContestAdmin();
   renderChats();
   renderSubs();
+  renderVids();
   renderNewRevs();
   syncReviews();
   if ($('#awardDlg').open) openAwards($('#awardDlg').dataset.name);
@@ -896,7 +898,7 @@ async function purgeStudent(n) {
   Object.entries(lessons).forEach(([k, v]) => v === n && refs.push(F.doc(db, 'lessons', k)));
   const all = async (...path) => (await F.getDocs(F.collection(db, ...path))).forEach(d => refs.push(d.ref));
   if (st.token) {
-    for (const c of ['photos', 'photoData', 'messages', 'msgData', 'notifs', 'subs', 'subData', 'spins', 'ratings', 'presence', 'avatar', 'tree', 'gifts']) await all('public', st.token, c);
+    for (const c of ['photos', 'photoData', 'messages', 'msgData', 'notifs', 'subs', 'subData', 'spins', 'ratings', 'presence', 'avatar', 'tree', 'gifts', 'vids', 'vidData']) await all('public', st.token, c);
     refs.push(F.doc(db, 'public', st.token));
   }
   if (st.pid) { await all('portfolio', st.pid, 'works'); refs.push(F.doc(db, 'portfolio', st.pid)); }
@@ -1970,6 +1972,161 @@ $('#spinBtn').onclick = async () => {
   setTimeout(() => { spinning = false; d.style.transition = 'none'; toast(`🎉 Твій приз: ${PRIZES[i].t}`); render(); }, 4700);
 };
 
+// ---------- Відеовідгуки: учень записує (30 с – 2 хв), шматки до 896 000 символів base64 у public/{код}/vidData; викладач схвалює ----------
+const VID_CHUNK = 896000, VID_MAX_BYTES = 8 * 1024 * 1024, VID_MAX_SEC = 120;
+const VID_ST = { new: '⏳ На перевірці', ok: '✅ Схвалено', no: '↩ Не підійшло' };
+let vidBlob = null, vidDur = 0, vidRec = null;
+function renderVidTeaser() {
+  const box = $('#vidTeaser'), list = Object.values(meVids), pend = list.find(x => x.status === 'new'), ok = list.filter(x => x.status === 'ok').length;
+  box.hidden = !me;
+  if (!me) return;
+  const html = pend ? `<span>🎬</span><div><b>Відеовідгук на перевірці</b><small>Щойно викладач перегляне — отримаєш +${VID_XP_TEXT()}</small></div>`
+    : `<span>🎬</span><div><b>${ok ? 'Запиши ще один відеовідгук' : 'Запиши відеовідгук про навчання'}</b><small>+${VID_XP_TEXT()}${ok ? ` · вже схвалено: ${ok}` : ''}</small></div><button class="btn sm" data-vidopen>Записати</button>`;
+  if (box._html !== html) box.innerHTML = box._html = html;
+}
+const VID_XP_TEXT = () => `${VIDEO_XP} XP і преміальний персонаж «Зірочка» ⭐`;
+function vidReset() {
+  vidBlob = null; vidDur = 0;
+  const pv = $('#vidPrev'); pv.hidden = true; if (pv.src) { URL.revokeObjectURL(pv.src); pv.removeAttribute('src'); }
+  $('#vidSend').hidden = true; $('#vidTimer').hidden = true; $('#vidRec').textContent = '⏺ Записати з камери';
+}
+const vidDuration = blob => new Promise(ok => {
+  const v = document.createElement('video'); v.preload = 'metadata'; v.src = URL.createObjectURL(blob);
+  v.onloadedmetadata = () => {
+    // у записів MediaRecorder (webm) тривалість часто Infinity, поки не перемотати в кінець
+    if (v.duration === Infinity) { v.currentTime = 1e9; v.ontimeupdate = () => { v.ontimeupdate = null; ok(v.duration); URL.revokeObjectURL(v.src); }; }
+    else { ok(v.duration); URL.revokeObjectURL(v.src); }
+  };
+  v.onerror = () => ok(0);
+});
+function vidReady(blob, dur) {
+  if (dur < VIDEO_MIN_SEC) return toast(`Відео має тривати щонайменше ${VIDEO_MIN_SEC} секунд (зараз ${Math.round(dur)} с)`);
+  if (blob.size > VID_MAX_BYTES * 1.5) return toast('Відео завелике. Запиши коротше або прямо тут, через камеру');
+  vidBlob = blob; vidDur = Math.round(dur);
+  const pv = $('#vidPrev'); pv.src = URL.createObjectURL(blob); pv.hidden = false;
+  $('#vidSend').hidden = false; $('#vidSend').textContent = `Надіслати викладачу (${vidDur} с)`;
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-vidopen]')) return;
+  vidReset(); $('#vidDlg').showModal();
+});
+$('#vidDlg').addEventListener('close', () => { vidRec?.stop(); vidReset(); });
+$('#vidRec').onclick = async () => {
+  if (vidRec) return vidRec.stop();
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast('Цей браузер не вміє записувати відео — обери готовий файл');
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' }, audio: true }); }
+  catch { return toast('Немає доступу до камери або мікрофона'); }
+  vidReset();
+  const cam = $('#vidCam'); cam.srcObject = stream; cam.hidden = false;
+  const mime = ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find(t => MediaRecorder.isTypeSupported?.(t)) || '';
+  const r = vidRec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 500000, audioBitsPerSecond: 48000 }), chunks = [], t0 = Date.now();
+  r.ondataavailable = ev => ev.data.size && chunks.push(ev.data);
+  const tick = setInterval(() => {
+    const sec = (Date.now() - t0) / 1000 | 0;
+    $('#vidTimer').hidden = false;
+    $('#vidTimer').textContent = `⏺ ${sec / 60 | 0}:${String(sec % 60).padStart(2, '0')}${sec < VIDEO_MIN_SEC ? ` · ще ${VIDEO_MIN_SEC - sec} с до мінімуму` : ' · можна зупиняти'}`;
+    if (sec >= VID_MAX_SEC && r.state === 'recording') r.stop();
+  }, 250);
+  r.onstop = () => {
+    clearInterval(tick); stream.getTracks().forEach(t => t.stop()); cam.srcObject = null; cam.hidden = true; vidRec = null;
+    $('#vidRec').textContent = '⏺ Записати ще раз';
+    const sec = (Date.now() - t0) / 1000;
+    if (chunks.length) vidReady(new Blob(chunks, { type: chunks[0].type || r.mimeType || 'video/webm' }), sec);
+  };
+  r.start(1000);
+  $('#vidRec').textContent = '⏹ Зупинити запис';
+};
+$('#vidFile').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  if (file.size > VID_MAX_BYTES) return toast('Файл більший за 8 МБ. Запиши відгук прямо тут, через камеру — він вийде легшим');
+  vidReset();
+  vidReady(file, await vidDuration(file));
+};
+const blobB64 = blob => new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = () => bad(fr.error); fr.readAsDataURL(blob); });
+$('#vidSend').onclick = async () => {
+  if (!vidBlob || !token || !F) return;
+  const btn = $('#vidSend'); btn.disabled = true;
+  try {
+    const b64 = await blobB64(vidBlob), n = Math.ceil(b64.length / VID_CHUNK), id = F.doc(F.collection(db, 'public', token, 'vids')).id;
+    if (n > 20) throw new Error('відео завелике');
+    // спершу шматки, потім картка — викладач не побачить недовантажене відео
+    for (let i = 0; i < n; i++) {
+      btn.textContent = `Надсилаю… ${Math.round(i / n * 100)}%`;
+      await F.setDoc(F.doc(db, 'public', token, 'vidData', `${id}_${i}`), { data: b64.slice(i * VID_CHUNK, (i + 1) * VID_CHUNK) });
+    }
+    await F.setDoc(F.doc(db, 'public', token, 'vids', id), { status: 'new', dur: vidDur, size: vidBlob.size, mime: (vidBlob.type || 'video/webm').slice(0, 60), chunks: n, created: F.serverTimestamp() });
+    $('#vidDlg').close();
+    toast('🎬 Відеовідгук надіслано! Після перевірки отримаєш нагороду');
+  } catch (err) { toast('Не вдалося надіслати: ' + err.message); }
+  btn.disabled = false; btn.textContent = 'Надіслати викладачу';
+};
+// Збирає відео з шматків (шлях — public/{код}/vidData або videoReviews/{id}/data)
+const vidCache = {};
+async function vidUrl(path, id, n, mime) {
+  if (vidCache[id]) return vidCache[id];
+  const parts = [];
+  for (let i = 0; i < n; i++) parts.push((await F.getDoc(F.doc(db, ...path(i)))).data()?.data || '');
+  const blob = await (await fetch(`data:${mime || 'video/webm'};base64,${parts.join('')}`)).blob();
+  return vidCache[id] = URL.createObjectURL(blob);
+}
+// Викладач: список відеовідгуків у вкладці «ДЗ»
+function renderVids() {
+  const list = Object.values(vids).sort((a, b) => (b.status === 'new') - (a.status === 'new') || ms(b.created) - ms(a.created));
+  const fresh = list.filter(x => x.status === 'new').length;
+  if (fresh) { $('#hwCount').hidden = false; $('#hwCount').textContent = (+$('#hwCount').textContent || 0) + fresh; }
+  const html = list.length ? `<h4 class="sep">🎬 Відеовідгуки учнів${fresh ? ` · нових ${fresh}` : ''}</h4>` + list.slice(0, fresh + 10).map(x => {
+    const n = nameByToken(x.token);
+    return `<div class="sub st-${x.status === 'ok' ? 'ok' : x.status === 'no' ? 'redo' : 'new'} vid-item">${faceOf(n)}
+      <div class="who"><b>${esc(n)}</b> <small>${x.created ? new Date(ms(x.created)).toLocaleString('uk', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'щойно'} · ${x.dur} с · ${(x.size / 1048576).toFixed(1)} МБ · ${VID_ST[x.status] || ''}${x.pub ? ' · 🌐 на сайті' : ''}</small>
+        <div class="vid-box" id="vb-${x.id}"><button class="ghost link-btn" data-vidplay="${x.id}" data-tok="${esc(x.token)}">▶ Переглянути</button></div>
+        <div class="sub-att">${x.status === 'new' ? `<button class="primary" data-vidok="${x.id}" data-tok="${esc(x.token)}">✅ Схвалити й опублікувати (+${VIDEO_XP} XP)</button><button class="ghost" data-vidno="${x.id}" data-tok="${esc(x.token)}">↩ Не підійшло</button>` : ''}
+          ${x.status === 'ok' && x.pub ? `<button class="ghost link-btn danger" data-vidunpub="${x.id}" data-tok="${esc(x.token)}">Прибрати з сайту</button>` : ''}</div></div></div>`;
+  }).join('') : '';
+  const box = $('#vidList');
+  if (box._html !== html) box.innerHTML = box._html = html;
+}
+$('#vidList').onclick = async e => {
+  const b = e.target.closest('[data-vidplay],[data-vidok],[data-vidno],[data-vidunpub]');
+  if (!b || b.disabled) return;
+  const id = b.dataset.vidplay || b.dataset.vidok || b.dataset.vidno || b.dataset.vidunpub, tok = b.dataset.tok, x = vids[id + '@' + tok], n = nameByToken(tok);
+  if (!x) return;
+  const src = () => vidUrl(i => ['public', tok, 'vidData', `${id}_${i}`], id, x.chunks, x.mime);
+  b.disabled = true;
+  try {
+    if (b.dataset.vidplay) {
+      b.textContent = 'Завантажую…';
+      $('#vb-' + id).innerHTML = `<video src="${await src()}" controls playsinline class="vid-player"></video>`;
+      return;
+    }
+    if (b.dataset.vidno) {
+      await F.updateDoc(F.doc(db, 'public', tok, 'vids', id), { status: 'no' });
+      notifyStudent(n, 'review', 'Відеовідгук не підійшов 🙁 Спробуй записати ще раз: 30 секунд – 2 хвилини, у тихому місці');
+      return toast('Позначено «не підійшло»');
+    }
+    if (b.dataset.vidunpub) {
+      for (let i = 0; i < x.chunks; i++) await F.deleteDoc(F.doc(db, 'videoReviews', id, 'data', String(i)));
+      await F.deleteDoc(F.doc(db, 'videoReviews', id));
+      await F.updateDoc(F.doc(db, 'public', tok, 'vids', id), { pub: false });
+      return toast('Прибрано з сайту');
+    }
+    // схвалення: копія в публічний videoReviews (без коду кабінету), нагорода, сповіщення
+    b.textContent = 'Публікую…';
+    for (let i = 0; i < x.chunks; i++) {
+      const d = (await F.getDoc(F.doc(db, 'public', tok, 'vidData', `${id}_${i}`))).data()?.data || '';
+      await F.setDoc(F.doc(db, 'videoReviews', id, 'data', String(i)), { data: d }); // по одному: пакет Firestore — до 10 МБ
+    }
+    const st = students[n] || {};
+    await F.setDoc(F.doc(db, 'videoReviews', id), { name: n.split(' ')[0], aud: st.aud || '', course: st.course || '', mime: x.mime, dur: x.dur, chunks: x.chunks, date: iso(new Date()) });
+    await F.updateDoc(F.doc(db, 'public', tok, 'vids', id), { status: 'ok', pub: true });
+    await F.setDoc(F.doc(db, 'public', tok, 'gifts', 'video-' + id), { created: F.serverTimestamp() });
+    notifyStudent(n, 'badge', `🎬 Відеовідгук схвалено! +${VIDEO_XP} XP і персонаж «Зірочка» ⭐ — вдягни його у вкладці «Персонаж»`);
+    toast(`${n}: відеовідгук опубліковано`);
+  } catch (err) { toast(errText(err)); }
+  finally { b.disabled = false; }
+};
+
 // ---------- ДЗ: учень здає (текст, посилання, файл), викладач перевіряє ----------
 const safeUrl = u => /^https?:\/\/\S+$/i.test(u || '') ? u : '';
 const ST_LABEL = { new: '⏳ На перевірці', ok: '✅ Зараховано', redo: '↩ Треба доопрацювати' };
@@ -2014,7 +2171,7 @@ function renderSubs() {
   const list = Object.values(subs).sort((a, b) => (b.status === 'new') - (a.status === 'new') || ms(b.created) - ms(a.created));
   const fresh = list.filter(x => x.status === 'new').length;
   $('#hwCount').hidden = !fresh;
-  $('#hwCount').textContent = fresh;
+  $('#hwCount').textContent = fresh; // renderVids далі додає нові відеовідгуки
   $('#subsList').innerHTML = list.length ? list.slice(0, fresh + 30).map(x => {
     const n = nameByToken(x.token), w = isWork(x.hw) ? students[n]?.works?.[x.hw] : null, task = w ? w.task : notes[`${x.hw}_${n}`]?.homework, url = safeUrl(x.link);
     return `<div class="sub st-${x.status}">
@@ -3195,6 +3352,7 @@ if (!configured) {
       mine('subs', m => meSubs = m);
       mine('spins', m => meSpins = m);
       mine('gifts', m => meGifts = m);
+      mine('vids', m => meVids = m);
       mine('notifs', m => meNotifs = m);
       mine('avatar', m => meAvatar = m.me || {});
       mine('tree', m => { if (m.me) meTree = m.me; });
@@ -3243,12 +3401,13 @@ if (!configured) {
             F.onSnapshot(F.collectionGroup(db, 'photos'), s => {
               photos = {}; s.forEach(d => photos[d.id] = { ...d.data(), token: d.ref.parent.parent.id }); render();
             }, e => toast(e.message)),
-            ...['subs', 'spins', 'avatar', 'ratings', 'presence', 'gifts'].map(name => F.onSnapshot(F.collectionGroup(db, name), s => {
+            ...['subs', 'spins', 'avatar', 'ratings', 'presence', 'gifts', 'vids'].map(name => F.onSnapshot(F.collectionGroup(db, name), s => {
               const m = {};
               s.forEach(d => m[d.id + '@' + d.ref.parent.parent.id] = { ...d.data({ serverTimestamps: 'estimate' }), id: d.id, token: d.ref.parent.parent.id });
               if (name === 'subs') subs = m;
               if (name === 'spins') spins = Object.fromEntries(Object.entries(m).map(([k, x]) => [k, { ...x, week: x.id }]));
               if (name === 'gifts') gifts = m;
+              if (name === 'vids') vids = m;
               if (name === 'presence') presence = Object.fromEntries(Object.values(m).map(x => [x.token, ms(x.at)]));
               if (name === 'ratings') ratings = Object.fromEntries(Object.entries(m).map(([k, x]) => [k, { ...x, date: x.date || x.id }]));
               if (name === 'avatar') avatars = Object.fromEntries(Object.values(m).map(x => [x.token, x]));
