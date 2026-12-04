@@ -109,7 +109,7 @@ const autoBadges = ({ present, best, hwOk = 0, lucky = false, certs = 0, lvl = 1
 const isWork = id => /^[pe][a-z0-9]{9}$/.test(id || '');
 const WORK = { p: ['🛠', 'Практична робота', 'prac'], e: ['🎓', 'Екзаменаційна робота', 'exam'] };
 console.assert(isWork('pabc123def') && isWork('e123456789') && !isWork('2026-12-04') && !isWork('x123456789'), 'isWork()');
-// Подарунки (public/{код}/gifts): Святий Миколай — учень відкриває сам 6–19 грудня, випадковий приз; відеовідгук — видає викладач
+// Подарунки (public/{код}/gifts): Святий Миколай — учень відкриває сам 4–19 грудня, випадковий приз; відеовідгук — видає викладач
 const NIK = [{ t: '+50 XP', xp: 50, w: 30 }, { t: '+100 XP', xp: 100, w: 28 }, { t: '+150 XP', xp: 150, w: 14 }, { t: '+200 XP', xp: 200, w: 6 },
   { t: 'Митра Святого Миколая для персонажа 🎅 і +50 XP', xp: 50, item: 'mitre', w: 12 }, { t: 'Мішок подарунків для персонажа 🎁 і +50 XP', xp: 50, item: 'giftbag', w: 10 }];
 const VIDEO_XP = 150, VIDEO_ITEM = 'star', VIDEO_MIN_SEC = 30; // за схвалений відеовідгук: XP + преміальний персонаж «Зірочка»
@@ -1910,9 +1910,9 @@ $('#meLevel').onclick = e => {
   if (e.target.closest('[data-sharefolio]')) shareFolio(folioUrl(me.pid), me.name);
 };
 
-// ---------- Подарунок Святого Миколая: 6–19 грудня, учень відкриває сам, випадковий приз ----------
+// ---------- Подарунок Святого Миколая: 4–19 грудня, учень відкриває сам, випадковий приз ----------
 const nikId = () => 'nik-' + tzParts(BASE_TZ, Date.now()).date.slice(0, 4);
-const nikTime = () => { const d = tzParts(BASE_TZ, Date.now()).date.slice(5); return d >= '12-06' && d <= '12-19'; };
+const nikTime = () => { const d = tzParts(BASE_TZ, Date.now()).date.slice(5); return d >= '12-04' && d <= '12-19'; }; // 2026: роздаємо з 4 грудня, раніше за сам день Миколая
 const nikFor = () => me && me.aud !== 'adults' && nikTime(); // подарунок — для дітей і підлітків
 let nikOpening = false;
 function renderNik() {
@@ -2311,7 +2311,7 @@ function feed() {
   const out = [];
   if (me) {
     for (const [id, c] of refFriends(refCode(token))) if (c.result === 'yes') out.push({ id: 'ref' + id, t: Date.parse(c.date + 'T12:00'), icon: '🎉', text: `${c.student} почав(ла) займатися — тобі +${money(REF_BONUS)}!`, go: 'me-friends' });
-    if (nikFor() && !meGifts[nikId()]) out.push({ id: nikId(), t: Date.parse(nikId().slice(4) + '-12-06T08:00'), icon: '🎅', text: 'Святий Миколай залишив тобі подарунок! Відкрий його на «Огляді»', go: 'me-home' });
+    if (nikFor() && !meGifts[nikId()]) out.push({ id: nikId(), t: Date.parse(nikId().slice(4) + '-12-04T08:00'), icon: '🎅', text: 'Святий Миколай залишив тобі подарунок! Відкрий його на «Огляді»', go: 'me-home' });
     for (const [id, x] of Object.entries(meNotifs)) out.push({ id, t: ms(x.created), icon: N_ICON[x.type] || '🔔', text: x.text, go: N_GO[x.type] || 'me-home' });
     for (const [id, m] of Object.entries(meMsgs)) if (m.by === 'teacher') out.push({ id, t: ms(m.created), icon: '💬', text: `Викладач: ${msgText(m)}`, go: 'me-chat' });
   } else if (isTeacher) {
