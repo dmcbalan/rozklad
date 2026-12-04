@@ -105,10 +105,17 @@ const autoBadges = ({ present, best, hwOk = 0, lucky = false, certs = 0, lvl = 1
   ...[[5, 'Рівень 5 🌟'], [10, 'Рівень 10 💎']].filter(([n]) => lvl >= n),
   ...(lucky ? [[0, 'Щасливчик 🍀']] : []), ...(certs ? [[0, 'Випускник 🎓']] : []),
 ].map(x => x[1]);
-// Рівень і всі медалі учня: відвідування, зараховані ДЗ, медалі від викладача, бонуси колеса
-function growth({ present = 0, best = 0, manual = [], subsList = [], spinsList = [], certs = [], reviews = 0 }) {
+// Подарунки (public/{код}/gifts): Святий Миколай — учень відкриває сам 6–19 грудня, випадковий приз; відеовідгук — видає викладач
+const NIK = [{ t: '+50 XP', xp: 50, w: 30 }, { t: '+100 XP', xp: 100, w: 28 }, { t: '+150 XP', xp: 150, w: 14 }, { t: '+200 XP', xp: 200, w: 6 },
+  { t: 'Митра Святого Миколая для персонажа 🎅 і +50 XP', xp: 50, item: 'mitre', w: 12 }, { t: 'Мішок подарунків для персонажа 🎁 і +50 XP', xp: 50, item: 'giftbag', w: 10 }];
+const VIDEO_XP = 150, VIDEO_ITEM = 'star', VIDEO_MIN_SEC = 30; // за схвалений відеовідгук: XP + преміальний персонаж «Зірочка»
+const giftXp = (id, g) => id.startsWith('nik-') ? NIK[g.prize]?.xp || 0 : id.startsWith('video-') ? VIDEO_XP : 0;
+const giftItem = (id, g) => id.startsWith('nik-') ? NIK[g.prize]?.item : id.startsWith('video-') ? VIDEO_ITEM : null;
+console.assert(giftXp('nik-2026', { prize: 3 }) === 200 && giftXp('video-x', {}) === VIDEO_XP && giftItem('nik-2026', { prize: 5 }) === 'giftbag' && !giftXp('x', {}), 'gifts');
+// Рівень і всі медалі учня: відвідування, зараховані ДЗ, медалі від викладача, бонуси колеса й подарунків
+function growth({ present = 0, best = 0, manual = [], subsList = [], spinsList = [], certs = [], reviews = 0, gifts = [] }) {
   const hwOk = subsList.filter(x => x.status === 'ok').length;
-  const bonus = spinsList.reduce((a, x) => a + (PRIZES[x.prize]?.xp || 0), 0);
+  const bonus = spinsList.reduce((a, x) => a + (PRIZES[x.prize]?.xp || 0), 0) + gifts.reduce((a, [id, g]) => a + giftXp(id, g), 0);
   const xp = present * XP.lesson + hwOk * XP.hw + manual.length * XP.medal + bonus + reviews * XP.review;
   const lv = levelOf(xp);
   const auto = autoBadges({ present, best, hwOk, lucky: spinsList.some(x => PRIZES[x.prize]?.lucky), certs: certs.length, lvl: lv.lvl });
@@ -168,6 +175,7 @@ const configured = !!(window.FIREBASE_CONFIG && FIREBASE_CONFIG.projectId);
 let lessons = {}, changes = {}, students = {}, attendance = {}, payments = {}, requests = {}, notes = {}, photos = {}, mePhotos = {}, msgs = {}, meMsgs = {};
 // ДЗ на перевірку, колесо, персонажі, сповіщення (subs/spins/avatars — у викладача по всіх учнях, me* — в учня свої)
 let subs = {}, spins = {}, avatars = {}, meSubs = {}, meSpins = {}, meNotifs = {}, meAvatar = {};
+let gifts = {}, meGifts = {}; // подарунки: у викладача — усіх учнів (id@код), в учня — свої
 // Відгуки про уроки (ratings) і публічне портфоліо (?p=код портфоліо, окремий від коду кабінету)
 let ratings = {}, meRatings = {}, folio = null, folioWorks = {};
 // Відгуки на лендингу (reviews/): 5★ з коментарем копіюються туди автоматично, сховати можна в «Статистиці»
@@ -401,6 +409,7 @@ function renderMe() {
   renderContestMe();
   renderTree(g);
   renderRate();
+  renderNik();
   renderPhotoGrid($('#photoGrid'), token, mePhotos, false);
 }
 
@@ -859,7 +868,7 @@ async function purgeStudent(n) {
   Object.entries(lessons).forEach(([k, v]) => v === n && refs.push(F.doc(db, 'lessons', k)));
   const all = async (...path) => (await F.getDocs(F.collection(db, ...path))).forEach(d => refs.push(d.ref));
   if (st.token) {
-    for (const c of ['photos', 'photoData', 'messages', 'msgData', 'notifs', 'subs', 'subData', 'spins', 'ratings', 'presence', 'avatar', 'tree']) await all('public', st.token, c);
+    for (const c of ['photos', 'photoData', 'messages', 'msgData', 'notifs', 'subs', 'subData', 'spins', 'ratings', 'presence', 'avatar', 'tree', 'gifts']) await all('public', st.token, c);
     refs.push(F.doc(db, 'public', st.token));
   }
   if (st.pid) { await all('portfolio', st.pid, 'works'); refs.push(F.doc(db, 'portfolio', st.pid)); }
@@ -1561,12 +1570,13 @@ setInterval(render, 30_000); // оновлює підсвітку поточно
 // Зараховані відгуки: 5★ з текстом від REVIEW_MIN символів, якщо викладач не сховав їх з сайту
 const goodReviews = list => list.filter(x => revOk(x) && !reviewsPub?.[revId(x)]?.hidden).length;
 const myGrowth = () => growth({ present: me.present || 0, best: me.best || 0, manual: (me.badges || []).filter(isManual),
-  subsList: Object.values(meSubs), spinsList: Object.values(meSpins), certs: me.certs || [],
+  subsList: Object.values(meSubs), spinsList: Object.values(meSpins), certs: me.certs || [], gifts: Object.entries(meGifts),
   reviews: goodReviews(Object.entries(meRatings).map(([id, x]) => ({ ...x, id, token }))) });
 function growthOf(n, recs) {
   const st = students[n] || {}, tok = st.token, pr = progress(recs[n] || []);
   return growth({ present: pr.present, best: pr.best, manual: st.badges || [], certs: st.certs || [],
     subsList: tok ? Object.values(subs).filter(x => x.token === tok) : [], spinsList: tok ? Object.values(spins).filter(x => x.token === tok) : [],
+    gifts: tok ? Object.values(gifts).filter(x => x.token === tok).map(x => [x.id, x]) : [],
     reviews: tok ? goodReviews(Object.values(ratings).filter(x => x.token === tok)) : 0 });
 }
 const lvlHtml = g => `<div class="lvl"><b>${g.lvl}</b><div><span><b>${rank(g.lvl)}</b> · ${g.xp} XP</span>
@@ -1580,16 +1590,16 @@ const weekKey = () => { const t = tzParts(BASE_TZ, Date.now()).date; return addD
 // ---------- Персонаж: SVG, речі відкриваються з рівнями ----------
 const AV = {
   kind: [['blob', 'Круглик', 1], ['cat', 'Котик', 1], ['bunny', 'Зайчик', 1], ['bear', 'Ведмедик', 1], ['alien', 'Прибулець', 1],
-    ['fox', 'Лисичка', 3], ['robot', 'Робот', 4], ['dino', 'Динозаврик', 6], ['ghost', 'Привид', 9]],
+    ['fox', 'Лисичка', 3], ['robot', 'Робот', 4], ['dino', 'Динозаврик', 6], ['ghost', 'Привид', 9], ['star', 'Зірочка', 'video']],
   color: [['#3D5AFE', '', 1], ['#0FB48F', '', 1], ['#E0408A', '', 1], ['#FFB020', '', 1], ['#5BC0EB', '', 1], ['#8BC34A', '', 1], ['#FF8FB1', '', 1], ['#A1887F', '', 1],
     ['#9B5CFF', '', 3], ['#12C2A0', '', 3], ['#FF3D71', '', 4], ['#FF6B3D', '', 5], ['#6D28D9', '', 6], ['#1E293B', '', 7], ['#E8B923', '', 9], ['#C0C7D1', '', 11]],
   head: [['none', 'Нічого', 1], ['bow', 'Бантик', 1], ['flower', 'Квітка', 1], ['santa', 'Шапка Санти', 1], ['cap', 'Кепка', 2], ['beanie', 'Шапка з помпоном', 2],
     ['party', 'Святковий ковпак', 3], ['phones', 'Навушники', 4], ['pirate', 'Бандана пірата', 5], ['wizard', 'Капелюх мага', 6], ['halo', 'Німб', 8],
-    ['crown', 'Корона', 10], ['viking', 'Шолом вікінга', 11], ['unicorn', 'Ріг єдинорога', 'wheel']],
+    ['crown', 'Корона', 10], ['viking', 'Шолом вікінга', 11], ['unicorn', 'Ріг єдинорога', 'wheel'], ['mitre', 'Митра Святого Миколая', 'nik']],
   face: [['none', 'Нічого', 1], ['freckles', 'Веснянки', 1], ['mustache', 'Вуса', 1], ['glasses', 'Окуляри', 3], ['hearts', 'Окуляри-сердечка', 4],
     ['shades', 'Темні окуляри', 5], ['monocle', 'Монокль', 6], ['mask', 'Маска героя', 8], ['vr', 'VR-окуляри', 10]],
   back: [['none', 'Нічого', 1], ['backpack', 'Рюкзак', 1], ['balloon', 'Повітряна кулька', 2], ['guitar', 'Гітара', 3], ['cape', 'Плащ', 4], ['sword', 'Меч', 5],
-    ['wings', 'Крила', 7], ['bat', 'Крила кажана', 9], ['jet', 'Реактивний ранець', 12], ['dragon', 'Крила дракона', 14], ['rainbow', 'Веселкові крила', 'wheel']],
+    ['wings', 'Крила', 7], ['bat', 'Крила кажана', 9], ['jet', 'Реактивний ранець', 12], ['dragon', 'Крила дракона', 14], ['rainbow', 'Веселкові крила', 'wheel'], ['giftbag', 'Мішок подарунків', 'nik']],
 };
 const AV_LABEL = { kind: 'Персонаж', color: 'Колір', head: 'Голова', face: 'Обличчя', back: 'Спина' };
 const AV_DEFAULT = { kind: 'blob', color: '#3D5AFE', head: 'none', face: 'none', back: 'none' };
@@ -1605,7 +1615,8 @@ function avatarSvg(a = AV_DEFAULT, lvl = 1, px = 120) {
     guitar: '<g transform="rotate(-28 24 82)"><rect x="20" y="26" width="7" height="44" rx="2" fill="#8D5524"/><ellipse cx="23.5" cy="80" rx="13" ry="15" fill="#E08A00"/><circle cx="23.5" cy="80" r="4.5" fill="#5A3A12"/></g>',
     sword: '<path d="M108 6L114 12L88 40L82 34Z" fill="#DDE3EC" stroke="#8A97AB" stroke-width="1.5"/><path d="M78 30L92 44" stroke="#C98B00" stroke-width="5" stroke-linecap="round"/>',
     bat: '<path d="M30 66Q6 36 2 72Q10 64 14 76Q18 66 22 80Q26 70 30 86ZM90 66Q114 36 118 72Q110 64 106 76Q102 66 98 80Q94 70 90 86Z" fill="#3B2A5C"/>',
-    dragon: '<path d="M32 64Q0 18 4 78L14 70L16 84L26 76L30 90ZM88 64Q120 18 116 78L106 70L104 84L94 76L90 90Z" fill="#E5364F" stroke="#FFB020" stroke-width="2" stroke-linejoin="round"/>' }[a.back] || '';
+    dragon: '<path d="M32 64Q0 18 4 78L14 70L16 84L26 76L30 90ZM88 64Q120 18 116 78L106 70L104 84L94 76L90 90Z" fill="#E5364F" stroke="#FFB020" stroke-width="2" stroke-linejoin="round"/>',
+    giftbag: '<rect x="88" y="26" width="14" height="12" rx="2" fill="#E5364F"/><path d="M95 26v12M88 32h14" stroke="#FFD23F" stroke-width="2"/><path d="M82 48Q80 36 94 36Q108 36 104 48Q116 70 106 94Q92 102 80 94Q70 70 82 48Z" fill="#B5651D"/><path d="M83 46Q93 52 103 46" fill="none" stroke="#E5364F" stroke-width="3" stroke-linecap="round"/>' }[a.back] || '';
   // вуха, антени й шипи малюються за тілом — видно лише те, що виступає
   const ears = { cat: `<path d="M30 52L33 16L56 38ZM90 52L87 16L64 38Z" fill="${c}"/><path d="M36 42L38 26L49 37ZM84 42L82 26L71 37Z" fill="#fff" opacity=".45"/>`,
     fox: `<path d="M24 58L26 14L56 40ZM96 58L94 14L64 40Z" fill="${c}"/><path d="M30 44L31 24L45 38ZM90 44L89 24L75 38Z" fill="#14213D" opacity=".3"/>`,
@@ -1616,6 +1627,7 @@ function avatarSvg(a = AV_DEFAULT, lvl = 1, px = 120) {
     : a.kind === 'alien' ? `<path d="M46 38L38 14M74 38L82 14" stroke="${c}" stroke-width="4" stroke-linecap="round"/><circle cx="38" cy="12" r="6" fill="#B8FF3D"/><circle cx="82" cy="12" r="6" fill="#B8FF3D"/>` : '';
   const body = robot ? `<rect x="24" y="32" width="72" height="72" rx="18" fill="${c}"/>`
     : a.kind === 'ghost' ? `<path d="M22 70Q22 32 60 32Q98 32 98 70V106L88 97L79 106L70 97L60 106L50 97L41 106L32 97L22 106Z" fill="${c}"/>`
+    : a.kind === 'star' ? `<path d="M60 18L72 50L106 52L80 74L89 108L60 89L31 108L40 74L14 52L48 50Z" fill="${c}" stroke="#FFD23F" stroke-width="3" stroke-linejoin="round"/><circle cx="60" cy="68" r="52" fill="#FFD23F" opacity=".12"/>`
     : `<ellipse cx="60" cy="70" rx="38" ry="36" fill="${c}"/>`;
   const mask = a.face === 'mask' ? '<rect x="32" y="54" width="56" height="18" rx="9" fill="#14213D"/>' : '';
   const eyes = '<circle cx="47" cy="63" r="8" fill="#fff"/><circle cx="73" cy="63" r="8" fill="#fff"/><circle cx="48.5" cy="64" r="4" fill="#14213D"/><circle cx="74.5" cy="64" r="4" fill="#14213D"/>';
@@ -1639,6 +1651,7 @@ function avatarSvg(a = AV_DEFAULT, lvl = 1, px = 120) {
     party: '<path d="M47 38L60 2L73 38Z" fill="#9B5CFF"/><path d="M51 28h18M55 17h10" stroke="#FFD23F" stroke-width="3"/><circle cx="60" cy="3" r="4.5" fill="#FF4D8D"/>',
     pirate: '<path d="M26 48Q28 18 60 18Q92 18 94 48Z" fill="#14213D"/><path d="M92 40l14 4-12 8" fill="#14213D"/><circle cx="60" cy="31" r="5" fill="#fff"/><path d="M55 38l10-4M55 34l10 4" stroke="#fff" stroke-width="1.6"/>',
     halo: '<ellipse cx="60" cy="16" rx="22" ry="6" fill="none" stroke="#FFD23F" stroke-width="4"/><ellipse cx="60" cy="16" rx="22" ry="6" fill="none" stroke="#fff" stroke-width="1" opacity=".7"/>',
+    mitre: '<path d="M40 44L42 16Q60 -4 78 16L80 44Z" fill="#E5364F" stroke="#FFD23F" stroke-width="2.5" stroke-linejoin="round"/><path d="M60 4V44M47 24h26" stroke="#FFD23F" stroke-width="3.5" stroke-linecap="round"/><rect x="38" y="40" width="44" height="7" rx="3.5" fill="#FFD23F"/>',
     viking: '<path d="M32 34Q12 30 14 6Q22 24 38 26ZM88 34Q108 30 106 6Q98 24 82 26Z" fill="#F4E9D8" stroke="#C9B79C" stroke-width="2"/><path d="M30 48Q30 18 60 18Q90 18 90 48Z" fill="#8A97AB"/><path d="M60 18V48" stroke="#5F6B7E" stroke-width="3"/>' }[a.head] || '';
   const aura = lvl >= 10 ? '<circle cx="60" cy="66" r="58" fill="#FFD23F" opacity=".22"/><circle cx="60" cy="66" r="50" fill="#FFD23F" opacity=".18"/>' : '';
   return `<svg viewBox="0 0 120 120" width="${px}" height="${px}" aria-hidden="true">${aura}${back}${ears}${ant}${body}<ellipse cx="60" cy="88" rx="20" ry="13" fill="#fff" opacity=".25"/>${mask}${eyes}${mouth}${face}${head}</svg>`;
@@ -1647,7 +1660,7 @@ function avatarSvg(a = AV_DEFAULT, lvl = 1, px = 120) {
 const faceOf = (n, lvl = 1) => { const a = avatars[students[n]?.token]; return a ? `<span class="av-face sm">${avatarSvg(a, lvl, 40)}</span>` : `<span class="avatar" style="--h:${hue(n)}">${esc(n[0])}</span>`; };
 
 function renderAvatarTab(g) {
-  const a = meAv(), won = new Set(Object.values(meSpins).map(x => PRIZES[x.prize]?.item).filter(Boolean));
+  const a = meAv(), won = new Set([...Object.values(meSpins).map(x => PRIZES[x.prize]?.item), ...Object.entries(meGifts).map(([id, x]) => giftItem(id, x))].filter(Boolean));
   // найближча річ, що відкриється з рівнем, — мета, заради якої хочеться на урок
   const next = Object.entries(AV).flatMap(([k, o]) => o.filter(x => typeof x[2] === 'number' && x[2] > g.lvl).map(x => ({ k, name: x[1] || 'новий колір', need: x[2] })))
     .sort((x, y) => x.need - y.need)[0];
@@ -1655,11 +1668,12 @@ function renderAvatarTab(g) {
   const html = `<div class="av-stage"><div class="av-big">${avatarSvg(a, g.lvl, 170)}</div>
       <div><h3>${esc(me.name)}</h3><p class="muted">Рівень ${g.lvl} · ${rank(g.lvl)} · відкрито ${free} з ${all} речей</p>
       ${next ? `<p class="av-next">🔓 Наступна: <b>${esc(next.name)}</b> (${AV_LABEL[next.k].toLowerCase()}) на рівні ${next.need} — ще ${levelXpTo(g, next.need)} XP</p>` : '<p class="av-next">👑 Ти відкрив(ла) усі речі за рівнями!</p>'}
-      <p class="muted small">Нові речі відкриваються з рівнями, а речі з 🎡 — лише в колесі фортуни. Ходи на уроки, здавай ДЗ і збирай медалі!</p></div></div>
+      <p class="muted small">Нові речі відкриваються з рівнями. Речі з 🎡 — лише з колеса фортуни, 🎅 — з подарунка Святого Миколая, 🎬 — за відеовідгук про навчання.</p></div></div>
     ${Object.entries(AV).map(([k, opts]) => `<p class="label lbl-gap">${AV_LABEL[k]}</p><div class="av-opts">${opts.map(([v, name, need]) => {
-      const wheel = need === 'wheel', lock = wheel ? !won.has(v) : g.lvl < need;
+      const special = { wheel: ['🎡', 'Тільки з колеса фортуни'], nik: ['🎅', 'Тільки з подарунка Святого Миколая'], video: ['🎬', 'За відеовідгук про навчання'] }[need];
+      const wheel = !!special, lock = wheel ? !won.has(v) : g.lvl < need;
       const pic = k === 'color' ? `<i style="background:${v}"></i>` : `<span class="av-mini">${avatarSvg({ ...a, [k]: v }, 1, 34)}</span>${esc(name)}`;
-      return `<button class="av-opt${a[k] === v ? ' on' : ''}${k === 'color' ? '' : ' pic'}" data-av="${k}" data-v="${v}"${lock ? ` disabled title="${wheel ? 'Тільки з колеса фортуни' : 'Відкриється на рівні ' + need}"` : ''}>${pic}${wheel ? ' <small>🎡</small>' : lock ? ` <small>🔒 ${need}</small>` : ''}</button>`;
+      return `<button class="av-opt${a[k] === v ? ' on' : ''}${k === 'color' ? '' : ' pic'}" data-av="${k}" data-v="${v}"${lock ? ` disabled title="${wheel ? special[1] : 'Відкриється на рівні ' + need}"` : ''}>${pic}${wheel ? ` <small>${special[0]}</small>` : lock ? ` <small>🔒 ${need}</small>` : ''}</button>`;
     }).join('')}</div>`).join('')}`;
   const box = $('#meAvatar');
   if (box._html !== html) box.innerHTML = box._html = html; // ~60 мініатюр — не перемальовуємо без змін
@@ -1745,6 +1759,33 @@ $('#meLevel').onclick = e => {
   const b = e.target.closest('[data-showcert]');
   if (b) return openCert(me.name, me.certs[+b.dataset.showcert]);
   if (e.target.closest('[data-sharefolio]')) shareFolio(folioUrl(me.pid), me.name);
+};
+
+// ---------- Подарунок Святого Миколая: 6–19 грудня, учень відкриває сам, випадковий приз ----------
+const nikId = () => 'nik-' + tzParts(BASE_TZ, Date.now()).date.slice(0, 4);
+const nikTime = () => { const d = tzParts(BASE_TZ, Date.now()).date.slice(5); return d >= '12-06' && d <= '12-19'; };
+const nikFor = () => me && me.aud !== 'adults' && nikTime(); // подарунок — для дітей і підлітків
+let nikOpening = false;
+function renderNik() {
+  const box = $('#nikBox'), g = meGifts[nikId()];
+  box.hidden = !nikFor();
+  if (box.hidden) return;
+  const html = g ? `<span class="nik-done">🎅</span><div><b>Подарунок від Святого Миколая відкрито!</b><small>Твій приз: ${esc(NIK[g.prize]?.t || '')}${NIK[g.prize]?.item ? ' · вдягни його у вкладці «Персонаж»' : ''}</small></div>`
+    : `<button class="nik-gift" data-nik aria-label="Відкрити подарунок"><span>🎁</span></button><div><b>Святий Миколай залишив тобі подарунок!</b><small>Натисни на коробку, щоб відкрити 🎅 Усередині — XP або рідкісна річ для персонажа</small></div>`;
+  if (box._html !== html) box.innerHTML = box._html = html;
+  box.classList.toggle('opened', !!g);
+}
+$('#nikBox').onclick = async e => {
+  const b = e.target.closest('[data-nik]');
+  if (!b || nikOpening || !token || !F || meGifts[nikId()] || !nikFor()) return;
+  nikOpening = true;
+  b.classList.add('open');
+  let r = Math.random() * NIK.reduce((a, p) => a + p.w, 0);
+  const i = NIK.findIndex(p => (r -= p.w) < 0);
+  // shortcut: приз обирається в браузері учня (правила дозволяють лише одне відкриття на рік) — як і колесо фортуни
+  try { await F.setDoc(F.doc(db, 'public', token, 'gifts', nikId()), { prize: i, created: F.serverTimestamp() }); }
+  catch (err) { nikOpening = false; b.classList.remove('open'); return toast('Не вдалося відкрити: ' + err.message); }
+  setTimeout(() => { nikOpening = false; burst($('#nikBox')); toast(`🎅 Твій подарунок: ${NIK[i].t}`); render(); }, 900);
 };
 
 let spinning = false;
@@ -1962,6 +2003,7 @@ function feed() {
   const out = [];
   if (me) {
     for (const [id, c] of refFriends(refCode(token))) if (c.result === 'yes') out.push({ id: 'ref' + id, t: Date.parse(c.date + 'T12:00'), icon: '🎉', text: `${c.student} почав(ла) займатися — тобі +${money(REF_BONUS)}!`, go: 'me-friends' });
+    if (nikFor() && !meGifts[nikId()]) out.push({ id: nikId(), t: Date.parse(nikId().slice(4) + '-12-06T08:00'), icon: '🎅', text: 'Святий Миколай залишив тобі подарунок! Відкрий його на «Огляді»', go: 'me-home' });
     for (const [id, x] of Object.entries(meNotifs)) out.push({ id, t: ms(x.created), icon: N_ICON[x.type] || '🔔', text: x.text, go: N_GO[x.type] || 'me-home' });
     for (const [id, m] of Object.entries(meMsgs)) if (m.by === 'teacher') out.push({ id, t: ms(m.created), icon: '💬', text: `Викладач: ${msgText(m)}`, go: 'me-chat' });
   } else if (isTeacher) {
@@ -2453,6 +2495,7 @@ function growthAt(n, recs, upto) {
   return growth({ present: pr.present, best: pr.best, manual: st.badges || [], certs: st.certs || [],
     subsList: tok ? Object.values(subs).filter(x => x.token === tok && before(x)) : [],
     spinsList: tok ? Object.values(spins).filter(x => x.token === tok && before(x)) : [],
+    gifts: tok ? Object.values(gifts).filter(x => x.token === tok && before(x)).map(x => [x.id, x]) : [],
     reviews: tok ? goodReviews(Object.values(ratings).filter(x => x.token === tok && x.date < upto)) : 0 });
 }
 function monthReport(n, st, recs, m) {
@@ -2986,6 +3029,7 @@ if (!configured) {
       }, () => {});
       mine('subs', m => meSubs = m);
       mine('spins', m => meSpins = m);
+      mine('gifts', m => meGifts = m);
       mine('notifs', m => meNotifs = m);
       mine('avatar', m => meAvatar = m.me || {});
       mine('tree', m => { if (m.me) meTree = m.me; });
@@ -3034,11 +3078,12 @@ if (!configured) {
             F.onSnapshot(F.collectionGroup(db, 'photos'), s => {
               photos = {}; s.forEach(d => photos[d.id] = { ...d.data(), token: d.ref.parent.parent.id }); render();
             }, e => toast(e.message)),
-            ...['subs', 'spins', 'avatar', 'ratings', 'presence'].map(name => F.onSnapshot(F.collectionGroup(db, name), s => {
+            ...['subs', 'spins', 'avatar', 'ratings', 'presence', 'gifts'].map(name => F.onSnapshot(F.collectionGroup(db, name), s => {
               const m = {};
               s.forEach(d => m[d.id + '@' + d.ref.parent.parent.id] = { ...d.data({ serverTimestamps: 'estimate' }), id: d.id, token: d.ref.parent.parent.id });
               if (name === 'subs') subs = m;
               if (name === 'spins') spins = Object.fromEntries(Object.entries(m).map(([k, x]) => [k, { ...x, week: x.id }]));
+              if (name === 'gifts') gifts = m;
               if (name === 'presence') presence = Object.fromEntries(Object.values(m).map(x => [x.token, ms(x.at)]));
               if (name === 'ratings') ratings = Object.fromEntries(Object.entries(m).map(([k, x]) => [k, { ...x, date: x.date || x.id }]));
               if (name === 'avatar') avatars = Object.fromEntries(Object.values(m).map(x => [x.token, x]));

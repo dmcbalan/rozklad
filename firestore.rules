@@ -93,6 +93,16 @@ service cloud.firestore {
           && request.resource.data.created == request.time;
         allow delete: if isTeacher();
       }
+      // Подарунки: «nik-РРРР» (Святий Миколай) учень відкриває сам один раз; решту (відеовідгук) видає викладач
+      match /gifts/{id} {
+        allow read: if true;
+        allow create: if exists(/databases/$(db)/documents/public/$(token))
+          && id.matches('nik-[0-9]{4}')
+          && request.resource.data.keys().hasOnly(['prize', 'created'])
+          && request.resource.data.prize is int && request.resource.data.prize >= 0 && request.resource.data.prize < 10
+          && request.resource.data.created == request.time;
+        allow write: if isTeacher();
+      }
       // Відгук про урок: документ = id відмітки «Був», лише створення → одна оцінка на урок
       match /ratings/{id} {
         allow read: if true;
@@ -163,6 +173,7 @@ service cloud.firestore {
     // Викладач бачить усі фото, чати, ДЗ, колесо й персонажі одним списком
     match /{path=**}/subs/{id} { allow read: if isTeacher(); }
     match /{path=**}/spins/{id} { allow read: if isTeacher(); }
+    match /{path=**}/gifts/{id} { allow read: if isTeacher(); }
     match /{path=**}/avatar/{id} { allow read: if isTeacher(); }
     match /{path=**}/ratings/{id} { allow read: if isTeacher(); }
     match /{path=**}/presence/{id} { allow read: if isTeacher(); }
