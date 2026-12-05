@@ -2132,12 +2132,37 @@ async function vidUrl(path, id, n, mime) {
   const blob = await (await fetch(`data:${vidMime(mime)};base64,${b64}`)).blob();
   return vidCache[id] = URL.createObjectURL(blob);
 }
-// Публікація на сайт: шматки в videoReviews/{id}/data (по одному — пакет Firestore до 10 МБ), потім картка
-async function publishVid(tok, id, n, parts, mime, dur, edited) {
+// Обкладинка для глобуса на сайті: кадр на ~1-й секунді, до 640 px, JPEG (~40 КБ — вміщається в картку videoReviews)
+const posterFrom = url => new Promise(ok => {
+  const v = document.createElement('video'), done = d => { ok(d); v.removeAttribute('src'); v.load(); };
+  v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+  v.onloadeddata = () => { v.currentTime = Math.min(1, isFinite(v.duration) ? v.duration / 2 : 1); };
+  v.onseeked = () => { try { const k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+    c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); done(c.toDataURL('image/jpeg', .75)); } catch { done(''); } };
+  v.onerror = () => done(''); setTimeout(() => done(''), 20000);
+});
+// Для вже опублікованих без обкладинки — робимо один раз, коли викладач відкриває список
+const posterTried = new Set();
+async function ensurePoster(x) {
+  if (posterTried.has(x.id)) return;
+  posterTried.add(x.id);
+  try {
+    const meta = (await F.getDoc(F.doc(db, 'videoReviews', x.id))).data();
+    if (!meta) return;
+    if (!meta.poster) {
+      const url = await vidUrl(i => ['videoReviews', x.id, 'data', String(i)], 'pub-' + x.id, meta.chunks, meta.mime), poster = await posterFrom(url);
+      if (!poster) return;
+      await F.setDoc(F.doc(db, 'videoReviews', x.id), { poster }, { merge: true });
+    }
+    await F.updateDoc(F.doc(db, 'public', x.token, 'vids', x.id), { posterSet: true });
+  } catch {}
+}
+// Публікація на сайт: шматки в videoReviews/{id}/data (по одному — пакет Firestore до 10 МБ), потім картка з обкладинкою
+async function publishVid(tok, id, n, parts, mime, dur, edited, posterSrc) {
   for (let i = 0; i < parts.length; i++) await F.setDoc(F.doc(db, 'videoReviews', id, 'data', String(i)), { data: parts[i] });
-  const st = students[n] || {};
-  await F.setDoc(F.doc(db, 'videoReviews', id), { name: n.split(' ')[0], aud: st.aud || '', course: st.course || '', mime: vidMime(mime), dur: Math.round(dur) || 0, chunks: parts.length, date: iso(new Date()) });
-  await F.updateDoc(F.doc(db, 'public', tok, 'vids', id), { pub: true, pubChunks: parts.length, edited });
+  const st = students[n] || {}, poster = posterSrc ? await posterFrom(posterSrc) : '';
+  await F.setDoc(F.doc(db, 'videoReviews', id), { name: n.split(' ')[0], aud: st.aud || '', course: st.course || '', mime: vidMime(mime), dur: Math.round(dur) || 0, chunks: parts.length, date: iso(new Date()), ...(poster ? { poster } : {}) });
+  await F.updateDoc(F.doc(db, 'public', tok, 'vids', id), { pub: true, pubChunks: parts.length, edited, posterSet: !!poster });
 }
 const VID_PUB_MAX = 25 * 1024 * 1024; // змонтоване відео викладача — до 25 МБ
 $('#vidList').addEventListener('change', async e => {
@@ -2152,7 +2177,9 @@ $('#vidList').addEventListener('change', async e => {
     if (b64.length < file.size) throw new Error('не вдалося прочитати файл');
     const parts = [];
     for (let i = 0; i < b64.length; i += VID_CHUNK) parts.push(b64.slice(i, i + VID_CHUNK));
-    await publishVid(tok, id, n, parts, file.type || 'video/mp4', await vidDuration(file), true);
+    const fileUrl = URL.createObjectURL(file);
+    await publishVid(tok, id, n, parts, file.type || 'video/mp4', await vidDuration(file), true, fileUrl);
+    URL.revokeObjectURL(fileUrl);
     toast(`${n}: змонтоване відео опубліковано на сайті 🌐`);
   } catch (err) { toast(errText(err)); lbl.firstChild.textContent = '🌐 Опублікувати змонтоване… '; }
 });
@@ -2176,6 +2203,7 @@ function renderVids() {
   }).join('') : '';
   const box = $('#vidList');
   if (box._html !== html) box.innerHTML = box._html = html;
+  list.filter(x => x.pub && !x.posterSet).forEach(ensurePoster); // обкладинка для глобуса на сайті
 }
 $('#vidList').onclick = async e => {
   const b = e.target.closest('[data-vidplay],[data-vidok],[data-vidno],[data-vidunpub],[data-vidredo],[data-viddl],[data-vidpuborig],[data-viddel]');
@@ -2237,7 +2265,7 @@ $('#vidList').onclick = async e => {
       const parts = [];
       for (let i = 0; i < x.chunks; i++) parts.push((await F.getDoc(F.doc(db, 'public', tok, 'vidData', `${id}_${i}`))).data()?.data || '');
       if (parts.join('').length < 1000) return toast('Оригінал зіпсований — опублікуйте змонтований файл');
-      await publishVid(tok, id, n, parts, x.mime, x.dur, false);
+      await publishVid(tok, id, n, parts, x.mime, x.dur, false, await src());
       return toast(`${n}: відеовідгук опубліковано на сайті`);
     }
     // схвалення: лише статус і нагорода учню; на сайт — окремою кнопкою (оригінал або змонтований файл)
