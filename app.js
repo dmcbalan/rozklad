@@ -398,9 +398,12 @@ function renderMe() {
         ${last && last !== hw && last.topic ? `<p class="ov-hw-m">Останній урок (${longDate(last.date)}): ${esc(last.topic)}</p>` : ''}
       </section>
       <section class="ov-hist">
-        <p class="ov-k">Останні заняття</p>
-        ${hist.length ? `<div class="ov-hist-row">${hist.map(x => `<div class="ov-h ${x.status}"><b>${parseIso(x.date).getDate()}</b><small>${parseIso(x.date).toLocaleDateString('uk', { month: 'short' })}</small>
-          <span>${LABEL[x.status] || ''}</span>${ratingFor(x) ? `<i>${'★'.repeat(ratingFor(x).stars)}</i>` : x.status === 'present' ? `<button class="rate-btn" data-rate="${esc(rkey(x))}">☆ Оцінити</button>` : ''}</div>`).join('')}</div>`
+        <p class="ov-k">Останні заняття${hist.length ? `<span class="ov-k-sum">відвідано ${hist.filter(x => x.status === 'present').length} з ${hist.length}</span>` : ''}</p>
+        ${hist.length ? `<ol class="ov-tl">${hist.slice().reverse().map(x => `<li class="tl ${x.status}" title="${LABEL[x.status] || ''}">
+          <i>${{ present: '✓', absent: '✕', excused: '↻' }[x.status] || '•'}</i>
+          <b>${parseIso(x.date).getDate()} ${parseIso(x.date).toLocaleDateString('uk', { month: 'short' }).replace('.', '')}</b>
+          <small>${x.hour != null ? hm(tzParts(tz, instant(x.date, x.hour * 60, BASE_TZ)).min) : LABEL[x.status] || ''}</small>
+          ${ratingFor(x) ? `<em>${'★'.repeat(ratingFor(x).stars)}</em>` : x.status === 'present' ? `<button class="tl-rate" data-rate="${esc(rkey(x))}">☆ Оцінити</button>` : `<span>${LABEL[x.status] || ''}</span>`}</li>`).join('')}</ol>`
           : '<p class="muted small">Ще немає відміток</p>'}
       </section>
     </div>`;
