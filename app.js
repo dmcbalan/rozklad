@@ -791,6 +791,7 @@ function renderMarks(rem) {
       </div>
       <div class="mact">
         <button class="ghost link-btn${note ? ' has' : ''}" data-note="${esc(n)}">📝 ${note ? 'Нотатка ✓' : 'Нотатка / ДЗ'}</button>
+        <button class="ghost link-btn" data-worknote="${esc(n)}" title="Задати практичну чи екзаменаційну роботу">🎓 Робота${Object.keys(students[n]?.works || {}).length ? ` · ${Object.keys(students[n].works).length}` : ''}</button>
         <div class="seg">${btn('present')}${btn('absent')}${btn('excused')}</div>
       </div>
     </div>`;
@@ -1205,7 +1206,7 @@ function openTrial(id) {
 }
 
 // Практичні й екзаменаційні роботи (викладач): відкрити учню роботу по пройденій темі
-function openWorks(n) {
+function openWorks(n, topic = '') {
   const dlg = $('#edit'), st = students[n] || {}, list = Object.entries(st.works || {}).sort((a, b) => b[1].date.localeCompare(a[1].date));
   const topics = [...new Set(notesOf(n).map(x => x.topic).filter(Boolean))].slice(0, 40), tok = st.token;
   const state = id => { const l = Object.values(subs).filter(x => x.token === tok && x.hw === id).sort((a, b) => ms(a.created) - ms(b.created)).at(-1);
@@ -1222,6 +1223,7 @@ function openWorks(n) {
     <label class="fl">Посилання на матеріали (необов'язково)<input id="wkLink" type="url" maxlength="500" placeholder="https://"></label>
     <label class="fl">Максимум балів<input id="wkMax" type="number" min="1" max="100" value="12"></label>
     <div class="actions"><button data-act="workAdd" class="primary">Відкрити учню</button></div>`;
+  if (topic) $('#wkTopic').value = topic;
   if (!dlg.open) dlg.showModal();
 }
 // Заморозка абонемента (викладач): з якого дня і день повернення
@@ -1561,6 +1563,8 @@ $('#marks').onclick = e => {
   if (del) return run(F.deleteDoc(F.doc(db, 'attendance', del.dataset.del)));
   const nb = e.target.closest('[data-note]');
   if (nb) return openNote(nb.dataset.note, $('#date').value);
+  const wn = e.target.closest('[data-worknote]');
+  if (wn) return openWorks(wn.dataset.worknote, notes[`${$('#date').value}_${wn.dataset.worknote}`]?.topic || ''); // тема — з нотатки цього уроку
   const b = e.target.closest('.seg button');
   if (!b) return;
   const row = b.closest('.mrow'), student = row.dataset.student, date = $('#date').value;
