@@ -1,0 +1,197 @@
+/**
+ * Balan Study — сповіщення викладачу в Telegram (@balan_study_bot) з розкладу.
+ * Працює в Google Apps Script (script.google.com) під акаунтом власника Firebase (ikramoonfeyx@gmail.com), не на сайті.
+ * Ключ бота НЕ пишіть у цей код: він зберігається у «Властивостях скрипту» як BOT_TOKEN.
+ *
+ * Що надсилає (перевірка щохвилини):
+ *  💬 нові повідомлення в чаті від учнів і батьків;
+ *  📬 здані ДЗ, практичні й екзаменаційні роботи;
+ *  ⏰ за 5 хв до уроку: хто, з котрої до котрої (кілька годин поспіль — одним повідомленням), тип заняття.
+ *
+ * Як підключити — див. README розкладу, розділ «Сповіщення в Telegram».
+ */
+
+const PROJECT = 'rozklad-zanyat-fe37b';
+const DB = 'https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents';
+const TZ = 'Europe/Kyiv';
+const SITE = 'https://balanstudy.com.ua/rozklad/';
+const MEET = 'https://meet.google.com/fyx-nwim-wno';
+const REMIND_MIN = 5; // за скільки хвилин до уроку нагадувати
+const KIND = { regular: 'за розкладом', makeup: 'відпрацювання', extra: 'додаткове', moved: 'перенос', trial: '🎁 пробний урок' };
+
+/** 1) Запустіть один раз після того, як написали боту /start. */
+function setup() {
+  const props = PropertiesService.getScriptProperties();
+  const token = props.getProperty('BOT_TOKEN');
+  if (!token) throw new Error('Додайте BOT_TOKEN: ⚙️ Налаштування проєкту → Властивості скрипту.');
+  if (!props.getProperty('CHAT_ID')) {
+    const res = JSON.parse(UrlFetchApp.fetch('https://api.telegram.org/bot' + token + '/getUpdates', { muteHttpExceptions: true }).getContentText());
+    const upd = (res.result || []).reverse().find(u => u.message && u.message.chat);
+    if (!upd) throw new Error('Спершу напишіть боту /start у Telegram і запустіть setup ще раз. (Або додайте CHAT_ID у Властивості скрипту вручну.)');
+    props.setProperty('CHAT_ID', String(upd.message.chat.id));
+  }
+  // перевірка доступу до бази розкладу
+  fs_('GET', '/lessons?pageSize=1');
+  props.setProperty('LAST', new Date().toISOString()); // старі повідомлення не надсилаємо — лише нові з цієї миті
+  // лише свій тригер (інші скрипти проєкту не чіпаємо)
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'check').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('check').timeBased().everyMinutes(1).create();
+  send_('✅ Розклад Balan Study підключено. Надсилатиму:\n💬 повідомлення учнів і батьків\n📬 здані ДЗ і роботи\n⏰ нагадування за ' + REMIND_MIN + ' хв до уроку');
+}
+
+/** 2) Щохвилини (тригер). Можна запустити вручну, щоб перевірити. */
+function check() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return; // попередній запуск ще працює
+  try {
+    const lines = [];
+    events_(lines);
+    reminders_(lines);
+    if (lines.length) send_(lines.join('\n\n'));
+  } catch (e) {
+    notifyError_(e);
+  } finally { lock.releaseLock(); }
+}
+
+// ---------- нові повідомлення, ДЗ і роботи ----------
+function events_(lines) {
+  const props = PropertiesService.getScriptProperties();
+  const last = props.getProperty('LAST') || new Date().toISOString();
+  let newest = last;
+  const who = students_();
+  const take = d => { if (d.created && d.created > newest) newest = d.created; };
+
+  for (const d of since_('messages', last)) {
+    take(d);
+    const m = d.data, par = d.path[0] === 'parents', name = (par ? who.byPtok : who.byToken)[d.path[1]] || 'учень';
+    if (m.by !== (par ? 'parent' : 'student')) continue; // свої відповіді не надсилаємо
+    const att = { image: '📷 Фото', file: '📎 ' + (m.name || 'Файл'), voice: '🎤 Голосове' }[m.kind] || '';
+    const text = [att, cut_(m.text, 600)].filter(Boolean).join(' ');
+    lines.push((par ? '👪 <b>Батьки ' + esc_(name) + '</b>' : '💬 <b>' + esc_(name) + '</b>') + ':\n' + esc_(text) + '\n<a href="' + SITE + '#tab:chats">Відповісти в чаті</a>');
+  }
+  for (const d of since_('subs', last)) {
+    take(d);
+    if (d.path[0] !== 'public') continue;
+    const s = d.data, name = who.byToken[d.path[1]] || 'учень', work = /^[pe][a-z0-9]{9}$/.test(s.hw || '');
+    const w = work ? ((who.works[name] || {})[s.hw] || {}) : null;
+    const what = work ? (s.hw[0] === 'e' ? '🎓 екзаменаційну роботу' : '🛠 практичну роботу') + (w.topic ? ' «' + w.topic + '»' : '') : 'ДЗ від ' + dmy_(s.hw);
+    const extra = [cut_(s.text, 300), s.link ? '🔗 ' + s.link : '', s.file ? '📎 ' + s.file : ''].filter(Boolean).join('\n');
+    lines.push('📬 <b>' + esc_(name) + '</b> здав(ла) ' + esc_(what) + (extra ? ':\n' + esc_(extra) : '') + '\n<a href="' + SITE + '#tab:hw">Перевірити</a>');
+  }
+  if (newest !== last) props.setProperty('LAST', newest);
+}
+
+// Документи колекції (у всіх учнів і батьків), створені після `after`
+function since_(collection, after) {
+  const body = { structuredQuery: {
+    from: [{ collectionId: collection, allDescendants: true }],
+    where: { fieldFilter: { field: { fieldPath: 'created' }, op: 'GREATER_THAN', value: { timestampValue: after } } },
+    orderBy: [{ field: { fieldPath: 'created' }, direction: 'ASCENDING' }], limit: 50 } };
+  return fs_('POST', ':runQuery', body).filter(r => r.document).map(r => {
+    const path = r.document.name.split('/documents/')[1].split('/');
+    const data = fields_(r.document.fields);
+    return { path, data, created: data.created };
+  });
+}
+
+// Ім'я учня за кодом кабінету / кодом батьків + його роботи (кеш на годину)
+function students_() {
+  const cache = CacheService.getScriptCache(), hit = cache.get('students');
+  if (hit) return JSON.parse(hit);
+  const out = { byToken: {}, byPtok: {}, works: {} };
+  let page = '';
+  do {
+    const res = fs_('GET', '/students?pageSize=300' + (page ? '&pageToken=' + page : ''));
+    (res.documents || []).forEach(d => {
+      const n = decodeURIComponent(d.name.split('/').pop()), f = fields_(d.fields);
+      if (f.token) out.byToken[f.token] = n;
+      if (f.ptok) out.byPtok[f.ptok] = n;
+      if (f.works) out.works[n] = Object.fromEntries(Object.entries(f.works).map(([k, w]) => [k, { topic: w.topic || '' }]));
+    });
+    page = res.nextPageToken || '';
+  } while (page);
+  cache.put('students', JSON.stringify(out), 3600);
+  return out;
+}
+
+// ---------- нагадування про урок ----------
+function reminders_(lines) {
+  const now = new Date(), today = Utilities.formatDate(now, TZ, 'yyyy-MM-dd');
+  const nowMin = +Utilities.formatDate(now, TZ, 'H') * 60 + +Utilities.formatDate(now, TZ, 'm');
+  const day = +Utilities.formatDate(now, TZ, 'u') - 1; // 0 = понеділок, як у розкладі
+  const slots = daySlots_(today, day);
+  const props = PropertiesService.getScriptProperties(), sent = JSON.parse(props.getProperty('SENT') || '{}');
+  Object.keys(sent).forEach(k => { if (!k.startsWith(today)) delete sent[k]; });
+  Object.keys(slots).map(Number).sort((a, b) => a - b).forEach(h => {
+    const s = slots[h], before = h * 60 - nowMin;
+    if (before < 1 || before > REMIND_MIN + 1 || sent[today + '-' + h]) return;
+    if (slots[h - 1] && slots[h - 1].student === s.student) return; // продовження попередньої години — уже нагадали
+    let end = h + 1;
+    while (slots[end] && slots[end].student === s.student) end++;
+    sent[today + '-' + h] = 1;
+    const hours = end - h;
+    lines.push('⏰ <b>Через ' + before + ' хв урок</b>\n👤 ' + esc_(s.student) + ' — ' + pad_(h) + ':00–' + pad_(end) + ':00' + (hours > 1 ? ' (' + hours + ' год)' : '') +
+      '\n🏷 ' + (KIND[s.kind] || s.kind) + '\n<a href="' + MEET + '">🎥 Meet</a> · <a href="' + SITE + '#tab:marks">Відмітки</a>');
+  });
+  props.setProperty('SENT', JSON.stringify(sent));
+}
+
+// Розклад на сьогодні — як на сайті: постійні уроки (крім заморожених) + разові зміни (кеш 15 хв, щоб не читати базу щохвилини)
+function daySlots_(today, day) {
+  const cache = CacheService.getScriptCache(), key = 'slots-' + today, hit = cache.get(key);
+  if (hit) return JSON.parse(hit);
+  const res = {};
+  let page = '';
+  do {
+    const r = fs_('GET', '/lessons?pageSize=300' + (page ? '&pageToken=' + page : ''));
+    (r.documents || []).forEach(d => {
+      const [dd, h] = d.name.split('/').pop().split('-').map(Number), f = fields_(d.fields);
+      if (dd !== day || !f.student) return;
+      if (f.frozenTo && today >= (f.frozenFrom || '') && today < f.frozenTo) return; // абонемент заморожено
+      res[h] = { student: f.student, kind: 'regular' };
+    });
+    page = r.nextPageToken || '';
+  } while (page);
+  const ch = fs_('POST', ':runQuery', { structuredQuery: { from: [{ collectionId: 'changes' }], where: { fieldFilter: { field: { fieldPath: 'date' }, op: 'EQUAL', value: { stringValue: today } } } } })
+    .filter(r => r.document).map(r => fields_(r.document.fields));
+  ch.filter(c => c.kind === 'cancel').forEach(c => { if (res[c.hour] && res[c.hour].kind === 'regular') delete res[c.hour]; });
+  ch.filter(c => c.kind !== 'cancel' && c.kind !== 'busy' && !(c.kind === 'trial' && c.done)).forEach(c => { res[c.hour] = { student: c.student || 'Пробний урок', kind: c.kind }; });
+  cache.put(key, JSON.stringify(res), 900);
+  return res;
+}
+
+// ---------- допоміжне ----------
+function fs_(method, path, body) {
+  const r = UrlFetchApp.fetch(DB + path, { method, contentType: 'application/json', payload: body ? JSON.stringify(body) : undefined,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+  const json = JSON.parse(r.getContentText() || '{}');
+  if (r.getResponseCode() >= 300) throw new Error((json[0] || json).error ? JSON.stringify((json[0] || json).error.message) : r.getContentText());
+  return json;
+}
+function fields_(f) { return Object.fromEntries(Object.entries(f || {}).map(([k, v]) => [k, val_(v)])); }
+function val_(v) {
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return +v.integerValue;
+  if ('doubleValue' in v) return v.doubleValue;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('mapValue' in v) return fields_(v.mapValue.fields);
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(val_);
+  return null;
+}
+function send_(text) {
+  const props = PropertiesService.getScriptProperties();
+  UrlFetchApp.fetch('https://api.telegram.org/bot' + props.getProperty('BOT_TOKEN') + '/sendMessage', { method: 'post', muteHttpExceptions: true,
+    payload: { chat_id: props.getProperty('CHAT_ID'), text: text.slice(0, 4000), parse_mode: 'HTML', disable_web_page_preview: 'true' } });
+}
+// Про помилку — не частіше разу на годину (наприклад, коли Firestore просить створити індекс: у тексті буде посилання)
+function notifyError_(e) {
+  const cache = CacheService.getScriptCache();
+  if (cache.get('err')) return;
+  cache.put('err', '1', 3600);
+  send_('⚠️ Сповіщення розкладу: ' + esc_(String(e.message || e)).slice(0, 1500));
+}
+const esc_ = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const cut_ = (s, n) => { s = String(s || '').trim(); return s.length > n ? s.slice(0, n) + '…' : s; };
+const pad_ = h => String(h).padStart(2, '0');
+const dmy_ = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v.slice(8, 10) + '.' + v.slice(5, 7) : v;
