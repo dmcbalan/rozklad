@@ -633,6 +633,7 @@ function loadImg(tok, id) {
     imgCache[id] = isData(src) && src.startsWith('data:image/') ? src : 'none';
     render();
     if ($('#photoDlg').open) openPhotos($('#photoDlg').dataset.name);
+    if ($('#folioDlg').open) renderFolioDlg();
   }).catch(() => { imgCache[id] = 'none'; });
 }
 const ms = t => t?.toMillis ? t.toMillis() : 0;
@@ -1776,8 +1777,7 @@ $('#students').onclick = async e => {
   if (ph) return openPhotos(ph.dataset.photos);
   const fo = e.target.closest('[data-folio]');
   if (fo) {
-    const n = fo.dataset.folio, pid = students[n]?.pid || await ensurePid(n);
-    return copyText(folioUrl(pid), `Посилання на портфоліо ${n} скопійовано. Роботи додаються кнопкою «🌐 В портфоліо» у фото учня`);
+    return openFolioDlg(fo.dataset.folio);
   }
   const b = e.target.closest('[data-link]');
   if (!b) return;
@@ -3097,6 +3097,7 @@ function syncFolio(n, st, recs) {
   const g = growthOf(n, recs), all = recs[n] || [], av = avatars[st.token];
   const data = { name: n, lvl: g.lvl, xp: g.xp, medals: g.medals, certs: st.certs || [], lessons: progress(all).present, since: all.length ? all.at(-1).date : '',
     avatar: av ? Object.fromEntries(Object.keys(AV_DEFAULT).map(k => [k, av[k] || AV_DEFAULT[k]])) : null, ref: st.token ? refCode(st.token) : '',
+    bio: st.folioBio || '', skills: st.folioSkills || [],
     months: Object.fromEntries(reportMonths(st).map(m => [m, monthReport(n, st, recs, m)])) };
   const json = JSON.stringify(data);
   if (synced['p' + st.pid] === json) return;
@@ -3142,6 +3143,8 @@ function renderFolio() {
         <span class="badge">🌐 Портфоліо учня</span>
         <h1>${esc(f.name)}</h1>
         <p class="lead">Рівень ${f.lvl} · ${rank(f.lvl)}${f.since ? ` · навчається в Balan Study з ${longDate(f.since)} ${f.since.slice(0, 4)}` : ''}</p>
+        ${f.bio ? `<p class="folio-bio">${esc(f.bio)}</p>` : ''}
+        ${f.skills?.length ? `<div class="folio-skills">${f.skills.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}
         <div class="nums">
           <div><b>${f.lessons || 0}</b><small>${plural(f.lessons || 0, 'заняття', 'заняття', 'занять')}</small></div>
           <div><b>${medals.length}</b><small>${plural(medals.length, 'медаль', 'медалі', 'медалей')}</small></div>
@@ -3152,10 +3155,107 @@ function renderFolio() {
       </div>
     </div>
     ${certs.length ? `<h2 class="fh">🎓 Сертифікати</h2><div class="folio-certs">${certs.map((c, i) => `<button class="folio-cert" data-fcert="${i}" aria-label="Сертифікат «${esc(c.course)}»">${certSvg(f.name, c)}</button>`).join('')}</div>` : ''}
-    ${works.length ? `<h2 class="fh">🚀 Роботи</h2><div class="folio-works">${works.map(([, w]) => `<figure><a href="${w.image}" target="_blank"><img src="${w.image}" alt="${esc(w.caption || 'Робота')}" loading="lazy"></a>${w.caption ? `<figcaption>${esc(w.caption)}</figcaption>` : ''}</figure>`).join('')}</div>` : ''}
+    ${works.length ? `<h2 class="fh">🚀 Роботи <span>${works.length}</span></h2>${workCards(works.map(([, w]) => w))}` : ''}
     ${medals.length ? `<h2 class="fh">🏅 Медалі</h2><div class="medals">${medals.map(b => medalHtml(b)).join('')}</div>` : ''}
     ${folioCta(f)}`;
 }
+// Роботи: перша — велика, решта сіткою; натиск — перегляд на весь екран (data: URL у новій вкладці браузер блокує)
+let folioShown = [];
+const workCards = works => { folioShown = works;
+  return `<div class="fw-grid${works.length === 1 ? ' one' : ''}">${works.map((w, i) => `<figure class="fw${i === 0 && works.length > 2 ? ' big' : ''}">
+    <button class="fw-img" data-fw="${i}" aria-label="Переглянути «${esc(w.caption || 'Робота')}»"><img src="${w.image}" alt="${esc(w.caption || 'Робота')}" loading="lazy"></button>
+    ${w.caption || safeUrl(w.link) ? `<figcaption>${w.caption ? `<b>${esc(w.caption)}</b>` : ''}${safeUrl(w.link) ? `<a href="${esc(w.link)}" target="_blank" rel="noopener">Відкрити проєкт ↗</a>` : ''}</figcaption>` : ''}</figure>`).join('')}</div>`; };
+function openWork(i) {
+  const w = folioShown[i];
+  if (!w) return;
+  $('#lbImg').src = w.image; $('#lbImg').alt = w.caption || 'Робота';
+  $('#lbCap').innerHTML = `${w.caption ? `<b>${esc(w.caption)}</b>` : ''}${safeUrl(w.link) ? `<a class="btn sm" href="${esc(w.link)}" target="_blank" rel="noopener">Відкрити проєкт ↗</a>` : ''}`;
+  $('#lbDlg').showModal();
+}
+$('#lbDlg').onclick = e => { if (e.target === $('#lbDlg') || e.target === $('#lbImg')) $('#lbDlg').close(); };
+
+// ---------- Попап портфоліо для викладача: 1 про учня, 2 роботи на сторінці, 3 додати з «Моїх робіт» учня ----------
+let folioDlgUnsub = null, folioDlgWorks = {}, folioDlgPending = false;
+async function openFolioDlg(n) {
+  try {
+    const pid = students[n]?.pid || await ensurePid(n), dlg = $('#folioDlg');
+    dlg.dataset.name = n;
+    folioDlgUnsub?.();
+    folioDlgWorks = {};
+    folioDlgUnsub = F.onSnapshot(F.collection(db, 'portfolio', pid, 'works'), s => { folioDlgWorks = {}; s.forEach(d => folioDlgWorks[d.id] = d.data()); renderFolioDlg(); }, e => toast(errText(e)));
+    renderFolioDlg();
+    if (!dlg.open) dlg.showModal();
+  } catch (e) { toast(errText(e)); }
+}
+$('#folioDlg').addEventListener('close', () => { folioDlgUnsub?.(); folioDlgUnsub = null; });
+function renderFolioDlg() {
+  const body = $('#folioBody'), n = $('#folioDlg').dataset.name, st = students[n] || {};
+  if (!st.pid) return;
+  // не перемальовуємо під час набору — інакше злетить курсор; доробимо, коли поле втратить фокус
+  if (body.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) { folioDlgPending = true; return; }
+  folioDlgPending = false;
+  const url = folioUrl(st.pid), works = Object.entries(folioDlgWorks).sort((a, b) => ms(b[1].created) - ms(a[1].created));
+  const pick = Object.entries(photos).filter(([id, p]) => p.token === st.token && !folioDlgWorks[id]).sort((a, b) => ms(b[1].created) - ms(a[1].created));
+  $('#folioTitle').textContent = `🌐 Портфоліо · ${n}`;
+  const html = `<div class="fd-link"><span>🔗</span><input readonly value="${esc(url)}" aria-label="Посилання на портфоліо"><button type="button" class="btn sm" data-fdcopy>Копіювати</button><a class="ghost link-btn" href="${esc(url)}" target="_blank" rel="noopener">Відкрити ↗</a></div>
+    <section class="fd-step"><h4><i>1</i>Про учня</h4>
+      <form class="fd-about" data-fdabout>
+        <textarea name="bio" rows="2" maxlength="300" placeholder="Коротко: що любить створювати, що вже вміє. Напр.: «Створює ігри в Scratch, зараз вивчає Python»">${esc(st.folioBio || '')}</textarea>
+        <div class="fd-row"><input name="skills" maxlength="200" placeholder="Навички через кому: Scratch, Python, Blender" value="${esc((st.folioSkills || []).join(', '))}"><button class="btn sm">Зберегти</button></div>
+      </form></section>
+    <section class="fd-step"><h4><i>2</i>Роботи на сторінці <span class="fd-n">${works.length}</span></h4>
+      <p class="muted small">Дай кожній роботі назву — так батькам зрозуміло, що це. Посилання (Scratch, сайт, гра) — за бажанням.</p>
+      <div class="fd-works">
+        <label class="fd-add"><input type="file" accept="image/*" data-fdfile hidden><b>＋</b><span>Завантажити роботу</span><small>скриншот гри, сайту чи малюнок</small></label>
+        ${works.map(([id, w]) => `<div class="fd-w" data-fdw="${id}"><div class="fd-thumb"><img src="${w.image}" alt=""><button type="button" class="fd-rm" data-fdrm title="Прибрати з портфоліо" aria-label="Прибрати з портфоліо">✕</button></div>
+          <input data-fdcap value="${esc(w.caption || '')}" placeholder="Назва роботи" maxlength="120" aria-label="Назва роботи">
+          <input data-fdlink value="${esc(w.link || '')}" placeholder="🔗 Посилання (необовʼязково)" maxlength="300" inputmode="url" aria-label="Посилання на проєкт"></div>`).join('')}
+      </div></section>
+    <section class="fd-step"><h4><i>3</i>Додати з «Моїх робіт» учня</h4>
+      ${pick.length ? `<p class="muted small">Натисни на фото — і воно зʼявиться в портфоліо.</p><div class="fd-pick">${pick.map(([id, p]) => { loadImg(st.token, id); const src = imgCache[id], ok = src?.startsWith('data:');
+        return `<button type="button" data-fdpick="${id}"${ok ? '' : ' disabled'} title="${esc(p.caption || 'Додати')}">${ok ? `<img src="${src}" alt="">` : '<span class="ph-wait"></span>'}<b>＋</b></button>`; }).join('')}</div>`
+        : '<p class="muted small">Усі фото учня вже в портфоліо або учень ще нічого не надсилав. Учень надсилає роботи у вкладці «Мої роботи».</p>'}</section>`;
+  if (body._html !== html) body.innerHTML = body._html = html;
+}
+$('#folioBody').addEventListener('focusout', () => setTimeout(() => folioDlgPending && renderFolioDlg(), 0));
+$('#folioBody').onclick = e => {
+  const n = $('#folioDlg').dataset.name, st = students[n] || {};
+  if (e.target.closest('[data-fdcopy]')) return copyText(folioUrl(st.pid), 'Посилання на портфоліо скопійовано');
+  const pk = e.target.closest('[data-fdpick]');
+  if (pk) { pk.disabled = true; return togglePub(n, pk.dataset.fdpick, st.token); }
+  const rm = e.target.closest('[data-fdrm]'), id = rm?.closest('[data-fdw]')?.dataset.fdw;
+  if (!id) return;
+  if (rm.dataset.sure !== '1') { rm.dataset.sure = '1'; rm.textContent = 'Прибрати?'; rm.classList.add('sure'); return; }
+  if ((st.pubWorks || []).includes(id)) return togglePub(n, id, st.token);
+  run(F.deleteDoc(F.doc(db, 'portfolio', st.pid, 'works', id)).then(() => toast('Роботу прибрано з портфоліо')));
+};
+$('#folioBody').onchange = async e => {
+  const n = $('#folioDlg').dataset.name, st = students[n] || {}, t = e.target;
+  if (t.matches('[data-fdfile]')) {
+    const file = t.files[0]; t.value = '';
+    if (!file) return;
+    try {
+      const ref = F.doc(F.collection(db, 'portfolio', st.pid, 'works'));
+      await F.setDoc(ref, { image: await compress(file), caption: '', link: '', created: F.serverTimestamp() });
+      toast('Роботу додано — тепер дай їй назву ✏️');
+      setTimeout(() => $(`[data-fdw="${ref.id}"] [data-fdcap]`)?.focus(), 300);
+    } catch (err) { toast('Не вдалося: ' + errText(err)); }
+    return;
+  }
+  const w = t.closest('[data-fdw]');
+  if (!w) return;
+  let v = t.value.trim();
+  if (t.matches('[data-fdlink]') && v && !/^https?:\/\//i.test(v)) v = t.value = 'https://' + v;
+  if (t.matches('[data-fdlink]') && v && !safeUrl(v)) return toast('Посилання виглядає неправильно');
+  run(F.setDoc(F.doc(db, 'portfolio', st.pid, 'works', w.dataset.fdw), { [t.matches('[data-fdlink]') ? 'link' : 'caption']: v }, { merge: true }).then(() => toast('Збережено ✓')));
+};
+$('#folioBody').onsubmit = e => {
+  e.preventDefault();
+  const n = $('#folioDlg').dataset.name, f = e.target;
+  const skills = f.elements['skills'].value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 12).map(x => x.slice(0, 30));
+  run(F.setDoc(F.doc(db, 'students', n), { folioBio: f.elements['bio'].value.trim().slice(0, 300), folioSkills: skills }, { merge: true }).then(() => toast('Збережено — зʼявиться на сторінці портфоліо ✓')));
+};
+
 const folioCta = f => `
     <div class="folio-cta">
       <div><h2>Хочете, щоб ваша дитина теж створювала ігри, сайти й 3D-моделі?</h2>
@@ -3220,7 +3320,7 @@ function renderReport(box) {
     </div>
     ${r.comment ? `<blockquote class="rep-quote"><p>${esc(r.comment)}</p><span>Дмитро Балан, викладач Balan Study</span></blockquote>` : ''}
     ${topics.length ? `<h2 class="fh">📚 Що вивчили</h2><ol class="rep-topics">${topics.map(x => `<li><time>${longDate(x.date)}</time><span>${esc(x.topic)}</span></li>`).join('')}</ol>` : ''}
-    ${works.length ? `<h2 class="fh">🚀 Роботи місяця</h2><div class="folio-works">${works.map(w => `<figure><a href="${w.image}" target="_blank"><img src="${w.image}" alt="${esc(w.caption || 'Робота')}" loading="lazy"></a>${w.caption ? `<figcaption>${esc(w.caption)}</figcaption>` : ''}</figure>`).join('')}</div>` : ''}
+    ${works.length ? `<h2 class="fh">🚀 Роботи місяця</h2>${workCards(works)}` : ''}
     ${medals.length ? `<h2 class="fh">🏅 Нові медалі</h2><div class="medals">${medals.map(b => medalHtml(b)).join('')}</div>` : ''}
     ${!r.lessons && !topics.length && !works.length ? '<p class="empty">У цьому місяці занять ще не було.</p>' : ''}
     <p class="rep-more"><a class="ghost link-btn" href="?p=${esc(folioId)}">🌐 Усе портфоліо: роботи, медалі, сертифікати →</a></p>
@@ -3280,6 +3380,8 @@ $('#meReport').onclick = e => { const b = e.target.closest('[data-sharereport]')
 $('#folio').onclick = e => {
   const c = e.target.closest('[data-fcert]');
   if (c) return openCert(folio.name, folio.certs[+c.dataset.fcert]);
+  const fw = e.target.closest('[data-fw]');
+  if (fw) return openWork(+fw.dataset.fw);
   if (e.target.closest('[data-fshare]')) shareFolio(location.href, folio.name, reportId ? `звіт за ${monthName(reportId)}` : 'портфоліо');
 };
 

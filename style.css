@@ -1551,3 +1551,81 @@ body.parent-mode {
 @keyframes tick { to { transform: translateX(-50%) rotate(-14deg); } }
 @media (prefers-reduced-motion: reduce) { .bulb, .wheel.spin .pointer { animation: none; } }
 .wheel { margin-top: 26px; }
+
+/* «Події та бонуси»: компактні картки однакового характеру, без розтягування по висоті ряду */
+.ov-events { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-items: start; gap: 10px; }
+.ov-events .nik, .ov-events .contest-me, .ov-events .ref-teaser, .ov-events .vid-teaser:not([hidden]) { padding: 10px 14px; border-radius: 16px; gap: 10px; }
+.ov-events .nik b, .ov-events .contest-me b, .ov-events .ref-teaser b, .ov-events .vid-teaser b { font-size: 14.5px; line-height: 1.3; }
+.ov-events .nik small, .ov-events .ref-teaser small, .ov-events .vid-teaser small { font-size: 12.5px; line-height: 1.35; }
+.ov-events .nik-done, .ov-events .contest-me .ch-cup, .ov-events .ref-teaser > span:first-child, .ov-events .vid-teaser > span { font-size: 26px; }
+.ov-events .nik-gift { width: 50px; height: 50px; border-radius: 14px; font-size: 30px; }
+.ov-events .contest-me .btn, .ov-events .vid-teaser .btn { padding: 6px 14px; font-size: 13px; }
+.ov-events .contest-me .link-btn { padding: 4px 10px; font-size: 12px; }
+.ov-events .contest-me p { margin-top: 2px; }
+
+/* Портфоліо: сторінка */
+.folio-hero { background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--acc2) 14%, transparent), transparent 60%), radial-gradient(90% 80% at 0% 100%, color-mix(in srgb, var(--mint) 12%, transparent), transparent 60%), var(--surf); }
+.folio-hero .av-big { border-radius: 50%; padding: 14px; box-shadow: 0 0 0 6px var(--surf), 0 0 0 8px color-mix(in srgb, var(--acc) 35%, var(--line)), 0 24px 50px -24px var(--acc); }
+.folio-hero > div:last-child { flex: 1 1 320px; min-width: 0; }
+.folio-bio { margin: -4px 0 12px; max-width: 620px; font-size: 1.05rem; line-height: 1.55; }
+.folio-skills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; }
+.folio-skills span { padding: 5px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: color-mix(in srgb, var(--acc) 80%, var(--ink)); background: color-mix(in srgb, var(--acc) 10%, var(--surf)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 25%, transparent); }
+.folio-hero .nums { gap: 10px; }
+.folio-hero .nums > div { padding: 10px 16px; border-radius: 16px; background: color-mix(in srgb, var(--surf2) 70%, var(--surf)); box-shadow: inset 0 0 0 1px var(--line); }
+.folio-hero .nums b { font-size: 1.5rem; }
+.fh { display: flex; align-items: center; gap: 10px; }
+.fh span { padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--mute); background: var(--surf2); }
+.fw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.fw-grid.one { grid-template-columns: minmax(0, 560px); }
+.fw { display: flex; flex-direction: column; margin: 0; border-radius: 20px; overflow: hidden; background: var(--surf); box-shadow: inset 0 0 0 1px var(--line), 0 14px 30px -22px rgba(15, 23, 51, .55); transition: transform .2s, box-shadow .2s; }
+.fw:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 1px var(--line), 0 22px 40px -22px rgba(15, 23, 51, .6); }
+.fw-img { display: block; padding: 0; border: 0; background: var(--surf2); cursor: zoom-in; aspect-ratio: 4 / 3; overflow: hidden; }
+.fw-img img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .35s; }
+.fw:hover .fw-img img { transform: scale(1.04); }
+.fw figcaption { display: grid; gap: 4px; padding: 12px 14px 14px; }
+.fw figcaption b { font-size: 15px; font-weight: 650; }
+.fw figcaption a { justify-self: start; font-size: 13px; font-weight: 700; color: var(--acc); text-decoration: none; }
+.fw figcaption a:hover { text-decoration: underline; }
+@media (min-width: 761px) { .fw.big { grid-column: span 2; grid-row: span 2; } .fw.big .fw-img { aspect-ratio: auto; flex: 1; min-height: 300px; } .fw.big figcaption b { font-size: 18px; } }
+.lb-dlg { width: min(1100px, calc(100vw - 24px)); padding: 0; overflow: hidden; background: #0B1020; color: #fff; }
+.lb-dlg img { display: block; width: 100%; max-height: 80vh; object-fit: contain; cursor: zoom-out; }
+.lb-cap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px; }
+.lb-cap:empty { display: none; }
+.lb-dlg .x { z-index: 2; color: #fff; background: rgb(0 0 0 / .45); }
+
+/* Портфоліо: попап викладача */
+.folio-dlg { width: min(860px, calc(100vw - 24px)); }
+.fd-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-radius: 14px; background: var(--surf2); box-shadow: inset 0 0 0 1px var(--line); }
+.fd-link input { flex: 1 1 220px; min-width: 0; padding: 6px 0; border: 0; background: none; color: var(--mute); font: inherit; font-size: 13px; outline: none; }
+.fd-step { margin-top: 18px; }
+.fd-step h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 15px; }
+.fd-step h4 i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-style: normal; font-size: 12px; color: #fff; background: linear-gradient(120deg, var(--acc), var(--acc2)); }
+.fd-n { padding: 1px 8px; border-radius: 999px; font-size: 12px; color: var(--mute); background: var(--surf2); }
+.fd-step > .muted { margin: -2px 0 10px; }
+.fd-about { display: grid; gap: 8px; }
+.fd-about textarea, .fd-about input, .fd-w input { width: 100%; padding: 9px 12px; border: 0; border-radius: 12px; font: inherit; font-size: 14px; color: var(--ink); background: var(--surf); box-shadow: inset 0 0 0 1px var(--line); resize: vertical; }
+.fd-about :is(textarea, input):focus, .fd-w input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--acc); }
+.fd-row { display: flex; gap: 8px; } .fd-row input { flex: 1; }
+.fd-works { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.fd-add { display: grid; place-content: center; justify-items: center; gap: 2px; min-height: 200px; border-radius: 16px; text-align: center; cursor: pointer; color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 6%, var(--surf)); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--acc) 35%, transparent); border: 0; outline-offset: 2px; }
+.fd-add { background-image: none; } .fd-add:hover { background: color-mix(in srgb, var(--acc) 11%, var(--surf)); }
+.fd-add b { font-size: 32px; line-height: 1; } .fd-add span { font-weight: 700; } .fd-add small { color: var(--mute); font-size: 12px; }
+.fd-w { display: grid; gap: 6px; align-content: start; }
+.fd-w input { padding: 7px 10px; font-size: 13px; }
+.fd-w [data-fdcap] { font-weight: 600; }
+.fd-thumb { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; background: var(--surf2); box-shadow: inset 0 0 0 1px var(--line); }
+.fd-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fd-rm { position: absolute; top: 6px; right: 6px; min-width: 28px; height: 28px; padding: 0 8px; border: 0; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; color: #fff; background: rgb(11 16 32 / .6); backdrop-filter: blur(4px); }
+.fd-rm.sure, .fd-rm:hover { background: var(--bad); }
+.fd-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.fd-pick button { position: relative; aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; overflow: hidden; cursor: pointer; background: var(--surf2); box-shadow: inset 0 0 0 1px var(--line); }
+.fd-pick img, .fd-pick .ph-wait { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fd-pick b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 28px; color: #fff; background: color-mix(in srgb, var(--acc) 55%, transparent); opacity: 0; transition: opacity .15s; }
+.fd-pick button:hover b, .fd-pick button:focus-visible b { opacity: 1; }
+.fd-pick button:disabled { cursor: default; opacity: .6; }
+@media (hover: none) { .fd-pick b { opacity: 1; inset: auto 6px 6px auto; width: 26px; height: 26px; border-radius: 50%; font-size: 18px; background: var(--acc); } }
+@media (max-width: 520px) { .fd-works { grid-template-columns: 1fr 1fr; } .fd-add { min-height: 150px; } .fd-row { flex-wrap: wrap; } .fd-row .btn { width: 100%; } }
+.ov-events { grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
+.ov-events .vid-teaser small { display: block; }
+.ov-events .contest-me p { font-size: 13px; line-height: 1.4; }
