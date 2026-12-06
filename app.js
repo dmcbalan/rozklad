@@ -340,10 +340,21 @@ function myLessons(days, name = me.name) {
 }
 const whenText = t => { const v = tzParts(tz, t); return `${DAYS[dayIdx(parseIso(v.date))]}, ${longDate(v.date)} · ${hm(v.min)}`; };
 const kyivNote = h => tz === BASE_TZ ? '' : `за Києвом ${pad(h)}:00`;
-const histList = list => list.length ? `<ul>${list.map(x => `<li><span>${longDate(x.date)}${x.hour != null ? `, ${hm(tzParts(tz, instant(x.date, x.hour * 60, BASE_TZ)).min)}` : ''}${ratingFor(x) ? ` <b class="rated">${'★'.repeat(ratingFor(x).stars)}</b>` : ''}</span>
-  ${x.kind && x.kind !== 'regular' ? `<span class="tag k-${x.kind}">${KIND[x.kind]}</span>` : ''}
-  ${x.status === 'present' && !ratingFor(x) ? `<button class="rate-btn" data-rate="${esc(rkey(x))}">☆ Оцінити</button>` : ''}
-  <b class="st ${x.status}">${LABEL[x.status]}</b></li>`).join('')}</ul>` : '<p class="muted">Ще немає відміток</p>';
+const relDay = d => {
+  const n = Math.round((parseIso(d) - parseIso(tzParts(tz, Date.now()).date)) / 864e5);
+  return n === 0 ? 'сьогодні' : n === 1 ? 'завтра' : n === -1 ? 'вчора' : n > 0 ? `через ${n} ${plural(n, 'день', 'дні', 'днів')}` : `${-n} ${plural(-n, 'день', 'дні', 'днів')} тому`;
+};
+// рядок заняття: плитка з датою, день і час, праворуч — мітки
+const lsRow = (cls, date, min, sub, right = '') => { const d = parseIso(date);
+  return `<li class="ls ${cls}"><span class="ls-d"><b>${d.getDate()}</b><small>${d.toLocaleDateString('uk', { month: 'short' }).replace('.', '')}</small></span>
+    <span class="ls-m"><b>${DAYS[dayIdx(d)]}${min != null ? ` · ${hm(min)}` : ''}</b><small>${sub}</small></span>${right ? `<span class="ls-r">${right}</span>` : ''}</li>`; };
+const upRow = (x, cls) => { const v = tzParts(tz, x.t);
+  return lsRow(cls + (x.cancelled ? ' off' : ''), v.date, v.min, relDay(v.date) + (tz !== BASE_TZ ? ` · ${kyivNote(x.h)}` : ''),
+    x.cancelled ? `<b class="ls-st absent">${x.to ? 'перенесено' : 'скасовано'}</b>` : x.kind !== 'regular' ? `<span class="tag k-${x.kind}">${KIND[x.kind]}</span>` : ''); };
+const histList = list => list.length ? `<ol class="ls-list">${list.map(x => { const v = x.hour != null ? tzParts(tz, instant(x.date, x.hour * 60, BASE_TZ)) : { date: x.date, min: null };
+  return lsRow('past ' + x.status, v.date, v.min, relDay(v.date) + (ratingFor(x) ? ` · <b class="rated">${'★'.repeat(ratingFor(x).stars)}</b>` : ''),
+    `${x.kind && x.kind !== 'regular' ? `<span class="tag k-${x.kind}">${KIND[x.kind]}</span>` : ''}${x.status === 'present' && !ratingFor(x) ? `<button class="rate-btn" data-rate="${esc(rkey(x))}">☆ Оцінити</button>` : ''}<b class="ls-st ${x.status}">${LABEL[x.status]}</b>`); }).join('')}</ol>`
+  : '<p class="muted">Ще немає відміток</p>';
 
 function renderMe() {
   const box = $('#me');
@@ -407,13 +418,16 @@ function renderMe() {
           : '<p class="muted small">Ще немає відміток</p>'}
       </section>
     </div>`;
+  const ni = up.findIndex(x => !x.cancelled), wk = Date.now() + 7 * 864e5, hs = me.history || [];
+  const soon = up.filter((x, i) => i !== ni && x.t < wk), later = up.filter((x, i) => i !== ni && x.t >= wk);
   $('#meLessons').innerHTML = `<div class="me-hist">
-      <p class="label">Найближчі 4 тижні${tz !== BASE_TZ ? ` · час: ${esc(tzName(tz))}` : ''}</p>
-      ${up.length ? `<ul>${up.map(x => `<li${x.cancelled ? ' class="off"' : ''}><span>${whenText(x.t)}${tz !== BASE_TZ ? ` <small class="muted">(${kyivNote(x.h)})</small>` : ''}</span>
-        ${x.cancelled ? `<b class="st absent">${x.to ? 'перенесено' : 'скасовано'}</b>` : x.kind !== 'regular' ? `<span class="tag k-${x.kind}">${KIND[x.kind]}</span>` : ''}</li>`).join('')}</ul>`
-        : '<p class="muted">Поки нічого не заплановано</p>'}
-      <p class="label lbl-gap">Історія відвідувань</p>
-      ${histList(me.history || [])}
+      ${tz !== BASE_TZ ? `<p class="muted small">Час показано: ${esc(tzName(tz))}</p>` : ''}
+      ${ni < 0 && !up.length ? '<p class="label">Наступне заняття</p><p class="muted">Поки нічого не заплановано</p>' : ''}
+      ${ni >= 0 ? `<p class="label">Наступне заняття</p><ol class="ls-list">${upRow(up[ni], 'near')}</ol>` : ''}
+      ${soon.length ? `<p class="label lbl-gap">Цього тижня</p><ol class="ls-list">${soon.map(x => upRow(x, 'soon')).join('')}</ol>` : ''}
+      ${later.length ? `<p class="label lbl-gap">Пізніше</p><ol class="ls-list">${later.map(x => upRow(x, 'later')).join('')}</ol>` : ''}
+      <p class="label lbl-gap">Вже були${hs.length ? ` <span class="ls-sum">відвідано ${hs.filter(x => x.status === 'present').length} з ${hs.length}</span>` : ''}</p>
+      ${histList(hs)}
     </div>`;
   const ns = me.notes || [], works = me.works || [];
   const worksHtml = works.length ? `<p class="label">📝 Практичні та екзаменаційні роботи</p>${works.map(w => {
@@ -473,6 +487,18 @@ function msgAtt(m, tok) {
   if (m.kind === 'voice') return `<audio controls preload="metadata" src="${src}"></audio>`;
   return `<a class="msg-file" href="${src}" download="${esc(m.name || 'file')}">📎 ${esc(m.name || 'Файл')}</a>`;
 }
+// Прочитано: одержувач ставить readAt на чужі повідомлення, коли розмова відкрита; «для себе» — прапорець своєї ролі
+const HIDE = { teacher: 'hideT', student: 'hideS', parent: 'hideP' };
+const atText = t => new Date(ms(t)).toLocaleString('uk', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const seenLine = (list, mine) => list.at(-1)?.by === mine ? `<p class="msg-seen${list.at(-1).readAt ? ' read' : ''}">${list.at(-1).readAt ? '✓✓ Переглянуто · ' + atText(list.at(-1).readAt) : 'Ще не переглянуто'}</p>` : '';
+const reading = new Set();
+function markRead(tok, list, role) {
+  const todo = list.filter(m => m.id && m.by !== role && !m.readAt && !reading.has(m.id)).slice(0, 400);
+  if (!todo.length || !tok || !F) return;
+  const bt = F.writeBatch(db);
+  todo.forEach(m => { reading.add(m.id); bt.update(F.doc(db, ...chatRoot(tok), 'messages', m.id), { readAt: F.serverTimestamp() }); });
+  bt.commit().catch(() => todo.forEach(m => reading.delete(m.id)));
+}
 function renderMsgs(el, list, mine, key, tok) {
   const stick = el.scrollHeight - el.scrollTop - el.clientHeight < 60 || el.dataset.k !== key + list.length;
   let day = '';
@@ -480,8 +506,8 @@ function renderMsgs(el, list, mine, key, tok) {
     const t = new Date(ms(m.created) || Date.now()), d = iso(t);
     const sep = d !== day ? `<p class="chat-day">${longDate(d)}</p>` : '';
     day = d;
-    return `${sep}<div class="msg${m.by === mine ? ' mine' : ''}${list[i + 1]?.by !== m.by || iso(new Date(ms(list[i + 1].created))) !== d ? ' tail' : ''}">${m.by === mine && m.id ? `<button class="msg-del" data-delmsg="${m.id}" title="Скасувати повідомлення" aria-label="Скасувати повідомлення">✕</button>` : ''}${msgAtt(m, tok)}${esc(m.text || '')}<small>${t.toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' })}</small></div>`;
-  }).join('') : `<p class="empty">${mine === 'parent' ? 'Напишіть викладачу: питання про оплату, розклад чи успіхи дитини.' : mine === 'student' ? 'Напиши викладачу: питання про урок, ДЗ чи перенос заняття.' : 'Ще немає повідомлень'}</p>`;
+    return `${sep}<div class="msg${m.by === mine ? ' mine' : ''}${list[i + 1]?.by !== m.by || iso(new Date(ms(list[i + 1].created))) !== d ? ' tail' : ''}" data-id="${m.id || ''}">${msgAtt(m, tok)}${esc(m.text || '')}<small>${t.toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' })}${m.by === mine ? `<i class="tick${m.readAt ? ' read' : ''}" title="${m.readAt ? 'Прочитано' : 'Надіслано'}">${m.readAt ? '✓✓' : '✓'}</i>` : ''}</small></div>`;
+  }).join('') + seenLine(list, mine) : `<p class="empty">${mine === 'parent' ? 'Напишіть викладачу: питання про оплату, розклад чи успіхи дитини.' : mine === 'student' ? 'Напиши викладачу: питання про урок, ДЗ чи перенос заняття.' : 'Ще немає повідомлень'}</p>`;
   // перемальовуємо лише при змінах — інакше голосове обривається на кожному оновленні
   if (el._html !== html) el.innerHTML = el._html = html;
   if (stick) el.scrollTop = el.scrollHeight;
@@ -490,7 +516,8 @@ function renderMsgs(el, list, mine, key, tok) {
 
 let meSeen = 0; // час останнього прочитаного повідомлення (у цьому браузері)
 function renderMeChat() {
-  const list = byTime(Object.entries(meMsgs).map(([id, m]) => ({ ...m, id })));
+  const list = byTime(Object.entries(meMsgs).map(([id, m]) => ({ ...m, id }))).filter(m => !m.hideS);
+  if (!$('#tab-me-chat').hidden && document.visibilityState === 'visible') markRead(token, list, 'student');
   if (!$('#tab-me-chat').hidden && list.length && ms(list.at(-1).created) > meSeen) {
     meSeen = ms(list.at(-1).created);
     try { localStorage.setItem('rozklad-chat-' + token, meSeen); } catch {}
@@ -511,7 +538,7 @@ function renderChats() {
     st.token && { k: n, n, label: n, tok: st.token, from: 'student', seen: 'seenChat' },
     st.ptok && { k: 'g:' + n, n, label: '👪 Батьки · ' + n, tok: 'g:' + st.ptok, from: 'parent', seen: 'seenPChat', par: true }].filter(Boolean));
   const people = chats.map(c => {
-    const list = byTime(byTok[c.tok] || []);
+    const list = byTime(byTok[c.tok] || []).filter(m => !m.hideT);
     return { ...c, list, last: list.at(-1), unread: list.filter(m => m.by === c.from && ms(m.created) > (students[c.n][c.seen] || 0)).length };
   }).filter(p => !p.par || p.list.length || p.k === chatName)
     .sort((a, b) => ms(b.last?.created) - ms(a.last?.created) || a.label.localeCompare(b.label, 'uk'));
@@ -527,7 +554,7 @@ function renderChats() {
       ${face(p)}
       <span><b>${esc(p.label)}</b>${p.par ? '' : onlineDot(p.n)}<small>${p.last ? (p.last.by === 'teacher' ? 'Ви: ' : '') + esc(msgText(p.last)) : 'Ще немає повідомлень'}</small></span>
       <span class="meta"><small>${when(p.last)}</small>${p.unread ? `<b class="n">${p.unread}</b>` : ''}</span></button>`).join('');
-  const cur = people.find(p => p.k === chatName), st = cur && (cur.par ? { on: false, t: 'Кабінет батьків' } : onlineState(cur.tok));
+  const cur = people.find(p => p.k === chatName), st = cur && onlineState(cur.tok);
   $('#chatWith').innerHTML = cur ? `${face(cur)}<span><b>${esc(cur.label)}</b><small class="${st.on ? 'on' : ''}">${st.t}</small></span>` : '';
   $('.chats').classList.toggle('open', chatOpen && !!cur);
   $('#tChatForm').hidden = !cur;
@@ -535,6 +562,7 @@ function renderChats() {
   // прочитано, коли розмова відкрита; max — щоб розбіжність годинників не зациклила запис
   if (cur?.unread && !$('#tab-chats').hidden && document.visibilityState === 'visible' && (chatOpen || !phoneChats()))
     run(F.setDoc(F.doc(db, 'students', cur.n), { [cur.seen]: Math.max(Date.now(), ms(cur.last.created) + 1) }, { merge: true }));
+  if (cur && !$('#tab-chats').hidden && document.visibilityState === 'visible' && (chatOpen || !phoneChats())) markRead(cur.tok, cur.list, 'teacher');
 }
 
 // Вкладення: дані — у msgData (як photoData у фото), у повідомленні лише kind/name/file
@@ -1427,21 +1455,54 @@ document.querySelectorAll('.chat-form').forEach(f => {
     if (v) voice(v, tok(), by);
   };
   // Ctrl+V / «Вставити» на телефоні: картинка чи файл з буфера обміну
-  // Скасувати своє повідомлення: зникає в обох разом із файлом
+  // Меню повідомлення: права кнопка миші, на телефоні — затиснути (Android шле contextmenu сам, iPhone — ні)
   const box = f.previousElementSibling;
-  box.onclick = e => {
-    const b = e.target.closest('[data-delmsg]'), id = b?.dataset.delmsg, m = id && ({ student: meMsgs, parent: pMsgs }[by] || msgs)[id];
-    if (!b) return e.target.closest('.msg.mine')?.classList.toggle('sel');
-    if (!m || !tok() || !confirm('Скасувати це повідомлення? Воно зникне і в співрозмовника.')) return;
-    const bt = F.writeBatch(db);
-    bt.delete(F.doc(db, ...chatRoot(tok()), 'messages', id));
-    if (m.file) bt.delete(F.doc(db, ...chatRoot(tok()), 'msgData', m.file));
-    run(bt.commit());
-  };
+  box.oncontextmenu = e => { const el = e.target.closest('.msg[data-id]'); if (!el?.dataset.id) return; e.preventDefault(); msgMenu(by, tok(), el.dataset.id, e.clientX, e.clientY); };
+  let lp, lx, ly;
+  box.addEventListener('touchstart', e => {
+    const el = e.target.closest('.msg[data-id]'), t = e.touches[0];
+    clearTimeout(lp);
+    if (!el?.dataset.id || e.touches.length > 1) return;
+    lx = t.clientX; ly = t.clientY;
+    lp = setTimeout(() => { navigator.vibrate?.(15); msgMenu(by, tok(), el.dataset.id, lx, ly); }, 480);
+  }, { passive: true });
+  box.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.hypot(t.clientX - lx, t.clientY - ly) > 10) clearTimeout(lp); }, { passive: true });
+  ['touchend', 'touchcancel', 'scroll'].forEach(ev => box.addEventListener(ev, () => clearTimeout(lp), { passive: true }));
   // поле росте разом із текстом (як у Telegram)
   f.elements['text'].oninput = e => { const t = e.target; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; };
   f.elements['text'].onpaste = e => { const file = e.clipboardData?.files?.[0]; if (file) { e.preventDefault(); attach(f, file); } };
 });
+function msgMenu(by, tok, id, x, y) {
+  const m = ({ student: meMsgs, parent: pMsgs }[by] || msgs)[id], menu = $('#msgMenu');
+  if (!m || !tok || !F) return;
+  const own = m.by === by, ref = F.doc(db, ...chatRoot(tok), 'messages', id);
+  menu.innerHTML = `<p class="mm-info">${own ? 'Надіслано' : 'Отримано'} ${atText(m.created)}${own ? `<br><b class="${m.readAt ? 'read' : ''}">${m.readAt ? `✓✓ Прочитано ${atText(m.readAt)}` : '✓ Ще не прочитано'}</b>` : ''}</p>
+    ${m.text ? '<button data-mm="copy">📋 Копіювати</button>' : ''}
+    ${own ? '<button data-mm="all" class="bad">🗑 Видалити для всіх</button>' : ''}
+    <button data-mm="me">🙈 Видалити для себе</button>`;
+  menu.hidden = false;
+  const r = menu.getBoundingClientRect();
+  menu.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+  menu.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px';
+  menu.querySelector('button').focus({ preventScroll: true });
+  menu.onclick = e => {
+    const act = e.target.closest('[data-mm]')?.dataset.mm;
+    if (!act) return;
+    menu.hidden = true;
+    if (act === 'copy') navigator.clipboard?.writeText(m.text).then(() => toast('Скопійовано'), () => {});
+    if (act === 'me') run(F.updateDoc(ref, { [HIDE[by]]: true }));
+    if (act === 'all') { // зникає в обох разом із файлом
+      const bt = F.writeBatch(db);
+      bt.delete(ref);
+      if (m.file) bt.delete(F.doc(db, ...chatRoot(tok), 'msgData', m.file));
+      run(bt.commit());
+    }
+  };
+}
+document.body.insertAdjacentHTML('beforeend', '<div id="msgMenu" class="msg-menu" role="menu" hidden></div>');
+const closeMsgMenu = e => { if (!$('#msgMenu').hidden && !e.target?.closest?.('#msgMenu')) $('#msgMenu').hidden = true; };
+['pointerdown', 'wheel'].forEach(ev => addEventListener(ev, closeMsgMenu, { passive: true }));
+addEventListener('keydown', e => e.key === 'Escape' && ($('#msgMenu').hidden = true));
 // Enter — надіслати, Shift+Enter — новий рядок
 document.querySelectorAll('.chat-form textarea').forEach(t => t.onkeydown = e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); t.form.requestSubmit(); }
@@ -1974,14 +2035,26 @@ $('#nikBox').onclick = async e => {
 
 let spinning = false;
 $('#wheelDisc').innerHTML = (() => {
-  const n = WHEEL.length, col = ['#3D5AFE', '#9B5CFF', '#0FB48F', '#E0408A', '#FFB020', '#2F6BFF', '#12C2A0', '#7A4DFF', '#FF6B3D', '#E8B923'];
+  const n = WHEEL.length, col = ['#5B6CFF', '#A66BFF', '#FF6FA3', '#FF9F43', '#FFC93C', '#2EC4B6', '#3A86FF', '#8E7CFF', '#FF7B7B', '#22B8A0'];
   const pt = (r, a) => `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
-  return `<svg viewBox="-100 -100 200 200">${WHEEL.map(pi => PRIZES[pi]).map((p, i) => {
-    const a0 = i / n * 2 * Math.PI - Math.PI / 2, a1 = (i + 1) / n * 2 * Math.PI - Math.PI / 2, am = (a0 + a1) / 2, [x, y] = pt(64, am).split(' ');
-    return `<path d="M0 0L${pt(96, a0)}A96 96 0 0 1 ${pt(96, a1)}Z" fill="${col[i]}"/>
+  return `<svg viewBox="-100 -100 200 200"><defs><radialGradient id="wSh"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></radialGradient></defs>
+    ${WHEEL.map(pi => PRIZES[pi]).map((p, i) => {
+    const a0 = i / n * 2 * Math.PI - Math.PI / 2, a1 = (i + 1) / n * 2 * Math.PI - Math.PI / 2, am = (a0 + a1) / 2, [x, y] = pt(58, am).split(' ');
+    return `<path d="M0 0L${pt(85, a0)}A85 85 0 0 1 ${pt(85, a1)}Z" fill="${col[i % col.length]}" stroke="rgba(255,255,255,.85)" stroke-width="1.2"/>
       <text x="${x}" y="${y}" transform="rotate(${am * 180 / Math.PI + (Math.sin(am) > 0.01 ? 270 : 90)} ${x} ${y})" text-anchor="middle" dominant-baseline="central">${p.s}</text>`;
-  }).join('')}<circle r="96" fill="none" stroke="#fff" stroke-width="4"/><circle r="15" fill="#fff"/></svg>`;
+  }).join('')}<circle r="85" fill="url(#wSh)"/></svg>`;
 })();
+// обідок, глянець і центр не крутяться разом з диском
+$('#wheelDisc').insertAdjacentHTML('afterend', `<svg class="wheel-rim" viewBox="-100 -100 200 200" aria-hidden="true"><defs>
+  <linearGradient id="wRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4A4FB8"/><stop offset=".5" stop-color="#2A2D78"/><stop offset="1" stop-color="#1B1D52"/></linearGradient>
+  <linearGradient id="wGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE7A3"/><stop offset=".5" stop-color="#F5B83D"/><stop offset="1" stop-color="#C98A17"/></linearGradient>
+  <linearGradient id="wGloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+  <circle r="85" fill="url(#wGloss)"/>
+  <circle r="92" fill="none" stroke="url(#wRim)" stroke-width="15"/>
+  <circle r="85" fill="none" stroke="url(#wGold)" stroke-width="1.6"/><circle r="99" fill="none" stroke="url(#wGold)" stroke-width="1.4"/>
+  ${Array.from({ length: 24 }, (_, i) => { const a = i / 24 * 2 * Math.PI; return `<circle class="bulb b${i % 2}" cx="${(92 * Math.cos(a)).toFixed(2)}" cy="${(92 * Math.sin(a)).toFixed(2)}" r="2.7"/>`; }).join('')}
+  <circle r="17" fill="url(#wGold)" stroke="#fff" stroke-width="2.5"/><circle r="11" fill="#2A2D78"/>
+  <text y=".5" text-anchor="middle" dominant-baseline="central" fill="#FFD66B" font-size="13">★</text></svg>`);
 const wheelAngle = i => 360 - (Math.max(0, WHEEL.indexOf(i)) + .5) * 360 / WHEEL.length; // сектор призу i під стрілкою зверху
 function renderWheel() {
   if (spinning) return;
@@ -2004,7 +2077,8 @@ $('#spinBtn').onclick = async () => {
   const d = $('#wheelDisc');
   d.style.transition = 'transform 4.5s cubic-bezier(.15,.7,.1,1)';
   d.style.transform = `rotate(${360 * 6 + wheelAngle(i)}deg)`;
-  setTimeout(() => { spinning = false; d.style.transition = 'none'; toast(`🎉 Твій приз: ${PRIZES[i].t}`); render(); }, 4700);
+  d.parentElement.classList.add('spin');
+  setTimeout(() => { spinning = false; d.parentElement.classList.remove('spin'); d.style.transition = 'none'; toast(`🎉 Твій приз: ${PRIZES[i].t}`); render(); }, 4700);
 };
 
 // ---------- Резервна копія: усі дані розкладу одним JSON-файлом (фото, файли й відео — лише описи, без самих даних) ----------
@@ -2070,14 +2144,19 @@ function renderNotebook() {
   const list = Object.entries(meNotebook).sort((a, b) => ms(b[1].created) - ms(a[1].created));
   if (nbCur && !meNotebook[nbCur] && meNotebookReady) nbCur = null;
   if (!nbCur && list.length) { nbCur = list[0][0]; nbLoad(); }
-  const html = list.map(([id, x], i) => `<button type="button" class="nb-tab${id === nbCur ? ' on' : ''}" data-nb="${id}" style="--h:${(i * 47 + 200) % 360}" role="listitem">
-    <b>${esc(x.title || 'Без назви')}</b><small>${x.created ? new Date(ms(x.created)).toLocaleDateString('uk', { day: 'numeric', month: 'short' }) : 'щойно'}</small></button>`).join('');
+  const q = $('#nbSearch').value.trim().toLowerCase();
+  $('#nbSearch').hidden = list.length < 2 && !q;
+  // шукаємо і в назві, і в тексті теми; колір вкладки лишається за місцем у зошиті
+  const hit = x => !q || (x.title || '').toLowerCase().includes(q) || (x.html || '').replace(/<[^>]*>/g, ' ').toLowerCase().includes(q);
+  const html = list.map(([id, x], i) => !hit(x) ? '' : `<button type="button" class="nb-tab${id === nbCur ? ' on' : ''}" data-nb="${id}" style="--h:${(i * 47 + 200) % 360}" role="listitem">
+    <b>${esc(x.title || 'Без назви')}</b><small>${x.created ? new Date(ms(x.created)).toLocaleDateString('uk', { day: 'numeric', month: 'short' }) : 'щойно'}</small></button>`).join('') || (q ? '<p class="muted small nb-none">Нічого не знайдено</p>' : '');
   const box = $('#nbList');
   if (box._html !== html) box.innerHTML = box._html = html;
   const has = !!nbCur;
   $('#nbPage').hidden = !has; $('#nbBar').hidden = !has; $('#nbEmpty').hidden = has || !meNotebookReady;
 }
 // тему вантажимо в редактор лише при перемиканні — щоб наші ж збереження не збивали курсор
+$('#nbSearch').oninput = () => renderNotebook();
 function nbLoad() {
   const x = meNotebook[nbCur] || {};
   $('#nbTitle').value = x.title || '';
@@ -2857,7 +2936,8 @@ function renderParent() {
       : `<div class="pc-card pc-miss"><h2>Кабінет не знайдено</h2><p>Перевірте посилання або попросіть нове у викладача в <a href="${TG}" target="_blank" rel="noopener">Telegram @dmcbalan</a>.</p></div>`;
     return;
   }
-  const p = parent, list = byTime(Object.entries(pMsgs).map(([id, m]) => ({ ...m, id })));
+  const p = parent, list = byTime(Object.entries(pMsgs).map(([id, m]) => ({ ...m, id }))).filter(m => !m.hideP);
+  if (pTab === 'chat' && document.visibilityState === 'visible') markRead('g:' + parentId, list, 'parent');
   document.title = `${p.child} — кабінет батьків | Balan Study`;
   if (pTab === 'chat' && list.length && document.visibilityState === 'visible' && ms(list.at(-1).created) > pSeen) {
     pSeen = ms(list.at(-1).created);
@@ -3644,11 +3724,11 @@ if (!configured) {
       if (token) F.onSnapshot(F.collection(db, 'reviews'), s => { reviewsPub = {}; s.forEach(d => reviewsPub[d.id] = d.data()); render(); }, () => {});
       mine('ratings', m => { meRatings = m; meRatingsReady = true; });
       // «я в мережі»: раз на хвилину, поки кабінет відкритий на екрані
-      const beat = () => token && me && document.visibilityState === 'visible'
-        && F.setDoc(F.doc(db, 'public', token, 'presence', 'me'), { at: F.serverTimestamp() }).catch(() => {});
+      const beat = () => document.visibilityState === 'visible' && (token && me || parentId && parent)
+        && F.setDoc(F.doc(db, ...(token ? ['public', token] : ['parents', parentId]), 'presence', 'me'), { at: F.serverTimestamp() }).catch(() => {});
       setInterval(beat, 60_000);
       document.addEventListener('visibilitychange', beat);
-      beat.first = setInterval(() => { if (me) { beat(); clearInterval(beat.first); } }, 1000);
+      beat.first = setInterval(() => { if (me || parent) { beat(); clearInterval(beat.first); } }, 1000);
       F.onSnapshot(F.doc(db, 'contest', monthKey()), d => { contest[monthKey()] = d.exists() ? d.data() : null; render(); }, () => { contest[monthKey()] = null; render(); });
       if (contestId) watchEntries(contestId);
       if (parentId) {
@@ -3688,12 +3768,12 @@ if (!configured) {
             }, e => toast(e.message)),
             ...['subs', 'spins', 'avatar', 'ratings', 'presence', 'gifts', 'vids'].map(name => F.onSnapshot(F.collectionGroup(db, name), s => {
               const m = {};
-              s.forEach(d => m[d.id + '@' + d.ref.parent.parent.id] = { ...d.data({ serverTimestamps: 'estimate' }), id: d.id, token: d.ref.parent.parent.id });
+              s.forEach(d => m[d.id + '@' + d.ref.parent.parent.id] = { ...d.data({ serverTimestamps: 'estimate' }), id: d.id, token: d.ref.parent.parent.id, root: d.ref.parent.parent.parent.id });
               if (name === 'subs') subs = m;
               if (name === 'spins') spins = Object.fromEntries(Object.entries(m).map(([k, x]) => [k, { ...x, week: x.id }]));
               if (name === 'gifts') gifts = m;
               if (name === 'vids') vids = m;
-              if (name === 'presence') presence = Object.fromEntries(Object.values(m).map(x => [x.token, ms(x.at)]));
+              if (name === 'presence') presence = Object.fromEntries(Object.values(m).filter(x => x.id === 'me').map(x => [(x.root === 'parents' ? 'g:' : '') + x.token, ms(x.at)]));
               if (name === 'ratings') ratings = Object.fromEntries(Object.entries(m).map(([k, x]) => [k, { ...x, date: x.date || x.id }]));
               if (name === 'avatar') avatars = Object.fromEntries(Object.values(m).map(x => [x.token, x]));
               render();

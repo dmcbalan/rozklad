@@ -1,6 +1,13 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
+    // Хто читає чат: одержувач ставить readAt (лише раз, лише на чужі), будь-хто ховає «для себе» свій прапорець
+    function chatUpdate(other, hideKey) {
+      let ch = request.resource.data.diff(resource.data).affectedKeys();
+      return ch.hasOnly(['readAt', hideKey])
+        && (!ch.hasAny(['readAt']) || (resource.data.by == other && !('readAt' in resource.data) && request.resource.data.readAt == request.time))
+        && request.resource.data.get(hideKey, true) == true;
+    }
     function isTeacher() {
       return request.auth != null && request.auth.token.email == 'ikramoonfeyx@gmail.com';
     }
@@ -48,6 +55,7 @@ service cloud.firestore {
           && (request.resource.data.by == 'student' || (request.resource.data.by == 'teacher' && isTeacher()));
         // скасувати повідомлення: учень — свої, викладач — будь-які
         allow delete: if isTeacher() || resource.data.by == 'student';
+        allow update: if isTeacher() || (exists(/databases/$(db)/documents/public/$(token)) && chatUpdate('teacher', 'hideS'));
       }
       // Дані вкладень чату (фото, файли, голосові) — окремо, щоб список повідомлень був легким
       match /msgData/{id} {
@@ -199,6 +207,14 @@ service cloud.firestore {
           && request.resource.data.created == request.time
           && (request.resource.data.by == 'parent' || (request.resource.data.by == 'teacher' && isTeacher()));
         allow delete: if isTeacher() || resource.data.by == 'parent';
+        allow update: if isTeacher() || (exists(/databases/$(db)/documents/parents/$(ptok)) && chatUpdate('teacher', 'hideP'));
+      }
+      // «В мережі» батьків
+      match /presence/{id} {
+        allow read: if true;
+        allow write: if id == 'me' && exists(/databases/$(db)/documents/parents/$(ptok))
+          && request.resource.data.keys().hasOnly(['at'])
+          && request.resource.data.at == request.time;
       }
       match /msgData/{id} {
         allow read: if true;

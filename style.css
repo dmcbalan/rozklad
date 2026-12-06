@@ -503,11 +503,6 @@ dialog.wide { width: min(760px, calc(100vw - 32px)); }
 .msg-img { display: block; width: min(260px, 62vw); height: auto; max-height: 320px; object-fit: cover; border-radius: 12px; margin: 2px 0 4px; } /* фіксована ширина — інакше бульбашка розтягується під справжній розмір фото */
 .msg-wait { width: 200px; max-width: 100%; aspect-ratio: 4/3; height: auto; margin-bottom: 4px; }
 .msg audio { display: block; width: 240px; max-width: 100%; height: 40px; margin: 2px 0 4px; }
-.msg-del { position: absolute; top: 50%; left: -32px; translate: 0 -50%; width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--surf); color: var(--mute); box-shadow: inset 0 0 0 1px var(--line); font-size: 11px; opacity: 0; transition: opacity .15s; cursor: pointer; }
-.msg:hover .msg-del, .msg-del:focus-visible { opacity: 1; }
-.msg-del:hover { color: var(--bad); }
-/* телефон: ✕ з'являється після натискання на своє повідомлення */
-@media (hover: none) { .msg-del { pointer-events: none; } .msg.sel .msg-del { opacity: 1; pointer-events: auto; } }
 .msg-file { display: inline-block; margin-bottom: 4px; color: inherit; font-weight: 600; text-decoration: underline; }
 
 .chat-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 10px; }
@@ -1489,3 +1484,70 @@ body.parent-mode {
 .tl-rate { margin-top: 2px; padding: 3px 9px; border: 0; border-radius: 999px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; color: #B7791F; background: color-mix(in srgb, #FFB020 16%, var(--surf)); box-shadow: inset 0 0 0 1px color-mix(in srgb, #FFB020 45%, transparent); }
 @media (max-width: 760px) { .ov-tl { grid-auto-columns: 78px; padding-bottom: 6px; } .ov-tl::before { left: 39px; right: 39px; } }
 @media (max-width: 760px) { .ov-tl { grid-auto-columns: minmax(62px, 1fr); } .ov-tl::before { left: 31px; right: 31px; top: 18px; } .tl i { width: 38px; height: 38px; font-size: 16px; } .tl b { font-size: 13px; } .tl span, .tl-rate { font-size: 10px; } }
+
+/* Чат: галочки, «Переглянуто», меню повідомлення */
+.msg .tick { margin-left: 4px; font-style: normal; letter-spacing: -3px; padding-right: 3px; }
+.msg .tick.read { color: #CFF7EC; }
+.parent-mode .msg .tick.read { color: inherit; font-weight: 800; }
+.msg-seen { align-self: flex-end; margin: -2px 6px 2px; font-size: 11.5px; color: var(--mute); }
+.msg-seen.read { color: color-mix(in srgb, var(--ok) 80%, var(--ink)); }
+@media (hover: none) { .msg { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } }
+.msg-menu { position: fixed; z-index: 1000; display: grid; min-width: 220px; max-width: calc(100vw - 16px); padding: 6px; border-radius: 14px; background: var(--surf);
+  box-shadow: 0 12px 34px -8px rgb(0 0 0 / .35), 0 0 0 1px var(--line); animation: mm-in .12s ease-out; }
+@keyframes mm-in { from { opacity: 0; scale: .96; } }
+.mm-info { margin: 0 0 4px; padding: 6px 10px 8px; border-bottom: 1px solid var(--line); font-size: 12px; line-height: 1.5; color: var(--mute); }
+.mm-info b { font-weight: 600; } .mm-info b.read { color: var(--ok); }
+.msg-menu button { padding: 9px 10px; border: 0; border-radius: 9px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.msg-menu button:hover, .msg-menu button:focus-visible { background: var(--surf2); outline: none; }
+.msg-menu button.bad { color: var(--bad); }
+
+/* Вкладка «Заняття»: наступне виділене, тиждень — мʼятний відтінок, пізніше — нейтрально, минулі — приглушено */
+.ls-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.me-hist .ls { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surf); }
+.ls-d { display: grid; place-items: center; align-content: center; height: 46px; border-radius: 11px; background: var(--surf2); line-height: 1.05; }
+.ls-d b { font-size: 18px; } .ls-d small { font-size: 11px; color: var(--mute); }
+.ls-m { display: grid; gap: 2px; min-width: 0; } .ls-m b { font-size: 14.5px; font-weight: 650; } .ls-m small { color: var(--mute); }
+.ls-r { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; }
+.me-hist .ls.near { padding: 12px 14px 12px 12px; border-color: color-mix(in srgb, var(--acc) 30%, var(--line)); background: color-mix(in srgb, var(--acc) 7%, var(--surf)); }
+.ls.near .ls-d { height: 54px; background: color-mix(in srgb, var(--acc) 16%, var(--surf)); color: color-mix(in srgb, var(--acc) 75%, var(--ink)); }
+.ls.near .ls-m b { font-size: 16px; } .ls.near .ls-m small { color: color-mix(in srgb, var(--acc) 70%, var(--ink)); font-weight: 600; }
+.ls.soon .ls-d { background: color-mix(in srgb, var(--mint, #0FB48F) 15%, var(--surf)); color: color-mix(in srgb, var(--mint, #0FB48F) 55%, var(--ink)); }
+.me-hist .ls.later { border-color: transparent; background: color-mix(in srgb, var(--surf2) 60%, transparent); }
+.ls.later .ls-m b { font-weight: 550; }
+.me-hist .ls.past { padding-block: 5px; border-style: dashed; background: transparent; }
+.ls.past .ls-d { height: 40px; background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.ls.past .ls-d b { font-size: 15px; color: var(--mute); } .ls.past .ls-m b { font-weight: 550; color: color-mix(in srgb, var(--ink) 75%, var(--mute)); }
+.me-hist .ls.off { opacity: .6; } .ls.off .ls-m b { text-decoration: line-through; }
+.ls-st { padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; --s: var(--mute); color: color-mix(in srgb, var(--s) 80%, var(--ink)); background: color-mix(in srgb, var(--s) 12%, var(--surf)); }
+.ls-st.present { --s: var(--ok); } .ls-st.absent { --s: var(--bad); } .ls-st.excused { --s: var(--warn); }
+.ls-sum { margin-left: 6px; padding: 2px 9px; border-radius: 999px; font-size: 11px; letter-spacing: .02em; text-transform: none; color: var(--ok); background: color-mix(in srgb, var(--ok) 11%, var(--surf)); }
+@media (max-width: 520px) { .me-hist .ls { grid-template-columns: 42px 1fr; } .ls-r { grid-column: 2; justify-content: flex-start; } .ls-d { height: 42px; } }
+
+/* Зошит: біла, ледь сірувата сторінка — відділяється від фону тонкою рамкою й мʼякою тінню; пошук тем */
+.nb-page { background-color: #FCFCFD;
+  background-image: linear-gradient(90deg, transparent 56px, #F2B8B8 56px, #F2B8B8 57.5px, transparent 57.5px), repeating-linear-gradient(to bottom, transparent 0 33px, #DCE3EE 33px 34px);
+  box-shadow: 0 0 0 1px #E6E9F0, 0 2px 4px rgba(30, 42, 90, .05), 0 18px 40px -22px rgba(30, 42, 90, .35), inset 6px 0 10px -9px rgba(30, 42, 90, .18); }
+.nb-page::before { background: radial-gradient(circle, #E1E4EB 4px, transparent 5px) 0 0 / 12px 68px repeat-y; }
+.nb-search { padding: 9px 12px 9px 34px; border: 0; border-radius: 12px; font: inherit; font-size: 14px; color: var(--ink);
+  background: var(--surf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A93A8' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") 11px 50% / 16px no-repeat;
+  box-shadow: inset 0 0 0 1px var(--line); }
+.nb-search:focus { outline: none; box-shadow: inset 0 0 0 2px var(--acc); }
+.nb-none { padding: 6px 4px; }
+@media (max-width: 760px) { .nb-page { background-image: linear-gradient(90deg, transparent 36px, #F2B8B8 36px, #F2B8B8 37.5px, transparent 37.5px), repeating-linear-gradient(to bottom, transparent 0 33px, #DCE3EE 33px 34px); } }
+
+/* Колесо фортуни: обідок з вогниками, глянець, золотий центр, стрілка-шпилька */
+.wheel { width: min(300px, 82vw); filter: drop-shadow(0 22px 30px rgb(42 45 120 / .28)); }
+#wheelDisc { box-shadow: none; }
+#wheelDisc text { font: 800 15px Onest, system-ui, sans-serif; paint-order: stroke; stroke: rgb(0 0 0 / .12); stroke-width: 2px; }
+.wheel-rim { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.bulb { fill: #FFF4CF; animation: bulb 1.4s ease-in-out infinite; }
+.bulb.b1 { animation-delay: -.7s; }
+@keyframes bulb { 50% { fill: #FFC93C; opacity: .55; } }
+.wheel.spin .bulb { animation-duration: .35s; }
+.wheel .pointer { top: -14px; width: 34px; height: 44px; border: 0; transform: translateX(-50%); transform-origin: 50% 12px; z-index: 2;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 44'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FFE7A3'/%3E%3Cstop offset='.55' stop-color='%23F5B83D'/%3E%3Cstop offset='1' stop-color='%23C98A17'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M17 43 3.6 19.5A15 15 0 1 1 30.4 19.5Z' fill='url(%23g)' stroke='%23fff' stroke-width='2.4' stroke-linejoin='round'/%3E%3Ccircle cx='17' cy='13' r='5' fill='%232A2D78'/%3E%3C/svg%3E") center / contain no-repeat;
+  filter: drop-shadow(0 4px 4px rgb(0 0 0 / .3)); }
+.wheel.spin .pointer { animation: tick .11s ease-in-out infinite alternate; }
+@keyframes tick { to { transform: translateX(-50%) rotate(-14deg); } }
+@media (prefers-reduced-motion: reduce) { .bulb, .wheel.spin .pointer { animation: none; } }
+.wheel { margin-top: 26px; }
