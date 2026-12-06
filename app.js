@@ -763,7 +763,16 @@ function renderNav() {
   ].filter(Boolean).map(([a, i, t, v]) => `<button data-set="${a}"><span>${i}</span><b>${esc(t)}</b><small>${esc(v)}</small><i>›</i></button>`).join('');
 }
 
+// Прелоадер ховаємо, щойно є розклад і (якщо відкрито) кабінет; мінімум ~0,9 с, щоб анімація не блимала
+let bootLessons = false;
+function hideBoot() {
+  const b = document.getElementById('boot');
+  if (!b || hideBoot.t) return;
+  hideBoot.t = setTimeout(() => { b.classList.add('out'); setTimeout(() => b.remove(), 600); }, Math.max(0, 900 - performance.now()));
+}
+setTimeout(hideBoot, 4000);
 function render() {
+  if (bootLessons && (!token || me || meMissing) && (!parentId || parent !== null) && (!folioId || folio !== null)) hideBoot();
   if (parentId) return renderParent();
   if (contestId) return renderContest();
   if (folioId) return renderFolio();
@@ -3816,6 +3825,7 @@ try { meSeen = +localStorage.getItem('rozklad-chat-' + token) || 0; } catch {}
 
 if (!configured) {
   lessons = { ...SEED };
+  bootLessons = true;
   $('#setup').hidden = false;
   $('#login').onclick = () => toast('Спочатку підключи Firebase у config.js');
   render();
@@ -3833,7 +3843,7 @@ if (!configured) {
       }, onErr || (e => toast(e.message)));
 
       F.onSnapshot(F.collection(db, 'lessons'), s => {
-        lessons = {}; lessonFreeze = {};
+        lessons = {}; lessonFreeze = {}; bootLessons = true;
         s.forEach(d => { const x = d.data(); lessons[d.id] = x.student; if (x.frozenTo) lessonFreeze[d.id] = { from: x.frozenFrom || '', to: x.frozenTo }; });
         render();
       }, e => toast('Не вдалося завантажити розклад: ' + e.message));
