@@ -33,6 +33,7 @@ function setup() {
   // перевірка доступу до бази розкладу
   fs_('GET', '/lessons?pageSize=1');
   props.setProperty('LAST', new Date().toISOString()); // старі повідомлення не надсилаємо — лише нові з цієї миті
+  props.setProperty('LAST_SUBS', props.getProperty('LAST'));
   // лише свій тригер (інші скрипти проєкту не чіпаємо)
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'check').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('check').timeBased().everyMinutes(1).create();
@@ -45,23 +46,21 @@ function check() {
   if (!lock.tryLock(5000)) return; // попередній запуск ще працює
   try {
     const lines = [];
-    events_(lines);
-    reminders_(lines);
+    // кожна частина окремо: якщо, наприклад, ще будується індекс для ДЗ, чат і нагадування про уроки однаково працюють
+    [() => events_(lines, 'messages'), () => events_(lines, 'subs'), () => reminders_(lines)].forEach(part => { try { part(); } catch (e) { notifyError_(e); } });
     if (lines.length) send_(lines.join('\n\n'));
-  } catch (e) {
-    notifyError_(e);
   } finally { lock.releaseLock(); }
 }
 
 // ---------- нові повідомлення, ДЗ і роботи ----------
-function events_(lines) {
-  const props = PropertiesService.getScriptProperties();
-  const last = props.getProperty('LAST') || new Date().toISOString();
+function events_(lines, kind) {
+  const props = PropertiesService.getScriptProperties(), key = kind === 'subs' ? 'LAST_SUBS' : 'LAST'; // окрема позначка часу для чату й ДЗ
+  const last = props.getProperty(key) || props.getProperty('LAST') || new Date().toISOString();
   let newest = last;
   const who = students_();
   const take = d => { if (d.created && d.created > newest) newest = d.created; };
 
-  for (const d of since_('messages', last)) {
+  if (kind === 'messages') for (const d of since_('messages', last)) {
     take(d);
     const m = d.data, par = d.path[0] === 'parents', name = (par ? who.byPtok : who.byToken)[d.path[1]] || 'учень';
     if (m.by !== (par ? 'parent' : 'student')) continue; // свої відповіді не надсилаємо
@@ -69,7 +68,7 @@ function events_(lines) {
     const text = [att, cut_(m.text, 600)].filter(Boolean).join(' ');
     lines.push((par ? '👪 <b>Батьки ' + esc_(name) + '</b>' : '💬 <b>' + esc_(name) + '</b>') + ':\n' + esc_(text) + '\n<a href="' + SITE + '#tab:chats">Відповісти в чаті</a>');
   }
-  for (const d of since_('subs', last)) {
+  if (kind === 'subs') for (const d of since_('subs', last)) {
     take(d);
     if (d.path[0] !== 'public') continue;
     const s = d.data, name = who.byToken[d.path[1]] || 'учень', work = /^[pe][a-z0-9]{9}$/.test(s.hw || '');
@@ -78,7 +77,7 @@ function events_(lines) {
     const extra = [cut_(s.text, 300), s.link ? '🔗 ' + s.link : '', s.file ? '📎 ' + s.file : ''].filter(Boolean).join('\n');
     lines.push('📬 <b>' + esc_(name) + '</b> здав(ла) ' + esc_(what) + (extra ? ':\n' + esc_(extra) : '') + '\n<a href="' + SITE + '#tab:hw">Перевірити</a>');
   }
-  if (newest !== last) props.setProperty('LAST', newest);
+  if (newest !== last) props.setProperty(key, newest);
 }
 
 // Документи колекції (у всіх учнів і батьків), створені після `after`
@@ -186,9 +185,9 @@ function send_(text) {
 }
 // Про помилку — не частіше разу на годину (наприклад, коли Firestore просить створити індекс: у тексті буде посилання)
 function notifyError_(e) {
-  const cache = CacheService.getScriptCache();
-  if (cache.get('err')) return;
-  cache.put('err', '1', 3600);
+  const cache = CacheService.getScriptCache(), msg = String(e.message || e), key = 'err-' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, msg)).slice(0, 20);
+  if (cache.get(key)) return; // та сама помилка — не частіше разу на годину; різні — кожна окремо
+  cache.put(key, '1', 3600);
   send_('⚠️ Сповіщення розкладу: ' + esc_(String(e.message || e)).slice(0, 1500));
 }
 const esc_ = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
