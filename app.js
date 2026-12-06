@@ -436,6 +436,7 @@ function renderMe() {
   renderRate();
   renderNik();
   renderVidTeaser();
+  renderNotebook();
   renderPhotoGrid($('#photoGrid'), token, mePhotos, false);
 }
 
@@ -916,7 +917,7 @@ async function purgeStudent(n) {
   Object.entries(lessons).forEach(([k, v]) => v === n && refs.push(F.doc(db, 'lessons', k)));
   const all = async (...path) => (await F.getDocs(F.collection(db, ...path))).forEach(d => refs.push(d.ref));
   if (st.token) {
-    for (const c of ['photos', 'photoData', 'messages', 'msgData', 'notifs', 'subs', 'subData', 'spins', 'ratings', 'presence', 'avatar', 'tree', 'gifts', 'vids', 'vidData']) await all('public', st.token, c);
+    for (const c of ['photos', 'photoData', 'messages', 'msgData', 'notifs', 'subs', 'subData', 'spins', 'ratings', 'presence', 'avatar', 'tree', 'gifts', 'vids', 'vidData', 'notebook']) await all('public', st.token, c);
     refs.push(F.doc(db, 'public', st.token));
   }
   if (st.pid) { await all('portfolio', st.pid, 'works'); refs.push(F.doc(db, 'portfolio', st.pid)); }
@@ -2031,6 +2032,113 @@ async function downloadBackup() {
   btn.disabled = false; btn.textContent = '⬇️ Копія даних'; render();
 }
 $('#backupBtn').onclick = downloadBackup;
+
+// ---------- Зошит учня: теми з записами (public/{код}/notebook). Форматування — жирний, курсив, підкреслення, колір.
+// Вставляти й копіювати не можна: учень записує сам — так краще запам'ятовується.
+let meNotebook = {}, meNotebookReady = false, nbCur = null, nbSaveT = 0;
+const NB_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'BR', 'DIV', 'P', 'SPAN', 'FONT']);
+const nbColorOk = c => /^(#[0-9a-f]{3,6}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/i.test(String(c || '').trim());
+// лишаємо тільки дозволені теги й колір — решту (скрипти, посилання, картинки, стилі) відкидаємо, текст зберігаємо
+function nbClean(html) {
+  const t = document.createElement('template');
+  t.innerHTML = String(html || '');
+  const walk = el => [...el.childNodes].forEach(n => {
+    if (n.nodeType === 3) return;
+    if (n.nodeType !== 1 || ['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'IMG', 'SVG', 'VIDEO', 'AUDIO'].includes(n.tagName)) return n.remove();
+    walk(n);
+    if (!NB_TAGS.has(n.tagName)) return n.replaceWith(...n.childNodes);
+    const color = n.tagName === 'FONT' ? n.getAttribute('color') : n.style?.color;
+    [...n.attributes].forEach(a => n.removeAttribute(a.name));
+    if (color && nbColorOk(color)) n.tagName === 'FONT' ? n.setAttribute('color', color) : (n.style.color = color);
+  });
+  walk(t.content);
+  return t.innerHTML.slice(0, 90000);
+}
+console.assert(nbClean('<b onclick="x()">a</b><script>1</script><a href="javascript:1">b</a><span style="color:#E5364F;position:fixed">c</span><img src=x onerror=1>') === '<b>a</b>b<span style="color: rgb(229, 54, 79);">c</span>', 'nbClean()');
+let nbFont = false;
+function renderNotebook() {
+  if ($('#tab-me-notebook').hidden) return;
+  if (!nbFont) { nbFont = true; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap'; document.head.append(l); } // рукописний шрифт — лише коли відкрили зошит
+  const list = Object.entries(meNotebook).sort((a, b) => ms(b[1].created) - ms(a[1].created));
+  if (nbCur && !meNotebook[nbCur] && meNotebookReady) nbCur = null;
+  if (!nbCur && list.length) { nbCur = list[0][0]; nbLoad(); }
+  const html = list.map(([id, x], i) => `<button type="button" class="nb-tab${id === nbCur ? ' on' : ''}" data-nb="${id}" style="--h:${(i * 47 + 200) % 360}" role="listitem">
+    <b>${esc(x.title || 'Без назви')}</b><small>${x.created ? new Date(ms(x.created)).toLocaleDateString('uk', { day: 'numeric', month: 'short' }) : 'щойно'}</small></button>`).join('');
+  const box = $('#nbList');
+  if (box._html !== html) box.innerHTML = box._html = html;
+  const has = !!nbCur;
+  $('#nbPage').hidden = !has; $('#nbBar').hidden = !has; $('#nbEmpty').hidden = has || !meNotebookReady;
+}
+// тему вантажимо в редактор лише при перемиканні — щоб наші ж збереження не збивали курсор
+function nbLoad() {
+  const x = meNotebook[nbCur] || {};
+  $('#nbTitle').value = x.title || '';
+  $('#nbText').innerHTML = nbClean(x.html || '');
+  $('#nbStatus').textContent = '';
+}
+function nbSave(now) {
+  clearTimeout(nbSaveT);
+  const go = () => {
+    if (!nbCur || !token || !F) return;
+    const title = $('#nbTitle').value.trim().slice(0, 100) || 'Без назви', html = nbClean($('#nbText').innerHTML);
+    $('#nbStatus').textContent = 'Зберігаю…';
+    F.updateDoc(F.doc(db, 'public', token, 'notebook', nbCur), { title, html, updated: F.serverTimestamp() })
+      .then(() => { $('#nbStatus').textContent = 'Збережено ✓'; }).catch(e => { $('#nbStatus').textContent = ''; toast('Не збереглося: ' + e.message); });
+  };
+  now ? go() : (nbSaveT = setTimeout(go, 900), $('#nbStatus').textContent = '✏️');
+}
+$('#nbNew').onclick = async () => {
+  if (!token || !F) return;
+  nbSave(true);
+  const ref = F.doc(F.collection(db, 'public', token, 'notebook'));
+  try { await F.setDoc(ref, { title: 'Нова тема', html: '', created: F.serverTimestamp(), updated: F.serverTimestamp() }); }
+  catch (e) { return toast('Не вдалося створити тему: ' + e.message); }
+  nbCur = ref.id; meNotebook[nbCur] = meNotebook[nbCur] || { title: 'Нова тема', html: '' };
+  nbLoad(); renderNotebook();
+  $('#nbTitle').focus(); $('#nbTitle').select();
+};
+$('#nbList').onclick = e => {
+  const b = e.target.closest('[data-nb]');
+  if (!b || b.dataset.nb === nbCur) return;
+  nbSave(true); nbCur = b.dataset.nb; nbLoad(); renderNotebook();
+};
+$('#nbDel').onclick = () => {
+  const b = $('#nbDel');
+  if (!nbCur) return;
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Точно видалити тему?'; clearTimeout(b._t); b._t = setTimeout(() => { b.dataset.sure = ''; b.textContent = '🗑'; }, 6000); return; }
+  b.dataset.sure = ''; b.textContent = '🗑'; clearTimeout(nbSaveT);
+  const id = nbCur; nbCur = null;
+  run(F.deleteDoc(F.doc(db, 'public', token, 'notebook', id)).then(() => toast('Тему видалено')));
+  delete meNotebook[id]; renderNotebook(); if (nbCur) nbLoad();
+};
+$('#nbTitle').addEventListener('input', () => nbSave());
+$('#nbText').addEventListener('input', () => nbSave());
+// панель: кнопки не забирають фокус, щоб форматування застосувалось до виділеного
+$('#nbBar').addEventListener('mousedown', e => { if (e.target.closest('[data-cmd],[data-color]')) e.preventDefault(); });
+$('#nbBar').addEventListener('click', e => {
+  const c = e.target.closest('[data-cmd]'), col = e.target.closest('[data-color]');
+  if (!c && !col) return;
+  $('#nbText').focus();
+  document.execCommand('styleWithCSS', false, true);
+  if (c) document.execCommand(c.dataset.cmd);
+  if (col) document.execCommand('foreColor', false, col.dataset.color);
+  nbSave();
+});
+// без вставки й перетягування (і на телефоні — через beforeinput), без копіювання з зошита
+const nbNoPaste = e => { e.preventDefault(); toast('✍️ Вставляти не можна — запиши своїми словами, так краще запам\'ятовується'); };
+['nbText', 'nbTitle'].forEach(id => {
+  const el = $('#' + id);
+  el.addEventListener('paste', nbNoPaste);
+  el.addEventListener('drop', nbNoPaste);
+  el.addEventListener('beforeinput', e => { if (/^insertFrom(Paste|Drop|PasteAsQuotation|YankRing)$/.test(e.inputType)) nbNoPaste(e); });
+  ['copy', 'cut'].forEach(ev => el.addEventListener(ev, e => e.preventDefault()));
+});
+$('#nbText').addEventListener('dragstart', e => e.preventDefault());
+$('#nbText').addEventListener('keydown', e => { // Ctrl+B / I / U — як у Word
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const k = { b: 'bold', i: 'italic', u: 'underline' }[e.key.toLowerCase()] || { 'и': 'bold', 'ш': 'italic', 'г': 'underline' }[e.key.toLowerCase()];
+  if (k) { e.preventDefault(); document.execCommand(k); nbSave(); }
+});
 
 // ---------- Відеовідгуки: учень записує (30 с – 2 хв), шматки до 896 000 символів base64 у public/{код}/vidData; викладач схвалює ----------
 const VID_CHUNK = 896000, VID_MAX_BYTES = 8 * 1024 * 1024, VID_MAX_SEC = 120;
@@ -3521,6 +3629,7 @@ if (!configured) {
       mine('spins', m => meSpins = m);
       mine('gifts', m => meGifts = m);
       mine('vids', m => meVids = m);
+      mine('notebook', m => { meNotebook = m; meNotebookReady = true; });
       mine('notifs', m => meNotifs = m);
       mine('avatar', m => meAvatar = m.me || {});
       mine('tree', m => { if (m.me) meTree = m.me; });

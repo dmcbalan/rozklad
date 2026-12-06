@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1799600000">
+<link rel="stylesheet" href="style.css?v=1799700000">
 </head>
 <body>
 
@@ -60,6 +60,7 @@
       <button data-tab="me-chat"><i>💬</i>Чат <b id="meUnread" hidden></b></button>
       <button data-tab="me-lessons"><i>📅</i>Заняття</button>
       <button data-tab="me-hw"><i>📚</i>Домашні</button>
+      <button data-tab="me-notebook"><i>📓</i>Зошит</button>
       <button data-tab="me-awards"><i>🏆</i>Нагороди</button>
       <button data-tab="me-avatar"><i>🧸</i>Персонаж</button>
       <button data-tab="me-photos"><i>🖼️</i>Мої роботи</button>
@@ -86,6 +87,35 @@
     </div>
     <div id="tab-me-lessons" class="tab" hidden><div id="meLessons"></div></div>
     <div id="tab-me-hw" class="tab" hidden><div id="meHw"></div></div>
+    <div id="tab-me-notebook" class="tab" hidden>
+      <div class="nb">
+        <aside class="nb-side">
+          <button type="button" class="nb-new" id="nbNew">＋ Нова тема</button>
+          <div class="nb-list" id="nbList" role="list"></div>
+        </aside>
+        <div class="nb-main">
+          <div class="nb-bar" id="nbBar" role="toolbar" aria-label="Форматування">
+            <button type="button" data-cmd="bold" title="Жирний" aria-label="Жирний"><b>Ж</b></button>
+            <button type="button" data-cmd="italic" title="Курсив" aria-label="Курсив"><i>К</i></button>
+            <button type="button" data-cmd="underline" title="Підкреслений" aria-label="Підкреслений"><u>П</u></button>
+            <span class="nb-sep"></span>
+            <button type="button" class="nb-col" data-color="#1E2A5A" style="--c:#1E2A5A" title="Синьо-чорна ручка" aria-label="Синьо-чорний"></button>
+            <button type="button" class="nb-col" data-color="#2F6BFF" style="--c:#2F6BFF" title="Синя ручка" aria-label="Синій"></button>
+            <button type="button" class="nb-col" data-color="#E5364F" style="--c:#E5364F" title="Червона ручка" aria-label="Червоний"></button>
+            <button type="button" class="nb-col" data-color="#0E9C6E" style="--c:#0E9C6E" title="Зелена ручка" aria-label="Зелений"></button>
+            <button type="button" class="nb-col" data-color="#8A3FFC" style="--c:#8A3FFC" title="Фіолетова ручка" aria-label="Фіолетовий"></button>
+            <button type="button" class="nb-col" data-color="#E07A00" style="--c:#E07A00" title="Помаранчева ручка" aria-label="Помаранчевий"></button>
+            <span class="nb-status" id="nbStatus"></span>
+            <button type="button" class="nb-del" id="nbDel" title="Видалити тему">🗑</button>
+          </div>
+          <div class="nb-page" id="nbPage">
+            <input class="nb-title" id="nbTitle" maxlength="100" placeholder="Назва теми" aria-label="Назва теми" autocomplete="off">
+            <div class="nb-text" id="nbText" contenteditable="true" spellcheck="true" aria-label="Записи" data-ph="Пиши тут важливе для себе: правила, приклади, що пояснив викладач ✍️"></div>
+          </div>
+          <p class="nb-empty" id="nbEmpty" hidden>📓 Твій зошит. Створи першу тему кнопкою «＋ Нова тема» й записуй сюди важливе з уроків.</p>
+        </div>
+      </div>
+    </div>
     <div id="tab-me-awards" class="tab" hidden>
       <div id="meLevel"></div>
       <div class="wheel-box">
@@ -424,7 +454,7 @@
 <div id="toast" role="status"></div>
 <canvas id="snow" aria-hidden="true" hidden></canvas>
 
-<script src="config.js?v=1799600000"></script>
-<script src="app.js?v=1799600000"></script>
+<script src="config.js?v=1799700000"></script>
+<script src="app.js?v=1799700000"></script>
 </body>
 </html>

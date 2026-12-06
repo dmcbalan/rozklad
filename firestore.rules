@@ -125,6 +125,22 @@ service cloud.firestore {
           && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
         allow delete: if isTeacher();
       }
+      // Зошит учня: теми й записи (HTML з жирним/курсивом/підкресленням/кольором — очищає сторінка); веде сам учень
+      match /notebook/{id} {
+        allow read: if true;
+        allow create: if exists(/databases/$(db)/documents/public/$(token))
+          && id.size() <= 40
+          && request.resource.data.keys().hasOnly(['title', 'html', 'created', 'updated'])
+          && request.resource.data.title is string && request.resource.data.title.size() <= 100
+          && request.resource.data.html is string && request.resource.data.html.size() <= 100000
+          && request.resource.data.created == request.time && request.resource.data.updated == request.time;
+        allow update: if exists(/databases/$(db)/documents/public/$(token))
+          && request.resource.data.keys().hasOnly(['title', 'html', 'created', 'updated'])
+          && request.resource.data.title is string && request.resource.data.title.size() <= 100
+          && request.resource.data.html is string && request.resource.data.html.size() <= 100000
+          && request.resource.data.created == resource.data.created && request.resource.data.updated == request.time;
+        allow delete: if exists(/databases/$(db)/documents/public/$(token));
+      }
       // Відгук про урок: документ = id відмітки «Був», лише створення → одна оцінка на урок
       match /ratings/{id} {
         allow read: if true;

@@ -1269,7 +1269,7 @@ body.parent-mode {
 }
 @media (max-width: 760px) {
   /* вкладки кабінету — сітка плиток з іконками: усе видно одразу, без прокрутки вбік */
-  #me .me-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; padding: 6px; border-radius: 20px; overflow: visible; }
+  #me .me-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; padding: 6px; border-radius: 20px; overflow: visible; }
   #me .me-tabs button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 2px 7px; border-radius: 14px; font-size: 11.5px; line-height: 1.15; white-space: normal; text-align: center; position: relative; }
   #me .me-tabs button i { margin: 0; font-size: 22px; line-height: 1.1; }
   #me .me-tabs button.on { background: var(--surf); color: var(--acc); box-shadow: inset 0 0 0 2px var(--acc); }
@@ -1359,3 +1359,50 @@ body.parent-mode {
 @media (max-width: 760px) { .stu-search { flex: 1 1 100%; } }
 
 .vid-broken { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--warn) 12%, var(--surf)); font-size: 14px; }
+
+/* ---------- Зошит учня ---------- */
+.nb { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: start; }
+.nb-side { display: flex; flex-direction: column; gap: 8px; }
+.nb-new { border: 0; border-radius: 14px; padding: 11px 14px; font: inherit; font-weight: 700; color: #fff; cursor: pointer; background: linear-gradient(120deg, var(--acc), var(--acc2)); box-shadow: 0 8px 20px -10px var(--acc); }
+.nb-list { display: flex; flex-direction: column; gap: 6px; max-height: 62vh; overflow-y: auto; padding-right: 2px; }
+.nb-tab { --t: hsl(var(--h) 75% 60%); position: relative; display: flex; flex-direction: column; gap: 1px; padding: 10px 12px 10px 16px; border: 0; border-radius: 12px; text-align: left; font: inherit; cursor: pointer;
+  background: var(--surf2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.nb-tab::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--t); }
+.nb-tab b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nb-tab small { color: var(--mute); font-size: 11px; }
+.nb-tab.on { box-shadow: inset 0 0 0 2px var(--t); background: color-mix(in srgb, var(--t) 12%, var(--surf)); }
+.nb-main { min-width: 0; }
+.nb-bar { position: sticky; top: calc(70px + env(safe-area-inset-top, 0px)); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; margin-bottom: 10px; border-radius: 14px; background: var(--surf); box-shadow: inset 0 0 0 1px var(--line), 0 8px 20px -16px rgba(0,0,0,.5); }
+.nb-bar button { min-width: 36px; height: 36px; border: 0; border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
+.nb-bar button:hover { box-shadow: inset 0 0 0 2px var(--acc); }
+.nb-bar .nb-col { width: 30px; min-width: 30px; height: 30px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 2px rgba(255,255,255,.6), 0 0 0 1px var(--line); }
+.nb-sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
+.nb-status { margin-left: auto; color: var(--mute); font-size: 12px; }
+.nb-del { font-size: 13px !important; padding: 0 10px; color: var(--bad) !important; }
+/* сторінка — розлінований папір з полем, як у шкільному зошиті (світла і в темній темі) */
+.nb-page { position: relative; border-radius: 6px 18px 18px 6px; padding: 18px 22px 36px 74px; min-height: 60vh; color: #1E2A5A;
+  background-color: #FFFDF6;
+  background-image: linear-gradient(90deg, transparent 56px, #F3A1A1 56px, #F3A1A1 58px, transparent 58px), repeating-linear-gradient(to bottom, transparent 0 33px, #C9DBF2 33px 34px);
+  background-position: 0 0, 0 65px; /* лінії — під рядками тексту (відступ 18 + назва 50 + рядок 34) */
+  box-shadow: 0 1px 0 #E8E3D3, 0 20px 40px -24px rgba(0,0,0,.55), inset 6px 0 10px -8px rgba(0,0,0,.25); }
+.nb-page::before { content: ''; position: absolute; left: 18px; top: 24px; bottom: 24px; width: 12px; background: radial-gradient(circle, #D9D3C2 4px, transparent 5px) 0 0 / 12px 68px repeat-y; } /* дірочки на полях */
+.nb-title { display: block; width: 100%; height: 50px; margin: 0; padding: 0; border: 0; background: none; outline: none; color: #C0392B; font: 700 30px/50px Caveat, 'Segoe Print', cursive; }
+.nb-title::placeholder { color: #D8A49E; }
+.nb-text { min-height: 48vh; outline: none; font: 500 23px/34px Caveat, 'Segoe Print', cursive; color: #1E2A5A; overflow-wrap: anywhere; user-select: text; caret-color: #2F6BFF; }
+.nb-text:empty::before { content: attr(data-ph); color: #A8B3C9; pointer-events: none; }
+.nb-text b, .nb-text strong { font-weight: 700; }
+.nb-text u { text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.nb-empty { padding: 40px 20px; text-align: center; color: var(--mute); border-radius: 18px; background: var(--surf2); box-shadow: inset 0 0 0 1px var(--line); }
+@media (max-width: 760px) {
+  .nb { grid-template-columns: 1fr; gap: 10px; }
+  .nb-list { flex-direction: row; overflow-x: auto; max-height: none; padding-bottom: 4px; }
+  .nb-tab { flex: none; max-width: 170px; }
+  .nb-bar { top: calc(62px + env(safe-area-inset-top, 0px)); gap: 5px; padding: 6px 8px; }
+  .nb-bar button { min-width: 32px; height: 32px; }
+  .nb-bar .nb-col { width: 26px; min-width: 26px; height: 26px; }
+  .nb-page { padding: 12px 14px 28px 48px; min-height: 55vh; }
+  .nb-page { background-image: linear-gradient(90deg, transparent 36px, #F3A1A1 36px, #F3A1A1 38px, transparent 38px), repeating-linear-gradient(to bottom, transparent 0 33px, #C9DBF2 33px 34px); background-position: 0 0, 0 59px; }
+  .nb-page::before { left: 10px; }
+  .nb-title { font-size: 26px; }
+  .nb-text { font-size: 21px; }
+}
