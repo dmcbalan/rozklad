@@ -365,39 +365,44 @@ function renderMe() {
     <div><h2>Привіт, ${esc(me.name)}!</h2><p class="muted">${me.course ? `📘 Курс: <b>${esc(me.course)}</b>` : 'Твій кабінет учня'}</p></div>
     <button class="x" id="forget" title="Це не я" aria-label="Закрити кабінет">✕</button>`;
   const fz = me.freeze && tzParts(BASE_TZ, Date.now()).date < me.freeze.to ? me.freeze : null;
+  // відлік до уроку: «через 25 хв», «через 3 год 10 хв», «через 2 дні»
+  const cd = mins == null ? '' : mins <= 0 ? 'іде зараз' : mins < 60 ? `через ${Math.ceil(mins)} хв` : mins < 1440 ? `через ${Math.floor(mins / 60)} год${Math.round(mins % 60) ? ` ${Math.round(mins % 60)} хв` : ''}`
+    : `через ${Math.round(mins / 1440)} ${plural(Math.round(mins / 1440), 'день', 'дні', 'днів')}`;
+  const todayK = tzParts(tz, Date.now()).date, dayLabel = nv ? (nv.date === todayK ? 'Сьогодні' : nv.date === addDays(todayK, 1) ? 'Завтра' : DAYS[dayIdx(parseIso(nv.date))]) : '';
+  const hist = (me.history || []).slice(0, 6);
   $('#meMain').innerHTML = `${fz ? `<p class="frozen-note">❄️ Абонемент заморожено${tzParts(BASE_TZ, Date.now()).date < fz.from ? ` з ${longDate(fz.from)}` : ''} до <b>${longDate(fz.to)}</b>. Заняття відновляться в твій звичний час. Уроки за цей час не списуються.</p>` : ''}
-    <div class="me-body">
-      <div class="ring${r <= 0 ? ' bad' : r <= 2 ? ' warn' : ''}" style="--p:${pct}">
-        <strong>${r}</strong><small>${r === 1 ? 'урок' : r >= 2 && r <= 4 ? 'уроки' : 'уроків'}<br>залишилось</small>
-      </div>
-      <div class="me-next">
-        <p class="label">Наступне заняття</p>
-        ${next ? `<p class="when">${DAYS[dayIdx(parseIso(nv.date))]}, ${longDate(nv.date)}<b>${hm(nv.min)}</b></p>
-          ${tz !== BASE_TZ ? `<p class="muted small">${esc(tzName(tz))} · ${kyivNote(next.h)}</p>` : ''}
-          ${next.kind !== 'regular' ? `<span class="tag k-${next.kind}">${KIND[next.kind]}</span>` : ''}`
-          : '<p class="when">Поки не заплановано</p>'}
-        ${join}
-        <p class="muted">Оплачено уроків: ${paid}${r <= 1 ? ' · <b class="bad">час поповнити абонемент</b>' : ''}</p>
-      </div>
-      <div class="me-hist">
-        <p class="label">Останні заняття</p>
-        ${histList((me.history || []).slice(0, 5))}
-      </div>
-    </div>
-    <div class="me-extra">
-      <div class="hw">
-        <p class="label">📚 Домашнє завдання</p>
-        ${hw ? `<p class="hw-text">${esc(hw.homework)}</p><p class="muted small">від ${longDate(hw.date)}${hw.topic ? ' · тема: ' + esc(hw.topic) : ''}</p>`
-          : '<p class="muted">Поки немає домашнього завдання</p>'}
-        ${last && last !== hw && last.topic ? `<p class="muted small">Останній урок (${longDate(last.date)}): ${esc(last.topic)}</p>` : ''}
-      </div>
-      <div class="awards">
-        <p class="label">🏆 Мій рівень</p>
-        ${lvlHtml(g)}
-        ${me.streak ? `<p class="streak">🔥 <b>${me.streak}</b> ${plural(me.streak, 'урок', 'уроки', 'уроків')} поспіль без пропусків</p>` : ''}
-        ${g.medals.length ? `<div class="medals">${g.medals.slice(-6).map(b => medalHtml(b, 'mini')).join('')}</div>`
-          : '<p class="muted small">Перша медаль — після першого уроку 🎉</p>'}
-      </div>
+    <div class="ov">
+      <section class="ov-next${live ? ' live' : ''}">
+        <p class="ov-k">Наступне заняття</p>
+        ${next ? `<p class="ov-day">${dayLabel}, ${longDate(nv.date)}</p>
+          <p class="ov-time">${hm(nv.min)}<span class="ov-cd">⏳ ${cd}</span></p>
+          <p class="ov-meta">${next.kind !== 'regular' ? `<span class="ov-tag">${KIND[next.kind]}</span>` : ''}${tz !== BASE_TZ ? `<span>${esc(tzName(tz))} · ${kyivNote(next.h)}</span>` : ''}${me.course ? `<span>📘 ${esc(me.course)}</span>` : ''}</p>
+          ${live ? `<a class="ov-join" href="${MEET}" target="_blank" rel="noopener">🎥 ${mins > 0 ? `Приєднатися · старт через ${Math.ceil(mins)} хв` : 'Приєднатися до уроку'}</a>` : '<p class="ov-hint">Кнопка входу на урок з\'явиться тут за 10 хв до початку</p>'}`
+          : '<p class="ov-day">Поки не заплановано</p><p class="ov-hint">Щойно викладач поставить заняття — воно з\'явиться тут</p>'}
+      </section>
+      <section class="ov-bal${r <= 0 ? ' bad' : r <= 2 ? ' warn' : ''}">
+        <div class="ring${r <= 0 ? ' bad' : r <= 2 ? ' warn' : ''}" style="--p:${pct}"><strong>${r}</strong><small>${plural(r, 'урок', 'уроки', 'уроків')}<br>залишилось</small></div>
+        <p class="ov-sub">з ${paid} оплачених</p>
+        ${r <= 1 ? '<p class="ov-pill">💳 Час поповнити абонемент</p>' : ''}
+      </section>
+      <section class="ov-lvl">
+        <div class="ov-lvl-top"><span class="av-face">${avatarSvg(meAv(), g.lvl, 58)}</span>${lvlHtml(g)}</div>
+        <div class="ov-chips">${me.streak ? `<span class="ov-fire">🔥 ${me.streak} ${plural(me.streak, 'урок', 'уроки', 'уроків')} поспіль</span>` : ''}<span>🏅 ${g.medals.length} ${plural(g.medals.length, 'медаль', 'медалі', 'медалей')}</span></div>
+        ${g.medals.length ? `<div class="medals">${g.medals.slice(-7).map(x => medalHtml(x, 'mini')).join('')}</div>` : '<p class="muted small">Перша медаль — після першого уроку 🎉</p>'}
+      </section>
+      <section class="ov-hw">
+        <i class="ov-tape" aria-hidden="true"></i>
+        <p class="ov-k">📚 Домашнє завдання</p>
+        ${hw ? `<p class="ov-hw-t">${esc(hw.homework)}</p><p class="ov-hw-m">від ${longDate(hw.date)}${hw.topic ? ' · ' + esc(hw.topic) : ''}</p><button class="ov-link" data-gotab="me-hw">Відкрити й здати →</button>`
+          : '<p class="ov-hw-t muted">Поки немає домашнього завдання 🎉</p>'}
+        ${last && last !== hw && last.topic ? `<p class="ov-hw-m">Останній урок (${longDate(last.date)}): ${esc(last.topic)}</p>` : ''}
+      </section>
+      <section class="ov-hist">
+        <p class="ov-k">Останні заняття</p>
+        ${hist.length ? `<div class="ov-hist-row">${hist.map(x => `<div class="ov-h ${x.status}"><b>${parseIso(x.date).getDate()}</b><small>${parseIso(x.date).toLocaleDateString('uk', { month: 'short' })}</small>
+          <span>${LABEL[x.status] || ''}</span>${ratingFor(x) ? `<i>${'★'.repeat(ratingFor(x).stars)}</i>` : x.status === 'present' ? `<button class="rate-btn" data-rate="${esc(rkey(x))}">☆ Оцінити</button>` : ''}</div>`).join('')}</div>`
+          : '<p class="muted small">Ще немає відміток</p>'}
+      </section>
     </div>`;
   $('#meLessons').innerHTML = `<div class="me-hist">
       <p class="label">Найближчі 4 тижні${tz !== BASE_TZ ? ` · час: ${esc(tzName(tz))}` : ''}</p>
