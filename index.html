@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1800900000">
+<link rel="stylesheet" href="style.css?v=1801000000">
 <style>
 #boot{position:fixed;inset:0;z-index:9999;display:grid;place-content:center;justify-items:center;background:radial-gradient(55% 45% at 50% 42%,#1D2152,#070B1A 72%);color:#fff;font-family:Onest,system-ui,sans-serif;transition:opacity .5s ease,visibility .5s}
 #boot.out{opacity:0;visibility:hidden}
@@ -119,7 +119,7 @@
         <div class="composer">
           <label class="ic" title="Фото з галереї"><input type="file" accept="image/*" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3.2L9 6h6l1.8 2.5H20V19H4Z"/><circle cx="12" cy="13.2" r="3.4"/></svg></label>
           <textarea enterkeyhint="send" name="text" rows="1" maxlength="20000" placeholder="Напиши викладачу…" aria-label="Повідомлення"></textarea>
-          <label class="ic" title="Файл"><input type="file" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 11.5 12 19a5 5 0 0 1-7-7l7.8-7.8a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.8a1.6 1.6 0 0 1-2.3-2.3l7.1-7.1"/></svg></label>
+          <button type="button" class="ic" data-stkpick title="Стікери" aria-label="Стікери"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12.5V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h5.5Z"/><path d="M20 12.5 12.5 20v-4.5a3 3 0 0 1 3-3Z"/><path d="M9 10h.01M15 10h.01M9 14.5c1.6 1.2 4.4 1.2 6 0"/></svg></button><label class="ic" title="Файл"><input type="file" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 11.5 12 19a5 5 0 0 1-7-7l7.8-7.8a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.8a1.6 1.6 0 0 1-2.3-2.3l7.1-7.1"/></svg></label>
         </div>
         <button type="button" class="ic cancel" data-voicecancel hidden title="Скасувати запис" aria-label="Скасувати запис">✕</button>
         <button type="button" class="ic act" data-voice title="Голосове: натисни, щоб почати, ще раз — надіслати" aria-label="Голосове повідомлення"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
@@ -153,12 +153,15 @@
             <button type="button" class="nb-col" data-color="#0E9C6E" style="--c:#0E9C6E" title="Зелена ручка" aria-label="Зелений"></button>
             <button type="button" class="nb-col" data-color="#8A3FFC" style="--c:#8A3FFC" title="Фіолетова ручка" aria-label="Фіолетовий"></button>
             <button type="button" class="nb-col" data-color="#E07A00" style="--c:#E07A00" title="Помаранчева ручка" aria-label="Помаранчевий"></button>
+            <button type="button" class="nb-stkbtn" data-nbstk title="Наліпки">🎨 Наліпки</button>
             <span class="nb-status" id="nbStatus"></span>
             <button type="button" class="nb-del" id="nbDel" title="Видалити тему">🗑</button>
           </div>
+          <div class="nb-tray" id="nbTray" hidden></div>
           <div class="nb-page" id="nbPage">
             <input class="nb-title" id="nbTitle" maxlength="100" placeholder="Назва теми" aria-label="Назва теми" autocomplete="off">
             <div class="nb-text" id="nbText" contenteditable="true" spellcheck="true" aria-label="Записи" data-ph="Пиши тут важливе для себе: правила, приклади, що пояснив викладач ✍️"></div>
+            <div class="nb-stks" id="nbStks"></div>
           </div>
           <p class="nb-empty" id="nbEmpty" hidden>📓 Твій зошит. Створи першу тему кнопкою «＋ Нова тема» й записуй сюди важливе з уроків.</p>
         </div>
@@ -288,7 +291,7 @@
             <div class="composer">
               <label class="ic" title="Фото з галереї"><input type="file" accept="image/*" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3.2L9 6h6l1.8 2.5H20V19H4Z"/><circle cx="12" cy="13.2" r="3.4"/></svg></label>
               <textarea enterkeyhint="send" name="text" rows="1" maxlength="20000" placeholder="Відповісти учню…" aria-label="Повідомлення"></textarea>
-              <label class="ic" title="Файл"><input type="file" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 11.5 12 19a5 5 0 0 1-7-7l7.8-7.8a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.8a1.6 1.6 0 0 1-2.3-2.3l7.1-7.1"/></svg></label>
+              <button type="button" class="ic" data-stkpick title="Стікери" aria-label="Стікери"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12.5V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h5.5Z"/><path d="M20 12.5 12.5 20v-4.5a3 3 0 0 1 3-3Z"/><path d="M9 10h.01M15 10h.01M9 14.5c1.6 1.2 4.4 1.2 6 0"/></svg></button><label class="ic" title="Файл"><input type="file" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 11.5 12 19a5 5 0 0 1-7-7l7.8-7.8a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.8a1.6 1.6 0 0 1-2.3-2.3l7.1-7.1"/></svg></label>
             </div>
             <button type="button" class="ic cancel" data-voicecancel hidden title="Скасувати запис" aria-label="Скасувати запис">✕</button>
             <button type="button" class="ic act" data-voice title="Голосове: натисни, щоб почати, ще раз — надіслати" aria-label="Голосове повідомлення"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
@@ -316,7 +319,7 @@
         <div class="composer">
           <label class="ic" title="Фото з галереї"><input type="file" accept="image/*" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3.2L9 6h6l1.8 2.5H20V19H4Z"/><circle cx="12" cy="13.2" r="3.4"/></svg></label>
           <textarea enterkeyhint="send" name="text" rows="1" maxlength="20000" placeholder="Повідомлення викладачу…" aria-label="Повідомлення"></textarea>
-          <label class="ic" title="Файл"><input type="file" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 11.5 12 19a5 5 0 0 1-7-7l7.8-7.8a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.8a1.6 1.6 0 0 1-2.3-2.3l7.1-7.1"/></svg></label>
+          <button type="button" class="ic" data-stkpick title="Стікери" aria-label="Стікери"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12.5V7a3 3 0 0 0-3-3H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h5.5Z"/><path d="M20 12.5 12.5 20v-4.5a3 3 0 0 1 3-3Z"/><path d="M9 10h.01M15 10h.01M9 14.5c1.6 1.2 4.4 1.2 6 0"/></svg></button><label class="ic" title="Файл"><input type="file" data-att hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 11.5 12 19a5 5 0 0 1-7-7l7.8-7.8a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.8a1.6 1.6 0 0 1-2.3-2.3l7.1-7.1"/></svg></label>
         </div>
         <button type="button" class="ic cancel" data-voicecancel hidden title="Скасувати запис" aria-label="Скасувати запис">✕</button>
         <button type="button" class="ic act" data-voice title="Голосове: натисніть, щоб почати, ще раз — надіслати" aria-label="Голосове повідомлення"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
@@ -528,7 +531,7 @@
 <div id="toast" role="status"></div>
 <canvas id="snow" aria-hidden="true" hidden></canvas>
 
-<script src="config.js?v=1800900000"></script>
-<script src="app.js?v=1800900000"></script>
+<script src="config.js?v=1801000000"></script>
+<script src="app.js?v=1801000000"></script>
 </body>
 </html>

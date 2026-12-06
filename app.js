@@ -462,6 +462,7 @@ function renderMe() {
   renderVidTeaser();
   renderNotebook();
   renderMyWorks();
+  renderPraise();
 }
 // «Мої роботи»: картки з назвою; що вже в портфоліо — видно позначкою
 let myWorks = [];
@@ -487,7 +488,7 @@ const byTime = list => list.sort((a, b) => ms(a.created) - ms(b.created));
 // Чат батьків лежить у parents/{код}; у списках його токен — 'g:' + код
 const chatRoot = tok => tok.startsWith('g:') ? ['parents', tok.slice(2)] : ['public', tok];
 const chatTok = k => k?.startsWith('g:') ? (students[k.slice(2)]?.ptok ? 'g:' + students[k.slice(2)].ptok : undefined) : students[k]?.token;
-const msgText = m => m.text || { image: '📷 Фото', file: '📎 ' + (m.name || 'Файл'), voice: '🎤 Голосове' }[m.kind] || '';
+const msgText = m => m.kind === 'sticker' ? '🎨 ' + (STK[m.text]?.[0] || 'Стікер') : m.text || { image: '📷 Фото', file: '📎 ' + (m.name || 'Файл'), voice: '🎤 Голосове' }[m.kind] || '';
 function loadMsgData(tok, id) {
   if (imgCache[id]) return;
   imgCache[id] = 'loading';
@@ -530,7 +531,7 @@ function renderMsgs(el, list, mine, key, tok) {
     const t = new Date(ms(m.created) || Date.now()), d = iso(t);
     const sep = d !== day ? `<p class="chat-day">${longDate(d)}</p>` : '';
     day = d;
-    return `${sep}<div class="msg${m.by === mine ? ' mine' : ''}${list[i + 1]?.by !== m.by || iso(new Date(ms(list[i + 1].created))) !== d ? ' tail' : ''}" data-id="${m.id || ''}">${msgAtt(m, tok)}${esc(m.text || '')}<small>${t.toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' })}${m.by === mine ? `<i class="tick${m.readAt ? ' read' : ''}" title="${m.readAt ? 'Прочитано' : 'Надіслано'}">${m.readAt ? '✓✓' : '✓'}</i>` : ''}</small></div>`;
+    return `${sep}<div class="msg${m.by === mine ? ' mine' : ''}${m.kind === 'sticker' ? ' stkmsg' : ''}${list[i + 1]?.by !== m.by || iso(new Date(ms(list[i + 1].created))) !== d ? ' tail' : ''}" data-id="${m.id || ''}">${m.kind === 'sticker' ? stkHtml(m.text) || esc(m.text) : msgAtt(m, tok) + esc(m.text || '')}<small>${t.toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' })}${m.by === mine ? `<i class="tick${m.readAt ? ' read' : ''}" title="${m.readAt ? 'Прочитано' : 'Надіслано'}">${m.readAt ? '✓✓' : '✓'}</i>` : ''}</small></div>`;
   }).join('') + seenLine(list, mine) : `<p class="empty">${mine === 'parent' ? 'Напишіть викладачу: питання про оплату, розклад чи успіхи дитини.' : mine === 'student' ? 'Напиши викладачу: питання про урок, ДЗ чи перенос заняття.' : 'Ще немає повідомлень'}</p>`;
   // перемальовуємо лише при змінах — інакше голосове обривається на кожному оновленні
   if (el._html !== html) el.innerHTML = el._html = html;
@@ -793,6 +794,36 @@ async function enablePush(silent) {
   } catch (e) { if (!silent) toast('Не вдалося увімкнути нагадування: ' + e.message); }
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-push]')) enablePush(); });
+// ---------- 💛 Похвала від батьків: кабінет батьків пише в public/{код дитини}/praise, дитина бачить з анімацією ----------
+const PRAISE = [['💛', 'Пишаюсь тобою!'], ['🔥', 'Круто вийшло!'], ['💪', 'Так тримати!'], ['🌟', 'Ти молодець!'], ['🚀', 'Рухаєшся вперед!'], ['🤗', 'Обіймаю!']];
+let mePraise = {};
+const praiseSeen = () => { try { return +localStorage.getItem('rozklad-praise-' + token) || 0; } catch { return 0; } };
+function renderPraise() {
+  if (!me || $('#tab-me-home').hidden || document.visibilityState !== 'visible' || $('#praiseFx')) return;
+  const seen = praiseSeen(), fresh = Object.values(mePraise).filter(x => ms(x.created) > seen && PRAISE[x.k]).sort((a, b) => ms(a.created) - ms(b.created));
+  if (!fresh.length) return;
+  const last = fresh.at(-1), p = PRAISE[last.k];
+  document.body.insertAdjacentHTML('beforeend', `<div id="praiseFx" class="praise-fx" role="dialog" aria-label="Похвала від батьків">
+    <div class="praise-hearts" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i % 7) * .25}s;--s:${.8 + (i % 4) * .25}">${['💛', '❤️', '💖', '⭐'][i % 4]}</i>`).join('')}</div>
+    <div class="praise-card"><span class="praise-e">${p[0]}</span><small>Батьки пишуть тобі</small><b>${esc(p[1])}</b>
+      ${fresh.length > 1 ? `<p class="praise-more">і ще ${fresh.length - 1}: ${fresh.slice(0, -1).map(x => PRAISE[x.k][0]).join(' ')}</p>` : ''}
+      <button type="button" class="btn" data-praiseok>Дякую! 💛</button></div></div>`);
+  burst($('#praiseFx .praise-card'));
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-praiseok]')) {
+    try { localStorage.setItem('rozklad-praise-' + token, Math.max(...Object.values(mePraise).map(x => ms(x.created)), Date.now())); } catch {}
+    const fx = $('#praiseFx'); fx.classList.add('out'); setTimeout(() => fx.remove(), 400);
+  }
+  const b = e.target.closest('[data-praise]');
+  if (!b || !parent?.ctok || !F) return;
+  let last = 0; try { last = +localStorage.getItem('rozklad-praised-' + parentId) || 0; } catch {}
+  if (Date.now() - last < 60000) return toast('Похвалу вже надіслано 💛 Наступну можна за хвилинку');
+  b.disabled = true;
+  F.addDoc(F.collection(db, 'public', parent.ctok, 'praise'), { k: +b.dataset.praise, created: F.serverTimestamp() })
+    .then(() => { try { localStorage.setItem('rozklad-praised-' + parentId, Date.now()); } catch {} toast(`💛 Надіслано! ${parent.child} побачить це, коли зайде у свій кабінет`); })
+    .catch(err => toast('Не вдалося: ' + errText(err))).finally(() => { b.disabled = false; });
+});
 // Прелоадер ховаємо, щойно є розклад і (якщо відкрито) кабінет; мінімум ~0,9 с, щоб анімація не блимала
 let bootLessons = false;
 function hideBoot() {
@@ -1218,7 +1249,7 @@ function syncParents(recs, rem) {
     }
     const pr = progress(recs[n] || []), g = growthOf(n, recs), hw = {};
     for (const x of Object.values(subs)) if (st.token && x.token === st.token && ms(x.created) >= ms(hw[x.hw]?.created)) hw[x.hw] = x;
-    const data = { child: n, paid: st.paid || 0, remaining: rem(n), present: pr.present, streak: pr.streak, lvl: g.lvl, medals: g.medals.length,
+    const data = { child: n, ctok: st.token || '', paid: st.paid || 0, remaining: rem(n), present: pr.present, streak: pr.streak, lvl: g.lvl, medals: g.medals.length,
       history: (recs[n] || []).slice(0, 60).map(x => ({ date: x.date, hour: x.hour ?? null, status: x.status, kind: x.kind || 'regular' })),
       // ДЗ обрізаємо: 60 записів по 20 000 символів не влізли б у документ (ліміт 1 МБ); повний текст — у кабінеті дитини
       notes: notesOf(n).slice(0, 60).map(x => ({ date: x.date, topic: (x.topic || '').slice(0, 300), homework: (x.homework || '').length > 500 ? x.homework.slice(0, 500) + '…' : x.homework || '', hw: hw[x.date]?.status || '' })),
@@ -1518,6 +1549,18 @@ document.querySelectorAll('.chat-form').forEach(f => {
   const by = { meChatForm: 'student', pChatForm: 'parent' }[f.id] || 'teacher';
   const tok = () => by === 'student' ? token : by === 'parent' ? 'g:' + parentId : chatTok(chatName);
   f.onsubmit = e => { e.preventDefault(); sendMsg(f, tok(), by); };
+  f.addEventListener('click', e => {
+    if (e.target.closest('[data-stkpick]')) {
+      let p = f.querySelector('.stk-pick');
+      if (p) return p.remove();
+      f.insertAdjacentHTML('afterbegin', `<div class="stk-pick">${CHAT_STK.map(k => `<button type="button" data-stksend="${k}">${stkHtml(k)}</button>`).join('')}</div>`);
+      return;
+    }
+    const s = e.target.closest('[data-stksend]');
+    if (!s || !tok() || !F) return;
+    f.querySelector('.stk-pick')?.remove();
+    F.addDoc(F.collection(db, ...chatRoot(tok()), 'messages'), { by, text: s.dataset.stksend, kind: 'sticker', created: F.serverTimestamp() }).catch(err => toast('Не надіслано: ' + err.message));
+  });
   f.onchange = e => { const i = e.target.closest('[data-att]'); if (i?.files[0]) attach(f, i.files[0]); if (i) i.value = ''; };
   f.onclick = e => {
     if (e.target.closest('[data-unatt]')) setAtt(f, null);
@@ -1548,7 +1591,7 @@ function msgMenu(by, tok, id, x, y) {
   if (!m || !tok || !F) return;
   const own = m.by === by, ref = F.doc(db, ...chatRoot(tok), 'messages', id);
   menu.innerHTML = `<p class="mm-info">${own ? 'Надіслано' : 'Отримано'} ${atText(m.created)}${own ? `<br><b class="${m.readAt ? 'read' : ''}">${m.readAt ? `✓✓ Прочитано ${atText(m.readAt)}` : '✓ Ще не прочитано'}</b>` : ''}</p>
-    ${m.text ? '<button data-mm="copy">📋 Копіювати</button>' : ''}
+    ${m.text && m.kind !== 'sticker' ? '<button data-mm="copy">📋 Копіювати</button>' : ''}
     ${own ? '<button data-mm="all" class="bad">🗑 Видалити для всіх</button>' : ''}
     <button data-mm="me">🙈 Видалити для себе</button>`;
   menu.hidden = false;
@@ -2387,6 +2430,79 @@ function nbInsertCode() {
   nbSave();
 }
 console.assert(nbClean('<b onclick="x()">a</b><script>1</script><a href="javascript:1">b</a><span style="color:#E5364F;position:fixed">c</span><img src=x onerror=1>') === '<b>a</b>b<span style="color: rgb(229, 54, 79);">c</span>', 'nbClean()');
+// ---------- Наліпки: emoji у білій «вирізаній» обводці або слово на кольоровій плашці — для зошита й чату ----------
+const STK = {
+  rocket: ['🚀'], star: ['⭐'], cat: ['😺'], bug: ['🐞'], wow: ['ВАУ!', '#FF4F8B', '#FF8A5B'], idea: ['💡'], klass: ['Клас!', '#4F6BFF', '#7B4DFF'],
+  pizza: ['🍕'], robot: ['🤖'], fire: ['🔥'], cup: ['🏆'], super: ['Супер!', '#FFB020', '#FF7A3D'], game: ['🎮'], hundred: ['💯'],
+  genius: ['Геній', '#0FB48F', '#2EC4B6'], rainbow: ['🌈'], crown: ['👑'], unicorn: ['🦄'],
+  wait: ['Чекаю', '#8E7CFF', '#5B6CFF'], thanks: ['Дякую!', '#FF6FA3', '#FF4F8B'], done: ['Готово ✅', '#0FB48F', '#22B8A0'], hi: ['Привіт!', '#3A86FF', '#4F6BFF'],
+  omw: ['Вже йду', '#FF9F43', '#FF7A3D'], hmm: ['Не зрозумів 🤔', '#A66BFF', '#7B4DFF'], bravo: ['Молодець!', '#F5A524', '#F07B1D'], yay: ['Ура!', '#FF4F8B', '#A66BFF'],
+  like: ['👍'], heart: ['❤️'], lol: ['😂'], party: ['🎉'],
+};
+const stkHtml = k => { const s = STK[k]; if (!s) return ''; return s[1] ? `<span class="stk stk-w" style="--a:${s[1]};--b:${s[2]}">${esc(s[0])}</span>` : `<span class="stk stk-e">${s[0]}</span>`; };
+const CHAT_STK = ['klass', 'wait', 'thanks', 'done', 'hi', 'omw', 'hmm', 'bravo', 'yay', 'super', 'wow', 'like', 'heart', 'fire', 'lol', 'party', 'rocket', 'star'];
+// Наліпки зошита відкриваються за рівень, серію уроків, здані ДЗ — бонусам є куди «витратитись»
+const NB_STK = [['rocket', () => true, 'одразу'], ['star', () => true, 'одразу'], ['cat', () => true, 'одразу'],
+  ['bug', c => c.lvl >= 2, 'рівень 2'], ['wow', c => c.hw >= 3, '3 здані ДЗ'], ['idea', c => c.lvl >= 3, 'рівень 3'], ['klass', c => c.best >= 3, '3 уроки поспіль'],
+  ['pizza', c => c.hw >= 5, '5 зданих ДЗ'], ['robot', c => c.lvl >= 4, 'рівень 4'], ['fire', c => c.best >= 5, '5 уроків поспіль'], ['cup', c => c.lvl >= 5, 'рівень 5'],
+  ['super', c => c.hw >= 10, '10 зданих ДЗ'], ['game', c => c.lvl >= 6, 'рівень 6'], ['hundred', c => c.present >= 20, '20 уроків'], ['genius', c => c.lvl >= 7, 'рівень 7'],
+  ['rainbow', c => c.best >= 8, '8 уроків поспіль'], ['crown', c => c.lvl >= 10, 'рівень 10'], ['unicorn', c => c.lvl >= 12, 'рівень 12']];
+const stkCtx = () => ({ lvl: myGrowth().lvl, best: Math.max(me?.best || 0, me?.streak || 0), hw: Object.keys(meSubs).length, present: me?.present || 0 });
+const stkOpen = k => { const x = NB_STK.find(s => s[0] === k); return !!x && x[1](stkCtx()); };
+let nbStk = [], nbStkSel = -1;
+const nbStkClean = a => (Array.isArray(a) ? a : []).filter(x => STK[x?.k] && isFinite(x.x) && isFinite(x.y)).slice(0, 30)
+  .map(x => ({ k: x.k, x: Math.max(0, Math.min(1, +x.x)), y: Math.max(0, Math.min(5000, Math.round(+x.y))), r: Math.max(-30, Math.min(30, Math.round(+x.r || 0))) }));
+function renderNbStk() {
+  $('#nbStks').innerHTML = nbStk.map((s, i) => `<div class="nb-stk${i === nbStkSel ? ' sel' : ''}" data-i="${i}" style="left:${(s.x * 100).toFixed(2)}%;top:${s.y}px;--r:${s.r}deg">${stkHtml(s.k)}${i === nbStkSel ? '<button type="button" class="nb-stk-x" aria-label="Прибрати наліпку">✕</button>' : ''}</div>`).join('');
+}
+function renderNbTray() {
+  const c = stkCtx(), open = NB_STK.filter(s => s[1](c)).length;
+  $('#nbTray').innerHTML = `<div class="nb-tray-h"><b>🎨 Мої наліпки</b><span>відкрито ${open} з ${NB_STK.length}</span><button type="button" class="nb-tray-x" data-traytoggle aria-label="Закрити">✕</button></div>
+    <p class="muted small">Натисни на наліпку — вона приклеїться на сторінку. Потім її можна перетягнути або прибрати ✕. Нові відкриваються за рівень, серію уроків і здані ДЗ.</p>
+    <div class="nb-tray-g">${NB_STK.map(([k, ok, need]) => ok(c) ? `<button type="button" class="nb-tray-i" data-stkadd="${k}">${stkHtml(k)}</button>`
+      : `<button type="button" class="nb-tray-i lock" disabled title="Відкриється: ${need}">${stkHtml(k)}<small>🔒 ${need}</small></button>`).join('')}</div>`;
+}
+$('#nbBar').addEventListener('click', e => {
+  if (!e.target.closest('[data-nbstk]')) return;
+  const t = $('#nbTray'); t.hidden = !t.hidden;
+  if (!t.hidden) renderNbTray();
+});
+$('#nbTray').addEventListener('click', e => {
+  if (e.target.closest('[data-traytoggle]')) return ($('#nbTray').hidden = true);
+  const b = e.target.closest('[data-stkadd]');
+  if (!b || !nbCur || !stkOpen(b.dataset.stkadd)) return;
+  if (nbStk.length >= 30) return toast('На сторінці вже 30 наліпок — прибери якусь');
+  const page = $('#nbPage'), r = page.getBoundingClientRect();
+  const y = Math.max(20, Math.min(page.scrollHeight - 80, innerHeight / 2 - r.top - 30));
+  nbStk.push({ k: b.dataset.stkadd, x: .55 + Math.random() * .3, y: Math.round(y), r: Math.round(Math.random() * 24 - 12) });
+  nbStkSel = nbStk.length - 1;
+  renderNbStk(); nbSave();
+  if (matchMedia('(max-width: 760px)').matches) $('#nbTray').hidden = true;
+});
+// перетягування: pointer events (миша й палець), зберігаємо після відпускання
+$('#nbStks').addEventListener('pointerdown', e => {
+  const el = e.target.closest('.nb-stk');
+  if (!el) return;
+  if (e.target.closest('.nb-stk-x')) { nbStk.splice(+el.dataset.i, 1); nbStkSel = -1; renderNbStk(); return nbSave(); }
+  e.preventDefault();
+  const i = +el.dataset.i, s = nbStk[i], W = $('#nbPage').clientWidth, sx = e.clientX, sy = e.clientY, x0 = s.x, y0 = s.y;
+  let moved = false;
+  el.setPointerCapture(e.pointerId);
+  el.classList.add('drag');
+  const mv = ev => {
+    if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 4) moved = true;
+    s.x = Math.max(0, Math.min(.95, x0 + (ev.clientX - sx) / W)); s.y = Math.max(0, Math.round(y0 + ev.clientY - sy));
+    el.style.left = (s.x * 100).toFixed(2) + '%'; el.style.top = s.y + 'px';
+  };
+  const up = () => {
+    el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+    nbStkSel = moved ? i : (nbStkSel === i ? -1 : i);
+    renderNbStk();
+    if (moved) nbSave();
+  };
+  el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+});
+document.addEventListener('pointerdown', e => { if (nbStkSel >= 0 && !e.target.closest('.nb-stk, #nbTray')) { nbStkSel = -1; renderNbStk(); } });
 let nbFont = false;
 function renderNotebook() {
   if ($('#tab-me-notebook').hidden) return;
@@ -2412,6 +2528,7 @@ function nbLoad() {
   $('#nbTitle').value = x.title || '';
   $('#nbText').innerHTML = nbClean(x.html || '');
   nbMount();
+  nbStk = nbStkClean(x.stickers); nbStkSel = -1; renderNbStk();
   $('#nbStatus').textContent = '';
 }
 function nbSave(now) {
@@ -2420,7 +2537,7 @@ function nbSave(now) {
     if (!nbCur || !token || !F) return;
     const title = $('#nbTitle').value.trim().slice(0, 100) || 'Без назви', html = nbClean(nbSerialize());
     $('#nbStatus').textContent = 'Зберігаю…';
-    F.updateDoc(F.doc(db, 'public', token, 'notebook', nbCur), { title, html, updated: F.serverTimestamp() })
+    F.updateDoc(F.doc(db, 'public', token, 'notebook', nbCur), { title, html, stickers: nbStk, updated: F.serverTimestamp() })
       .then(() => { $('#nbStatus').textContent = 'Збережено ✓'; }).catch(e => { $('#nbStatus').textContent = ''; toast('Не збереглося: ' + e.message); });
   };
   now ? go() : (nbSaveT = setTimeout(go, 900), $('#nbStatus').textContent = '✏️');
@@ -3271,6 +3388,9 @@ function pHome(p) {
         <div><dt>Рівень на платформі</dt><dd>${p.lvl || 1} · ${rank(p.lvl || 1)}</dd></div>
       </dl>
     </div>
+    ${p.ctok ? `<section class="pc-sec pc-praise"><h2>💛 Слово підтримки · ${esc(p.child)}</h2>
+      <p class="pc-muted">Натисніть — і дитина побачить це з анімацією, коли зайде у свій кабінет. Маленька похвала мотивує краще за будь-які бали.</p>
+      <div class="pc-praise-btns">${PRAISE.map(([e, t], i) => `<button type="button" data-praise="${i}"><span>${e}</span>${esc(t)}</button>`).join('')}</div></section>` : ''}
     <section class="pc-sec"><h2>Останнє заняття</h2>
       ${last ? `<p><b>${longDate(last.date)}</b>${last.topic ? ` — ${esc(last.topic)}` : ''}</p>
         ${last.homework ? `<p class="pc-muted">Домашнє завдання: ${esc(last.homework)} ${hwState(last)}</p>` : ''}` : '<p class="pc-muted">Записів про заняття ще немає.</p>'}
@@ -4111,6 +4231,7 @@ if (!configured) {
       mine('gifts', m => meGifts = m);
       mine('vids', m => meVids = m);
       mine('notebook', m => { meNotebook = m; meNotebookReady = true; });
+      mine('praise', m => mePraise = m);
       mine('notifs', m => meNotifs = m);
       mine('avatar', m => meAvatar = m.me || {});
       mine('tree', m => { if (m.me) meTree = m.me; });

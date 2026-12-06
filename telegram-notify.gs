@@ -66,7 +66,7 @@ function events_(lines, kind) {
     const m = d.data, par = d.path[0] === 'parents', name = (par ? who.byPtok : who.byToken)[d.path[1]] || 'учень';
     if (m.by !== (par ? 'parent' : 'student')) continue; // свої відповіді не надсилаємо
     const att = { image: '📷 Фото', file: '📎 ' + (m.name || 'Файл'), voice: '🎤 Голосове' }[m.kind] || '';
-    const text = [att, cut_(m.text, 600)].filter(Boolean).join(' ');
+    const text = m.kind === 'sticker' ? '🎨 стікер' : [att, cut_(m.text, 600)].filter(Boolean).join(' ');
     lines.push((par ? '👪 <b>Батьки ' + esc_(name) + '</b>' : '💬 <b>' + esc_(name) + '</b>') + ':\n' + esc_(text) + '\n<a href="' + SITE + '#tab:chats">Відповісти в чаті</a>');
   }
   if (kind === 'subs') for (const d of since_('subs', last)) {
