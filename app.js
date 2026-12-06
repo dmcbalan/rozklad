@@ -2168,7 +2168,8 @@ $('#backupBtn').onclick = downloadBackup;
 // ---------- Зошит учня: теми з записами (public/{код}/notebook). Форматування — жирний, курсив, підкреслення, колір.
 // Вставляти й копіювати не можна: учень записує сам — так краще запам'ятовується.
 let meNotebook = {}, meNotebookReady = false, nbCur = null, nbSaveT = 0;
-const NB_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'BR', 'DIV', 'P', 'SPAN', 'FONT']);
+const NB_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'BR', 'DIV', 'P', 'SPAN', 'FONT', 'UL', 'OL', 'LI', 'BLOCKQUOTE']);
+const NB_LANGS = { py: 'Python', cpp: 'C++', cs: 'C#', java: 'Java', js: 'JavaScript', html: 'HTML', css: 'CSS', txt: 'Текст' };
 const nbColorOk = c => /^(#[0-9a-f]{3,6}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/i.test(String(c || '').trim());
 // лишаємо тільки дозволені теги й колір — решту (скрипти, посилання, картинки, стилі) відкидаємо, текст зберігаємо
 function nbClean(html) {
@@ -2177,6 +2178,13 @@ function nbClean(html) {
   const walk = el => [...el.childNodes].forEach(n => {
     if (n.nodeType === 3) return;
     if (n.nodeType !== 1 || ['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'IMG', 'SVG', 'VIDEO', 'AUDIO'].includes(n.tagName)) return n.remove();
+    if (n.tagName === 'PRE') { // блок коду: лише мова й сам текст
+      const lang = n.getAttribute('data-lang'), code = n.textContent.slice(0, 20000);
+      if (!NB_LANGS[lang]) return n.replaceWith(code);
+      [...n.attributes].forEach(a => n.removeAttribute(a.name));
+      n.textContent = code; n.setAttribute('data-lang', lang);
+      return;
+    }
     walk(n);
     if (!NB_TAGS.has(n.tagName)) return n.replaceWith(...n.childNodes);
     const color = n.tagName === 'FONT' ? n.getAttribute('color') : n.style?.color;
@@ -2185,6 +2193,74 @@ function nbClean(html) {
   });
   walk(t.content);
   return t.innerHTML.slice(0, 90000);
+}
+console.assert(nbClean('<pre data-lang="py" onclick="x()"><b>if</b> x:</pre><pre data-lang="evil">y</pre><ul><li>a</li></ul>') === '<pre data-lang="py">if x:</pre>y<ul><li>a</li></ul>', 'nbClean(pre)');
+// ---------- Підсвітка коду: коментарі, рядки, числа, ключові слова, вбудовані функції, виклики ----------
+const nbW = s => new Set(s.split(' '));
+const NB_HI = (() => {
+  const S = `"(?:\\\\.|[^"\\\\\\n])*"|'(?:\\\\.|[^'\\\\\\n])*'`, N = `\\b\\d+(?:\\.\\d+)?[fFlLuU]?\\b`, W = `[A-Za-z_]\\w*`, CL = `\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/`;
+  const rx = parts => new RegExp(parts.map(([g, r]) => `(?<${g}>${r})`).join('|'), 'g');
+  const cLike = (kw, bi, extra = []) => ({ re: rx([['c', CL], ...extra, ['s', S], ['n', N], ['w', W]]), kw: nbW(kw), bi: nbW(bi) });
+  return {
+    py: { re: rx([['c', '#.*'], ['s', `"\"\"[\\s\\S]*?\"\"\"|'''[\\s\\S]*?'''|[fFrRbB]?(?:${S})`], ['n', N], ['p', '@\\w+'], ['w', W]]),
+      kw: nbW('and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield match case'),
+      bi: nbW('print input len range int str float bool list dict set tuple open abs min max sum sorted reversed enumerate zip map filter round type isinstance super self random math') },
+    cpp: cLike('auto bool break case catch char class const constexpr continue default delete do double else enum explicit false float for friend if inline int long namespace new nullptr operator private protected public return short signed sizeof static struct switch template this throw true try typedef typename union unsigned using virtual void volatile while',
+      'std cout cin endl string vector map set pair printf scanf main size push_back begin end getline sort swap', [['p', '#\\s*\\w+(?:\\s*<[^>\\n]*>)?']]),
+    cs: cLike('abstract as base bool break byte case catch char class const continue decimal default do double else enum false finally float for foreach if in int interface internal is long namespace new null object out override private protected public readonly ref return sealed short static string struct switch this throw true try typeof uint using var virtual void while async await get set',
+      'Console WriteLine ReadLine Write Math Random List Dictionary Debug Log Vector3 GameObject Transform Input Time Start Update MonoBehaviour', [['p', '#\\w+|\\[\\w+(?:\\(.*?\\))?\\]']]),
+    java: cLike('abstract boolean break byte case catch char class continue default do double else enum extends false final finally float for if implements import instanceof int interface long new null package private protected public return short static super switch this throw throws true try void while var',
+      'String System out println print Math Scanner ArrayList HashMap List Integer main', [['p', '@\\w+']]),
+    js: cLike('async await break case catch class const continue default delete do else export extends false finally for function if import in instanceof let new null of return super switch this throw true try typeof undefined var void while yield from',
+      'console log document window alert prompt Math JSON Array Object String Number parseInt setTimeout querySelector addEventListener fetch', [['s', '`(?:\\\\.|[^`\\\\])*`']]),
+    html: { re: rx([['c', '<!--[\\s\\S]*?-->'], ['p', '<\\/?[A-Za-z][\\w-]*|\\/?>'], ['a', '\\s[\\w:-]+(?==)'], ['s', S]]), kw: new Set(), bi: new Set() },
+    css: { re: rx([['c', '\\/\\*[\\s\\S]*?\\*\\/'], ['s', S], ['a', '[\\w-]+(?=\\s*:[^{]*;)'], ['n', '#[0-9a-fA-F]{3,8}\\b|-?\\b\\d+(?:\\.\\d+)?(?:px|em|rem|%|vh|vw|s|ms|deg|fr)?'], ['p', '@[\\w-]+|[.#][A-Za-z_][\\w-]*']]), kw: new Set(), bi: new Set() },
+  };
+})();
+function nbHi(src, lang) {
+  const R = NB_HI[lang];
+  if (!R) return esc(src);
+  let out = '', last = 0;
+  for (const m of src.matchAll(R.re)) {
+    if (!m[0]) continue;
+    const g = Object.keys(m.groups).find(k => m.groups[k] != null);
+    const cls = g !== 'w' ? g : R.kw.has(m[0]) ? 'k' : R.bi.has(m[0]) ? 'b' : /^\s*\(/.test(src.slice(m.index + m[0].length, m.index + m[0].length + 4)) ? 'f' : '';
+    out += esc(src.slice(last, m.index)) + (cls ? `<span class="t-${cls}">${esc(m[0])}</span>` : esc(m[0]));
+    last = m.index + m[0].length;
+  }
+  return out + esc(src.slice(last));
+}
+console.assert(nbHi('def f(x): # hi\n  return "a" + 1', 'py') === `<span class="t-k">def</span> <span class="t-f">f</span>(x): <span class="t-c"># hi</span>\n  <span class="t-k">return</span> <span class="t-s">${esc('"a"')}</span> + <span class="t-n">1</span>`, 'nbHi(py)');
+console.assert(nbHi('#include <iostream>\nint main() { cout << "x"; } // c', 'cpp').includes(`<span class="t-p">${esc('#include <iostream>')}</span>`), 'nbHi(cpp)');
+// Блок коду в зошиті: острівець contenteditable=false з textarea поверх підсвіченого pre (pre задає висоту)
+const nbDefLang = () => { const c = me?.course || ''; return /c\+\+/i.test(c) ? 'cpp' : /c#|unity/i.test(c) ? 'cs' : /java(?!script)/i.test(c) ? 'java' : /javascript|\bjs\b/i.test(c) ? 'js' : /сайт|html|web|веб/i.test(c) ? 'html' : 'py'; };
+function nbCodeEl(lang, code) {
+  const w = document.createElement('div');
+  w.className = 'nb-code'; w.contentEditable = 'false'; w.dataset.lang = lang;
+  w.innerHTML = `<div class="nb-code-h"><i></i><i></i><i></i><select aria-label="Мова коду">${Object.entries(NB_LANGS).map(([k, v]) => `<option value="${k}"${k === lang ? ' selected' : ''}>${v}</option>`).join('')}</select><button type="button" class="nb-code-x" title="Видалити блок коду">✕</button></div>
+    <div class="nb-code-b"><pre aria-hidden="true"></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Код" placeholder="Пиши код тут…"></textarea></div>`;
+  w.querySelector('textarea').value = code;
+  nbCodeSync(w);
+  return w;
+}
+const nbCodeSync = w => { w.querySelector('pre').innerHTML = nbHi(w.querySelector('textarea').value, w.dataset.lang) + '\n'; };
+const nbMount = () => $('#nbText').querySelectorAll('pre[data-lang]').forEach(p => p.replaceWith(nbCodeEl(p.dataset.lang, p.textContent)));
+function nbSerialize() {
+  const src = $('#nbText'), c = src.cloneNode(true), live = src.querySelectorAll('.nb-code');
+  c.querySelectorAll('.nb-code').forEach((w, i) => { const p = document.createElement('pre'); p.dataset.lang = live[i].dataset.lang; p.textContent = live[i].querySelector('textarea').value; w.replaceWith(p); });
+  return c.innerHTML;
+}
+function nbInsertCode() {
+  const box = $('#nbText'), sel = getSelection(), w = nbCodeEl(nbDefLang(), ''), next = document.createElement('div');
+  next.innerHTML = '<br>';
+  const r = sel.rangeCount && box.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0) : null;
+  let blk = r?.startContainer;
+  while (blk && blk !== box && blk.parentNode !== box) blk = blk.parentNode;
+  if (!blk || blk === box) box.append(w, next);
+  else if (!blk.textContent.trim() && blk.nodeType === 1 && !blk.querySelector('.nb-code')) blk.replaceWith(w, next); // порожній рядок — заміняємо блоком
+  else blk.after(w, next);
+  w.querySelector('textarea').focus();
+  nbSave();
 }
 console.assert(nbClean('<b onclick="x()">a</b><script>1</script><a href="javascript:1">b</a><span style="color:#E5364F;position:fixed">c</span><img src=x onerror=1>') === '<b>a</b>b<span style="color: rgb(229, 54, 79);">c</span>', 'nbClean()');
 let nbFont = false;
@@ -2211,13 +2287,14 @@ function nbLoad() {
   const x = meNotebook[nbCur] || {};
   $('#nbTitle').value = x.title || '';
   $('#nbText').innerHTML = nbClean(x.html || '');
+  nbMount();
   $('#nbStatus').textContent = '';
 }
 function nbSave(now) {
   clearTimeout(nbSaveT);
   const go = () => {
     if (!nbCur || !token || !F) return;
-    const title = $('#nbTitle').value.trim().slice(0, 100) || 'Без назви', html = nbClean($('#nbText').innerHTML);
+    const title = $('#nbTitle').value.trim().slice(0, 100) || 'Без назви', html = nbClean(nbSerialize());
     $('#nbStatus').textContent = 'Зберігаю…';
     F.updateDoc(F.doc(db, 'public', token, 'notebook', nbCur), { title, html, updated: F.serverTimestamp() })
       .then(() => { $('#nbStatus').textContent = 'Збережено ✓'; }).catch(e => { $('#nbStatus').textContent = ''; toast('Не збереглося: ' + e.message); });
@@ -2251,12 +2328,14 @@ $('#nbDel').onclick = () => {
 $('#nbTitle').addEventListener('input', () => nbSave());
 $('#nbText').addEventListener('input', () => nbSave());
 // панель: кнопки не забирають фокус, щоб форматування застосувалось до виділеного
-$('#nbBar').addEventListener('mousedown', e => { if (e.target.closest('[data-cmd],[data-color]')) e.preventDefault(); });
+$('#nbBar').addEventListener('mousedown', e => { if (e.target.closest('[data-cmd],[data-color],[data-nbcode]')) e.preventDefault(); });
 $('#nbBar').addEventListener('click', e => {
+  if (e.target.closest('[data-nbcode]')) return nbInsertCode();
   const c = e.target.closest('[data-cmd]'), col = e.target.closest('[data-color]');
   if (!c && !col) return;
+  if (document.activeElement?.closest?.('.nb-code')) return; // форматування — для записів, не для коду
   $('#nbText').focus();
-  document.execCommand('styleWithCSS', false, true);
+  document.execCommand('styleWithCSS', false, !/dent$/.test(c?.dataset.cmd || '')); // відступ — тегом, не стилем (стилі чистить nbClean)
   if (c) document.execCommand(c.dataset.cmd);
   if (col) document.execCommand('foreColor', false, col.dataset.color);
   nbSave();
@@ -2271,8 +2350,35 @@ const nbNoPaste = e => { e.preventDefault(); toast('✍️ Вставляти н
   ['copy', 'cut'].forEach(ev => el.addEventListener(ev, e => e.preventDefault()));
 });
 $('#nbText').addEventListener('dragstart', e => e.preventDefault());
+// Блок коду: підсвітка під час набору, Tab — 4 пробіли, Enter — зберігає відступ (+4 після «:» чи «{»), мова, видалення
+const nbType = (ta, text) => { ta.focus(); if (!document.execCommand('insertText', false, text)) ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end'); };
+$('#nbText').addEventListener('input', e => { const w = e.target.closest?.('.nb-code'); if (w) nbCodeSync(w); });
+$('#nbText').addEventListener('change', e => {
+  const w = e.target.closest('.nb-code');
+  if (!w || e.target.tagName !== 'SELECT') return;
+  w.dataset.lang = e.target.value; nbCodeSync(w); nbSave();
+});
+$('#nbText').addEventListener('click', e => {
+  const x = e.target.closest('.nb-code-x');
+  if (!x) return;
+  if (x.dataset.sure !== '1' && x.closest('.nb-code').querySelector('textarea').value.trim()) { x.dataset.sure = '1'; x.textContent = 'Видалити?'; return; }
+  x.closest('.nb-code').remove(); nbSave();
+});
+$('#nbText').addEventListener('keydown', e => {
+  const ta = e.target.closest?.('.nb-code textarea');
+  if (!ta) { // записи: Tab / Shift+Tab — відступ
+    if (e.key === 'Tab') { e.preventDefault(); document.execCommand('styleWithCSS', false, false); document.execCommand(e.shiftKey ? 'outdent' : 'indent'); nbSave(); }
+    return;
+  }
+  const v = ta.value, a = ta.selectionStart, ls = v.lastIndexOf('\n', a - 1) + 1, line = v.slice(ls, a);
+  if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); nbType(ta, '    '); }
+  else if (e.key === 'Tab') { e.preventDefault(); const sp = v.slice(ls).match(/^ {1,4}/)?.[0].length || 0; if (sp) { ta.setSelectionRange(ls, ls + sp); nbType(ta, ''); } }
+  else if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); nbType(ta, '\n' + line.match(/^\s*/)[0] + (/[:{]\s*$/.test(line) ? '    ' : '')); }
+  else return;
+  nbCodeSync(ta.closest('.nb-code')); nbSave();
+}, true);
 $('#nbText').addEventListener('keydown', e => { // Ctrl+B / I / U — як у Word
-  if (!(e.ctrlKey || e.metaKey)) return;
+  if (!(e.ctrlKey || e.metaKey) || e.target.closest?.('.nb-code')) return;
   const k = { b: 'bold', i: 'italic', u: 'underline' }[e.key.toLowerCase()] || { 'и': 'bold', 'ш': 'italic', 'г': 'underline' }[e.key.toLowerCase()];
   if (k) { e.preventDefault(); document.execCommand(k); nbSave(); }
 });
