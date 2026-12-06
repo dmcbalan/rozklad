@@ -141,7 +141,8 @@ const dayIdx = date => (date.getDay() + 6) % 7;
 const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const parseIso = v => new Date(v + 'T12:00');
 const addDays = (v, n) => { const d = parseIso(v); d.setDate(d.getDate() + n); return iso(d); };
-const longDate = v => parseIso(v).toLocaleDateString('uk', { day: 'numeric', month: 'long' });
+const longDateC = new Map(); // toLocaleDateString повільний, а дат небагато — запамʼятовуємо
+const longDate = v => { let s = longDateC.get(v); if (s === undefined) longDateC.set(v, s = parseIso(v).toLocaleDateString('uk', { day: 'numeric', month: 'long' })); return s; };
 const money = n => Math.round(n).toLocaleString('uk') + ' ₴'; // нерозривний пробіл: «₴» не переноситься окремо
 const cleanName = s => s.trim().replace(/\//g, '-'); // "/" ламає id документа
 const shortDate = v => parseIso(v).toLocaleDateString('uk', { day: 'numeric', month: 'short' });
@@ -390,6 +391,7 @@ function renderMe() {
           <p class="ov-meta">${next.kind !== 'regular' ? `<span class="ov-tag">${KIND[next.kind]}</span>` : ''}${tz !== BASE_TZ ? `<span>${esc(tzName(tz))} · ${kyivNote(next.h)}</span>` : ''}${me.course ? `<span>📘 ${esc(me.course)}</span>` : ''}</p>
           ${live ? `<a class="ov-join" href="${MEET}" target="_blank" rel="noopener">🎥 ${mins > 0 ? `Приєднатися · старт через ${Math.ceil(mins)} хв` : 'Приєднатися до уроку'}</a>` : '<p class="ov-hint">Кнопка входу на урок з\'явиться тут за 10 хв до початку</p>'}`
           : '<p class="ov-day">Поки не заплановано</p><p class="ov-hint">Щойно викладач поставить заняття — воно з\'явиться тут</p>'}
+        ${pushBtn()}
       </section>
       <section class="ov-bal${r <= 0 ? ' bad' : r <= 2 ? ' warn' : ''}">
         <div class="ring${r <= 0 ? ' bad' : r <= 2 ? ' warn' : ''}" style="--p:${pct}"><strong>${r}</strong><small>${plural(r, 'урок', 'уроки', 'уроків')}<br>залишилось</small></div>
@@ -568,6 +570,7 @@ function renderChats() {
   $('#chatCount').hidden = !total;
   $('#chatCount').textContent = total;
   if (!people.some(p => p.k === chatName)) chatName = people[0]?.k || null;
+  if ($('#tab-chats').hidden) return; // лічильник уже оновили; список і розмову малюємо лише коли вкладка відкрита
   const q = $('#chatSearch').value.trim().toLowerCase(), shown = q ? people.filter(p => p.label.toLowerCase().includes(q)) : people;
   const when = m => { if (!m) return ''; const d = new Date(ms(m.created)); return iso(d) === iso(new Date()) ? d.toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('uk', { day: 'numeric', month: 'short' }); };
   const face = p => p.par ? '<span class="avatar par">👪</span>' : faceOf(p.n);
@@ -763,6 +766,33 @@ function renderNav() {
   ].filter(Boolean).map(([a, i, t, v]) => `<button data-set="${a}"><span>${i}</span><b>${esc(t)}</b><small>${esc(v)}</small><i>›</i></button>`).join('');
 }
 
+// ---------- 🔔 Нагадування учню за 15 хв до уроку: токен FCM у public/{код}/push, надсилає Apps Script (telegram-notify.gs) ----------
+const FB_V = 'https://www.gstatic.com/firebasejs/10.12.2/';
+let fbApp = null;
+const pushOk = () => !!window.PUSH_VAPID && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol === 'https:';
+const pushOn = () => { try { return Notification.permission === 'granted' && !!localStorage.getItem('rozklad-push-' + token); } catch { return false; } };
+const iosBrowser = () => /iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+function pushBtn() {
+  if (!window.PUSH_VAPID || !token) return '';
+  if (iosBrowser()) return '<p class="ov-push-hint">🔔 Щоб отримувати нагадування про урок на iPhone, додай сайт на головний екран: «Поділитися» → «На екран Додому»</p>';
+  if (!pushOk() || pushOn()) return '';
+  if (Notification.permission === 'denied') return '<p class="ov-push-hint">🔕 Сповіщення заблоковані в налаштуваннях браузера — дозволь їх для цього сайту, щоб отримувати нагадування</p>';
+  return '<button type="button" class="ov-push" data-push>🔔 Нагадувати за 15 хв до уроку</button>';
+}
+async function enablePush(silent) {
+  try {
+    if (!pushOk() || !fbApp || !token) return;
+    if (!silent && (await Notification.requestPermission()) !== 'granted') return toast('Сповіщення не дозволено — нагадування не прийдуть');
+    const reg = await navigator.serviceWorker.ready, M = await import(FB_V + 'firebase-messaging.js');
+    const t = await M.getToken(M.getMessaging(fbApp), { vapidKey: window.PUSH_VAPID, serviceWorkerRegistration: reg });
+    if (!t) throw new Error('немає токена');
+    const id = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
+    await F.setDoc(F.doc(db, 'public', token, 'push', id), { t, ua: navigator.userAgent.slice(0, 200), created: F.serverTimestamp() });
+    try { localStorage.setItem('rozklad-push-' + token, id); } catch {}
+    if (!silent) { toast('🔔 Готово! Нагадаю за 15 хв до уроку'); render(); }
+  } catch (e) { if (!silent) toast('Не вдалося увімкнути нагадування: ' + e.message); }
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-push]')) enablePush(); });
 // Прелоадер ховаємо, щойно є розклад і (якщо відкрито) кабінет; мінімум ~0,9 с, щоб анімація не блимала
 let bootLessons = false;
 function hideBoot() {
@@ -813,7 +843,7 @@ function renderTeacher() {
   const recs = recordsBy();
   const rem = n => remaining(students[n]?.paid, recs[n] || []);
   renderMarks(rem);
-  renderStudents(recs, rem);
+  if (!$('#tab-students').hidden) renderStudents(recs, rem); // найважча вкладка — лише коли відкрита (showTab сам викликає render)
   renderStats();
   renderRequests();
   renderContestAdmin();
@@ -1148,7 +1178,16 @@ async function copyText(text, ok) {
 }
 
 // Особисті сторінки: копія потрібних даних у public/{код}; читати можна лише знаючи код
-const notesOf = n => Object.values(notes).filter(x => x.student === n).sort((a, b) => b.date.localeCompare(a.date));
+// індекс нотаток за учнем: перебудовується лише коли прийшов новий знімок notes (snapshot завжди дає новий обʼєкт)
+let notesIdx = {}, notesSrc = null;
+const notesOf = n => {
+  if (notesSrc !== notes) {
+    notesSrc = notes; notesIdx = {};
+    for (const x of Object.values(notes)) (notesIdx[x.student] ||= []).push(x);
+    for (const l of Object.values(notesIdx)) l.sort((a, b) => b.date.localeCompare(a.date));
+  }
+  return notesIdx[n] || [];
+};
 const synced = {};
 function syncPublic(recs, rem) {
   if (!syncPublic.ready) return;
@@ -2232,22 +2271,107 @@ function nbHi(src, lang) {
 }
 console.assert(nbHi('def f(x): # hi\n  return "a" + 1', 'py') === `<span class="t-k">def</span> <span class="t-f">f</span>(x): <span class="t-c"># hi</span>\n  <span class="t-k">return</span> <span class="t-s">${esc('"a"')}</span> + <span class="t-n">1</span>`, 'nbHi(py)');
 console.assert(nbHi('#include <iostream>\nint main() { cout << "x"; } // c', 'cpp').includes(`<span class="t-p">${esc('#include <iostream>')}</span>`), 'nbHi(cpp)');
+// ---------- ▶ Запуск коду в зошиті: Python (Pyodide) і JavaScript у Web Worker — нескінченний цикл не вішає сторінку, «Стоп» просто вбиває воркер ----------
+const RUNNABLE = { py: 'Python', js: 'JavaScript' };
+const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+const RUN_WORKER = `
+let py = null;
+const clean = m => { const L = String(m).split('\\n'), o = []; for (let i = 0; i < L.length; i++) { if (/^\\s*File "\\/lib\\//.test(L[i])) { i++; continue; } if (/^\\s*[\\^~]+\\s*$/.test(L[i])) continue; o.push(L[i]); } return o.join('\\n').replace('Traceback (most recent call last):', 'Помилка:').trim(); };
+self.onmessage = async ({ data: { lang, code, input } }) => {
+  const lines = String(input || '').split('\\n'); let li = 0;
+  const out = s => postMessage({ t: 'out', s }), err = s => postMessage({ t: 'err', s });
+  const next = () => li < lines.length && !(li === lines.length - 1 && lines[li] === '') ? lines[li++] : null;
+  try {
+    if (lang === 'js') {
+      const fmt = a => a.map(x => typeof x === 'string' ? x : (() => { try { return JSON.stringify(x); } catch (e) { return String(x); } })()).join(' ');
+      const con = { log: (...a) => out(fmt(a) + '\\n'), info: (...a) => out(fmt(a) + '\\n'), warn: (...a) => out(fmt(a) + '\\n'), error: (...a) => err(fmt(a) + '\\n') };
+      const prompt = q => { if (q) out(String(q) + ' '); const v = next(); out((v == null ? '' : v) + '\\n'); return v; };
+      postMessage({ t: 'ready' });
+      await (new Function('console', 'prompt', 'alert', '"use strict"; return (async () => {\\n' + code + '\\n})()'))(con, prompt, x => out(String(x) + '\\n'));
+    } else {
+      if (!py) {
+        postMessage({ t: 'load' });
+        try { importScripts('${PYODIDE}pyodide.js'); py = await loadPyodide({ indexURL: '${PYODIDE}' }); }
+        catch (e) { err('Не вдалося завантажити Python — перевір інтернет і спробуй ще раз'); return postMessage({ t: 'done', bad: true }); }
+      }
+      const dec = new TextDecoder();
+      py.setStdout({ write: b => { out(dec.decode(b)); return b.length; } });
+      py.setStderr({ write: b => { err(dec.decode(b)); return b.length; } });
+      py.setStdin({ stdin: () => { const v = next(); if (v != null) out(v + '\\n'); return v; } });
+      postMessage({ t: 'ready' });
+      await py.loadPackagesFromImports(code);
+      await py.runPythonAsync(code);
+    }
+    postMessage({ t: 'done' });
+  } catch (e) {
+    let m = clean(e && e.message || e);
+    if (/EOFError/.test(m)) m += '\\n💡 Програма чекає введення — допиши значення в поле «Ввід» (кожне з нового рядка)';
+    err(m + '\\n'); postMessage({ t: 'done', bad: true });
+  }
+};`;
+let runW = null, runBox = null, runT = 0;
+const RUN_LIMIT = 10000, RUN_MAX_OUT = 20000;
+function runSay(w, s, cls) {
+  const out = w.querySelector('.nb-out pre');
+  if (out.textContent.length > RUN_MAX_OUT) return;
+  const sp = document.createElement('span');
+  if (cls) sp.className = cls;
+  sp.textContent = s;
+  out.append(sp);
+  if (out.textContent.length > RUN_MAX_OUT) runStop(w, '✂️ Забагато виводу — програму зупинено');
+  out.scrollTop = out.scrollHeight;
+}
+function runReset(w, label = '▶ Запустити') { const b = w.querySelector('.nb-run'); b.textContent = label; delete b.dataset.busy; clearTimeout(runT); if (runBox === w) runBox = null; }
+function runStop(w, msg) { runW?.terminate(); runW = null; runSay(w, '\n' + msg + '\n', 'nb-o-err'); runReset(w); }
+function runCode(w) {
+  const lang = w.dataset.lang, btn = w.querySelector('.nb-run');
+  if (!RUNNABLE[lang]) return;
+  if (btn.dataset.busy) return runStop(w, '⏹ Зупинено');
+  if (runBox) runStop(runBox, '⏹ Зупинено — запущено інший код');
+  const box = w.querySelector('.nb-out');
+  box.hidden = false; box.querySelector('pre').textContent = ''; box.querySelector('b').textContent = '';
+  runBox = w; btn.dataset.busy = 1; btn.textContent = '⏹ Стоп';
+  if (!runW) runW = new Worker(URL.createObjectURL(new Blob([RUN_WORKER], { type: 'text/javascript' })));
+  const limit = () => { clearTimeout(runT); runT = setTimeout(() => runStop(w, '⏱ Програма працює понад 10 с — можливо, нескінченний цикл? Зупинено'), RUN_LIMIT); };
+  const t0 = performance.now();
+  runW.onmessage = ({ data: m }) => {
+    if (runBox !== w) return;
+    if (m.t === 'load') runSay(w, '⏳ Завантажую Python (лише перший раз, ~10 МБ)…\n', 'nb-o-info');
+    else if (m.t === 'ready') { w.querySelector('.nb-o-info')?.remove(); limit(); }
+    else if (m.t === 'out') runSay(w, m.s);
+    else if (m.t === 'err') runSay(w, m.s, 'nb-o-err');
+    else if (m.t === 'done') {
+      if (!box.querySelector('pre').textContent.trim()) runSay(w, '(програма нічого не вивела — додай print())', 'nb-o-info');
+      box.querySelector('b').textContent = m.bad ? '✕ з помилкою' : `✓ готово · ${((performance.now() - t0) / 1000).toFixed(1)} с`;
+      box.classList.toggle('bad', !!m.bad);
+      runReset(w);
+    }
+  };
+  runW.postMessage({ lang, code: w.querySelector('.nb-code-b textarea').value, input: w.querySelector('.nb-in').value });
+}
 // Блок коду в зошиті: острівець contenteditable=false з textarea поверх підсвіченого pre (pre задає висоту)
 const nbDefLang = () => { const c = me?.course || ''; return /c\+\+/i.test(c) ? 'cpp' : /c#|unity/i.test(c) ? 'cs' : /java(?!script)/i.test(c) ? 'java' : /javascript|\bjs\b/i.test(c) ? 'js' : /сайт|html|web|веб/i.test(c) ? 'html' : 'py'; };
 function nbCodeEl(lang, code) {
   const w = document.createElement('div');
   w.className = 'nb-code'; w.contentEditable = 'false'; w.dataset.lang = lang;
-  w.innerHTML = `<div class="nb-code-h"><i></i><i></i><i></i><select aria-label="Мова коду">${Object.entries(NB_LANGS).map(([k, v]) => `<option value="${k}"${k === lang ? ' selected' : ''}>${v}</option>`).join('')}</select><button type="button" class="nb-code-x" title="Видалити блок коду">✕</button></div>
-    <div class="nb-code-b"><pre aria-hidden="true"></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Код" placeholder="Пиши код тут…"></textarea></div>`;
+  w.innerHTML = `<div class="nb-code-h"><i></i><i></i><i></i><select aria-label="Мова коду">${Object.entries(NB_LANGS).map(([k, v]) => `<option value="${k}"${k === lang ? ' selected' : ''}>${v}</option>`).join('')}</select><button type="button" class="nb-run" title="Запустити код (Ctrl+Enter)">▶ Запустити</button><button type="button" class="nb-code-x" title="Видалити блок коду">✕</button></div>
+    <div class="nb-code-b"><pre aria-hidden="true"></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Код" placeholder="Пиши код тут…"></textarea></div>
+    <div class="nb-io" hidden><span>⌨️ Ввід</span><textarea class="nb-in" rows="2" spellcheck="false" placeholder="Що вводиш у програму — кожне значення з нового рядка"></textarea></div>
+    <div class="nb-out" hidden><div class="nb-out-h"><span>Результат</span><b></b></div><pre></pre></div>`;
   w.querySelector('textarea').value = code;
   nbCodeSync(w);
   return w;
 }
-const nbCodeSync = w => { w.querySelector('pre').innerHTML = nbHi(w.querySelector('textarea').value, w.dataset.lang) + '\n'; };
+const nbCodeSync = w => {
+  const code = w.querySelector('.nb-code-b textarea').value;
+  w.querySelector('.nb-code-b pre').innerHTML = nbHi(code, w.dataset.lang) + '\n';
+  w.querySelector('.nb-run').hidden = !RUNNABLE[w.dataset.lang];
+  w.querySelector('.nb-io').hidden = !RUNNABLE[w.dataset.lang] || !/\b(input|prompt)\s*\(/.test(code);
+};
 const nbMount = () => $('#nbText').querySelectorAll('pre[data-lang]').forEach(p => p.replaceWith(nbCodeEl(p.dataset.lang, p.textContent)));
 function nbSerialize() {
   const src = $('#nbText'), c = src.cloneNode(true), live = src.querySelectorAll('.nb-code');
-  c.querySelectorAll('.nb-code').forEach((w, i) => { const p = document.createElement('pre'); p.dataset.lang = live[i].dataset.lang; p.textContent = live[i].querySelector('textarea').value; w.replaceWith(p); });
+  c.querySelectorAll('.nb-code').forEach((w, i) => { const p = document.createElement('pre'); p.dataset.lang = live[i].dataset.lang; p.textContent = live[i].querySelector('.nb-code-b textarea').value; w.replaceWith(p); });
   return c.innerHTML;
 }
 function nbInsertCode() {
@@ -2359,13 +2483,18 @@ $('#nbText').addEventListener('change', e => {
   w.dataset.lang = e.target.value; nbCodeSync(w); nbSave();
 });
 $('#nbText').addEventListener('click', e => {
+  const run = e.target.closest('.nb-run');
+  if (run) return runCode(run.closest('.nb-code'));
   const x = e.target.closest('.nb-code-x');
   if (!x) return;
-  if (x.dataset.sure !== '1' && x.closest('.nb-code').querySelector('textarea').value.trim()) { x.dataset.sure = '1'; x.textContent = 'Видалити?'; return; }
+  if (runBox === x.closest('.nb-code')) runStop(runBox, '');
+  if (x.dataset.sure !== '1' && x.closest('.nb-code').querySelector('.nb-code-b textarea').value.trim()) { x.dataset.sure = '1'; x.textContent = 'Видалити?'; return; }
   x.closest('.nb-code').remove(); nbSave();
 });
 $('#nbText').addEventListener('keydown', e => {
-  const ta = e.target.closest?.('.nb-code textarea');
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.closest?.('.nb-code')) { e.preventDefault(); return runCode(e.target.closest('.nb-code')); }
+  if (e.target.closest?.('.nb-io')) return; // поле вводу — звичайне
+  const ta = e.target.closest?.('.nb-code-b textarea');
   if (!ta) { // записи: Tab / Shift+Tab — відступ
     if (e.key === 'Tab') { e.preventDefault(); document.execCommand('styleWithCSS', false, false); document.execCommand(e.shiftKey ? 'outdent' : 'indent'); nbSave(); }
     return;
@@ -2670,8 +2799,14 @@ $('#subForm').onsubmit = async e => {
   btn.disabled = false;
 };
 
-const nameByToken = tok => Object.keys(students).find(n => students[n].token === tok) || 'Учень';
-const nameByPtok = tok => Object.keys(students).find(n => students[n].ptok === tok) || 'учня';
+// токен → імʼя: індекс перебудовується, коли прийшов новий знімок students (новий обʼєкт)
+let tokIdx = null, tokSrc = null;
+const tokIndex = () => {
+  if (tokSrc !== students) { tokSrc = students; tokIdx = { t: {}, p: {} }; for (const [n, st] of Object.entries(students)) { if (st.token) tokIdx.t[st.token] ??= n; if (st.ptok) tokIdx.p[st.ptok] ??= n; } }
+  return tokIdx;
+};
+const nameByToken = tok => tokIndex().t[tok] || 'Учень';
+const nameByPtok = tok => tokIndex().p[tok] || 'учня';
 function renderSubs() {
   const list = Object.values(subs).sort((a, b) => (b.status === 'new') - (a.status === 'new') || ms(b.created) - ms(a.created));
   const fresh = list.filter(x => x.status === 'new').length;
@@ -3941,7 +4076,7 @@ if (!configured) {
   Promise.all([import(V + 'firebase-app.js'), import(V + 'firebase-firestore.js'), import(V + 'firebase-auth.js')])
     .then(([App, Fs, A]) => {
       F = Fs;
-      const app = App.initializeApp(FIREBASE_CONFIG);
+      const app = fbApp = App.initializeApp(FIREBASE_CONFIG);
       db = F.getFirestore(app);
       const auth = A.getAuth(app);
       const sub = (name, set, onErr) => F.onSnapshot(F.collection(db, name), s => {
@@ -3986,7 +4121,7 @@ if (!configured) {
         && F.setDoc(F.doc(db, ...(token ? ['public', token] : ['parents', parentId]), 'presence', 'me'), { at: F.serverTimestamp() }).catch(() => {});
       setInterval(beat, 60_000);
       document.addEventListener('visibilitychange', beat);
-      beat.first = setInterval(() => { if (me || parent) { beat(); clearInterval(beat.first); } }, 1000);
+      beat.first = setInterval(() => { if (me || parent) { beat(); clearInterval(beat.first); if (me && pushOn()) enablePush(true); } }, 1000); // токен FCM буває оновлюється — освіжаємо тихо
       F.onSnapshot(F.doc(db, 'contest', monthKey()), d => { contest[monthKey()] = d.exists() ? d.data() : null; render(); }, () => { contest[monthKey()] = null; render(); });
       if (contestId) watchEntries(contestId);
       if (parentId) {

@@ -16,7 +16,8 @@ const DB = 'https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databas
 const TZ = 'Europe/Kyiv';
 const SITE = 'https://balanstudy.com.ua/rozklad/';
 const MEET = 'https://meet.google.com/fyx-nwim-wno';
-const REMIND_MIN = 5; // за скільки хвилин до уроку нагадувати
+const REMIND_MIN = 5; // за скільки хвилин до уроку нагадувати викладачу (Telegram)
+const PUSH_MIN = 15;  // за скільки хвилин до уроку нагадувати учню (push на телефон)
 const KIND = { regular: 'за розкладом', makeup: 'відпрацювання', extra: 'додаткове', moved: 'перенос', trial: '🎁 пробний урок' };
 
 /** 1) Запустіть один раз після того, як написали боту /start. */
@@ -47,7 +48,7 @@ function check() {
   try {
     const lines = [];
     // кожна частина окремо: якщо, наприклад, ще будується індекс для ДЗ, чат і нагадування про уроки однаково працюють
-    [() => events_(lines, 'messages'), () => events_(lines, 'subs'), () => reminders_(lines)].forEach(part => { try { part(); } catch (e) { notifyError_(e); } });
+    [() => events_(lines, 'messages'), () => events_(lines, 'subs'), () => reminders_(lines), () => pushes_()].forEach(part => { try { part(); } catch (e) { notifyError_(e); } });
     if (lines.length) send_(lines.join('\n\n'));
   } finally { lock.releaseLock(); }
 }
@@ -133,6 +134,38 @@ function reminders_(lines) {
       '\n🏷 ' + (KIND[s.kind] || s.kind) + '\n<a href="' + MEET + '">🎥 Meet</a> · <a href="' + SITE + '#tab:marks">Відмітки</a>');
   });
   props.setProperty('SENT', JSON.stringify(sent));
+}
+
+// ---------- push-нагадування учню (його телефон/компʼютер, якщо він натиснув «🔔 Нагадувати» в кабінеті) ----------
+function pushes_() {
+  const now = new Date(), today = Utilities.formatDate(now, TZ, 'yyyy-MM-dd');
+  const nowMin = +Utilities.formatDate(now, TZ, 'H') * 60 + +Utilities.formatDate(now, TZ, 'm');
+  const slots = daySlots_(today, +Utilities.formatDate(now, TZ, 'u') - 1);
+  const props = PropertiesService.getScriptProperties(), sent = JSON.parse(props.getProperty('SENT_PUSH') || '{}');
+  Object.keys(sent).forEach(k => { if (!k.startsWith(today)) delete sent[k]; });
+  let tokOf = null;
+  Object.keys(slots).map(Number).sort((a, b) => a - b).forEach(h => {
+    const s = slots[h], before = h * 60 - nowMin;
+    if (before < 1 || before > PUSH_MIN + 1 || sent[today + '-' + h] || s.kind === 'trial') return;
+    if (slots[h - 1] && slots[h - 1].student === s.student) return; // друга година поспіль — уже нагадали
+    sent[today + '-' + h] = 1;
+    tokOf = tokOf || Object.fromEntries(Object.entries(students_().byToken).map(([t, n]) => [n, t]));
+    const tok = tokOf[s.student];
+    if (!tok) return;
+    (fs_('GET', '/public/' + tok + '/push?pageSize=20').documents || []).forEach(d => {
+      const code = fcm_(fields_(d.fields).t, { title: '⏰ Урок через ' + before + ' хв', body: 'Готуйся: відкрий Meet і зошит. Гарного уроку! 🚀', url: SITE + '?s=' + tok, tag: 'lesson-' + today + '-' + h });
+      if (code === 404 || code === 400) fs_('DELETE', '/' + d.name.split('/documents/')[1]); // токен застарів (застосунок видалили) — прибираємо
+    });
+  });
+  props.setProperty('SENT_PUSH', JSON.stringify(sent));
+}
+function fcm_(token, data) {
+  const r = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': PROJECT },
+    payload: JSON.stringify({ message: { token, data, webpush: { headers: { Urgency: 'high', TTL: '900' } } } }) });
+  const code = r.getResponseCode();
+  if (code >= 300 && code !== 404 && code !== 400) throw new Error('FCM ' + code + ': ' + r.getContentText().slice(0, 300));
+  return code;
 }
 
 // Розклад на сьогодні — як на сайті: постійні уроки (крім заморожених) + разові зміни (кеш 15 хв, щоб не читати базу щохвилини)

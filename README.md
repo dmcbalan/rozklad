@@ -75,7 +75,8 @@ https://balanstudy.com.ua/rozklad/
      "oauthScopes": [
        "https://www.googleapis.com/auth/script.external_request",
        "https://www.googleapis.com/auth/script.scriptapp",
-       "https://www.googleapis.com/auth/datastore"
+       "https://www.googleapis.com/auth/datastore",
+       "https://www.googleapis.com/auth/firebase.messaging"
      ]
    }
    ```
@@ -91,3 +92,12 @@ https://balanstudy.com.ua/rozklad/
 Домен сайту має бути в **Authentication → Settings → Authorized domains**.
 
 Перевірка локально: `npx serve .`
+
+## 🔔 Нагадування учням на телефон (push)
+
+Учень у кабінеті натискає «🔔 Нагадувати за 15 хв до уроку» — за 15 хв до кожного його уроку на телефон/компʼютер приходить сповіщення (надсилає той самий Apps Script).
+
+1. Firebase Console → ⚙️ Project settings → **Cloud Messaging** → Web Push certificates → **Generate key pair** → скопіюй ключ у `config.js` → `window.PUSH_VAPID = "..."`.
+2. Опублікуй `firestore.rules` (там правило для `public/{код}/push`).
+3. У Apps Script онови код з `telegram-notify.gs` і маніфест (додано scope `firebase.messaging`), запусти `check` вручну один раз і дозволь новий доступ.
+4. iPhone: сповіщення працюють лише якщо сайт додано на головний екран («Поділитися» → «На екран Додому»), iOS 16.4+.

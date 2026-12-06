@@ -161,6 +161,17 @@ service cloud.firestore {
           && request.resource.data.created == request.time;
         allow delete: if isTeacher();
       }
+      // Push-нагадування: браузер учня зберігає свій токен FCM; читає лише викладач (і Apps Script від його імені)
+      match /push/{id} {
+        allow read: if isTeacher();
+        allow create, update: if exists(/databases/$(db)/documents/public/$(token))
+          && id.size() <= 40
+          && request.resource.data.keys().hasOnly(['t', 'ua', 'created'])
+          && request.resource.data.t is string && request.resource.data.t.size() <= 500
+          && request.resource.data.ua is string && request.resource.data.ua.size() <= 200
+          && request.resource.data.created == request.time;
+        allow delete: if isTeacher() || exists(/databases/$(db)/documents/public/$(token));
+      }
       // «Я в мережі»: кабінет учня оновлює час раз на хвилину
       match /presence/{id} {
         allow read: if true;
