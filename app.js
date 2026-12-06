@@ -459,7 +459,25 @@ function renderMe() {
   renderNik();
   renderVidTeaser();
   renderNotebook();
-  renderPhotoGrid($('#photoGrid'), token, mePhotos, false);
+  renderMyWorks();
+}
+// «Мої роботи»: картки з назвою; що вже в портфоліо — видно позначкою
+let myWorks = [];
+function renderMyWorks() {
+  const pubs = me.pubWorks || [], items = Object.entries(mePhotos).sort((a, b) => ms(b[1].created) - ms(a[1].created));
+  $('#mwFolio').hidden = !me.pid;
+  $('.mw-head [data-mwadd]').hidden = !items.length; // у порожньому стані кнопка — в центрі
+  if (me.pid) $('#mwFolio').href = folioUrl(me.pid);
+  myWorks = items.map(([id, p]) => ({ image: imgCache[id], caption: (p.caption || '').replace(/^🏆\s*/, '') }));
+  const html = items.length ? items.map(([id, p], i) => {
+    loadImg(token, id);
+    const src = imgCache[id], ok = src?.startsWith('data:'), cap = (p.caption || '').replace(/^🏆\s*/, '');
+    return `<figure class="mw${pubs.includes(id) ? ' pub' : ''}">${ok ? `<button class="mw-img" data-mw="${i}" aria-label="Переглянути"><img src="${src}" alt="${esc(cap || 'Робота')}" loading="lazy"></button>` : '<div class="mw-img"><span class="ph-wait"></span></div>'}
+      <figcaption><b>${esc(cap || 'Без назви')}</b><small>${p.created ? new Date(ms(p.created)).toLocaleDateString('uk', { day: 'numeric', month: 'short' }) : 'щойно'}</small>
+      <span class="mw-tags">${pubs.includes(id) ? '<i class="t-pub">🌐 У портфоліо</i>' : ''}${(p.caption || '').startsWith('🏆') ? '<i class="t-ch">🏆 Челендж</i>' : ''}</span></figcaption></figure>`;
+  }).join('') : `<div class="mw-empty"><b>🎨</b><p>Тут зʼявляться твої роботи.<br>Додай першу — скриншот гри, сайту чи малюнок!</p><button type="button" class="btn" data-mwadd>＋ Додати роботу</button></div>`;
+  const box = $('#photoGrid');
+  if (box._html !== html) box.innerHTML = box._html = html;
 }
 
 // ---------- Чат учень ↔ викладач: public/{код}/messages ----------
@@ -1132,7 +1150,7 @@ function syncPublic(recs, rem) {
     const data = { name: n, paid: st.paid || 0, remaining: rem(n),
       history: (recs[n] || []).slice(0, 30).map(x => ({ id: x.id, date: x.date, hour: x.hour ?? null, status: x.status, kind: x.kind || 'regular' })),
       notes: notesOf(n).slice(0, 20).map(x => ({ date: x.date, topic: x.topic || '', homework: x.homework || '' })),
-      streak: pr.streak, present: pr.present, best: pr.best, badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', refPaid: st.refPaid || 0, aud: st.aud || '', course: st.course || '', freeze: st.freeze || null,
+      streak: pr.streak, present: pr.present, best: pr.best, badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', pubWorks: st.pubWorks || [], refPaid: st.refPaid || 0, aud: st.aud || '', course: st.course || '', freeze: st.freeze || null,
       works: Object.entries(st.works || {}).sort((a, b) => b[1].date.localeCompare(a[1].date)).map(([id, w]) => ({ id, ...w })), reports: Object.keys(st.reports || {}).sort().slice(-3) };
     const json = JSON.stringify(data);
     if (synced[st.token] === json) continue;
@@ -1694,23 +1712,42 @@ $('#photoDlg').onclick = e => {
   run(bt.commit().then(() => toast('Фото видалено')));
 };
 
-$('#photoFile').onchange = async e => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file || !configured || !token) return;
+let mwFile = null;
+function openMw(cap = '') {
+  mwFile = null;
+  $('#mwPrev').hidden = true; $('#mwDrop').classList.remove('has');
+  $('#photoCap').value = cap; $('#photoBtn').disabled = true;
+  $('#mwDlg').showModal();
+}
+function mwPick(file) {
+  if (!file?.type.startsWith('image/')) return toast('Обери картинку: скриншот або фото');
+  mwFile = file;
+  $('#mwPrev').src = URL.createObjectURL(file); $('#mwPrev').hidden = false; $('#mwDrop').classList.add('has');
+  $('#photoBtn').disabled = false;
+  $('#photoCap').focus();
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-mwadd]')) openMw(); });
+$('#photoGrid').addEventListener('click', e => { const b = e.target.closest('[data-mw]'); if (b) { folioShown = myWorks; openWork(+b.dataset.mw); } });
+$('#photoFile').onchange = e => { mwPick(e.target.files[0]); e.target.value = ''; };
+$('#mwDrop').ondragover = e => { e.preventDefault(); $('#mwDrop').classList.add('over'); };
+$('#mwDrop').ondragleave = () => $('#mwDrop').classList.remove('over');
+$('#mwDrop').ondrop = e => { e.preventDefault(); $('#mwDrop').classList.remove('over'); mwPick(e.dataTransfer.files[0]); };
+$('#mwForm').onsubmit = async e => {
+  e.preventDefault();
+  if (!mwFile || !configured || !token) return;
   const btn = $('#photoBtn');
-  btn.classList.add('busy');
+  btn.disabled = true; btn.textContent = 'Надсилаю…';
   try {
-    const image = await compress(file);
+    const image = await compress(mwFile);
     const id = F.doc(F.collection(db, 'public', token, 'photos')).id, bt = F.writeBatch(db);
     bt.set(F.doc(db, 'public', token, 'photoData', id), { image });
     bt.set(F.doc(db, 'public', token, 'photos', id), { caption: $('#photoCap').value.trim().slice(0, 200), created: F.serverTimestamp() });
     await bt.commit();
     imgCache[id] = image;
-    $('#photoCap').value = '';
-    toast('Фото надіслано викладачу ✅');
-  } catch (err) { toast('Не вдалося завантажити: ' + err.message); }
-  btn.classList.remove('busy');
+    $('#mwDlg').close();
+    toast('Роботу надіслано викладачу ✅');
+  } catch (err) { toast('Не вдалося завантажити: ' + err.message); btn.disabled = false; }
+  btn.textContent = 'Надіслати викладачу';
 };
 
 function pay(name, n, sum) {
@@ -3496,8 +3533,7 @@ function renderContestMe() {
 $('#contestMe').addEventListener('click', e => {
   if (!e.target.closest('[data-contestsend]')) return;
   showTab($('#me .tabs'), 'me-photos');
-  $('#photoCap').value = `🏆 ${contest[monthKey()]?.title || ''}`.slice(0, 200);
-  $('#photoFile').click();
+  openMw(`🏆 ${contest[monthKey()]?.title || ''}`.slice(0, 200));
 });
 
 // Викладач: фото учня → на челендж і назад

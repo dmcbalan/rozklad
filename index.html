@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1800400000">
+<link rel="stylesheet" href="style.css?v=1800500000">
 </head>
 <body>
 
@@ -131,11 +131,11 @@
     </div>
     <div id="tab-me-avatar" class="tab" hidden><div id="meAvatar"></div></div>
     <div id="tab-me-photos" class="tab" hidden>
-      <div class="upl">
-        <input id="photoCap" maxlength="200" placeholder="Підпис до фото (необов'язково)">
-        <label id="photoBtn" class="btn sm">Завантажити фото<input type="file" id="photoFile" accept="image/*" hidden></label>
+      <div class="mw-head">
+        <div><h3>🖼 Мої роботи</h3><p class="muted small">Надсилай скриншоти ігор, сайтів і малюнки — найкращі викладач додасть у твоє портфоліо 🌐</p></div>
+        <div class="mw-acts"><a id="mwFolio" class="ghost link-btn" target="_blank" rel="noopener" hidden>🌐 Моє портфоліо ↗</a><button type="button" class="btn" data-mwadd>＋ Додати роботу</button></div>
       </div>
-      <div id="photoGrid" class="pgrid"></div>
+      <div id="photoGrid" class="mw-grid"></div>
     </div>
   </section>
 
@@ -344,6 +344,20 @@
   <div class="lb-cap" id="lbCap"></div>
 </dialog>
 
+<dialog id="mwDlg" class="mw-dlg">
+  <button type="button" class="x" data-close aria-label="Закрити">✕</button>
+  <h3>＋ Нова робота</h3>
+  <form id="mwForm">
+    <label class="mw-drop" id="mwDrop">
+      <input type="file" id="photoFile" accept="image/*" hidden>
+      <img id="mwPrev" alt="" hidden>
+      <span class="mw-ph"><b>📷</b><span>Обери скриншот або фото роботи</span><small>натисни або перетягни файл сюди</small></span>
+    </label>
+    <label class="mw-l">Як називається робота?<input id="photoCap" maxlength="200" placeholder="Напр.: Гра «Космічний кіт»" autocomplete="off"></label>
+    <button class="btn mw-send" id="photoBtn" disabled>Надіслати викладачу</button>
+  </form>
+</dialog>
+
 <dialog id="copyDlg">
   <button type="button" class="x" data-close aria-label="Закрити">✕</button>
   <h3>Скопіюй повідомлення</h3>
@@ -469,7 +483,7 @@
 <div id="toast" role="status"></div>
 <canvas id="snow" aria-hidden="true" hidden></canvas>
 
-<script src="config.js?v=1800400000"></script>
-<script src="app.js?v=1800400000"></script>
+<script src="config.js?v=1800500000"></script>
+<script src="app.js?v=1800500000"></script>
 </body>
 </html>

@@ -1637,3 +1637,40 @@ body.parent-mode {
 .ov-events .ch-btns { flex-wrap: nowrap; margin-top: 6px; }
 .ov-events .ch-btns > * { white-space: nowrap; }
 @media (max-width: 760px) { .ov-events { grid-template-columns: 1fr; } .ov-events .ch-btns { flex-wrap: wrap; } }
+
+/* «Мої роботи» учня */
+.mw-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; }
+.mw-head h3 { margin: 0 0 2px; font-size: 18px; }
+.mw-head p { margin: 0; }
+.mw-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.mw { margin: 0; border-radius: 18px; overflow: hidden; background: var(--surf); box-shadow: inset 0 0 0 1px var(--line), 0 10px 24px -20px rgba(15, 23, 51, .6); transition: transform .2s; }
+.mw:hover { transform: translateY(-2px); }
+.mw.pub { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mint) 55%, transparent), 0 10px 24px -20px rgba(15, 23, 51, .6); }
+.mw-img { display: block; width: 100%; padding: 0; border: 0; aspect-ratio: 4 / 3; overflow: hidden; background: var(--surf2); cursor: zoom-in; }
+.mw-img img, .mw-img .ph-wait { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 0; aspect-ratio: auto; }
+.mw figcaption { display: grid; gap: 2px; padding: 10px 12px 12px; }
+.mw figcaption b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mw figcaption small { color: var(--mute); font-size: 12px; }
+.mw-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .mw-tags:empty { display: none; }
+.mw-tags i { padding: 2px 8px; border-radius: 999px; font-style: normal; font-size: 11px; font-weight: 700; }
+.t-pub { color: color-mix(in srgb, var(--mint) 70%, var(--ink)); background: color-mix(in srgb, var(--mint) 14%, var(--surf)); }
+.t-ch { color: #9A5B00; background: color-mix(in srgb, #FFB020 18%, var(--surf)); }
+.mw-empty { grid-column: 1 / -1; display: grid; justify-items: center; gap: 8px; padding: 36px 20px; border-radius: 20px; text-align: center; background: var(--surf2); box-shadow: inset 0 0 0 2px var(--line); }
+.mw-empty > b { font-size: 44px; } .mw-empty p { margin: 0; color: var(--mute); }
+.mw-dlg { width: min(460px, calc(100vw - 24px)); }
+#mwForm { display: grid; gap: 14px; }
+.mw-drop { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 18px; overflow: hidden; cursor: pointer; text-align: center;
+  background: color-mix(in srgb, var(--acc) 5%, var(--surf)); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--acc) 35%, transparent); transition: background .15s; }
+.mw-drop:hover, .mw-drop.over { background: color-mix(in srgb, var(--acc) 12%, var(--surf)); }
+.mw-ph { display: grid; justify-items: center; gap: 4px; padding: 16px; color: var(--acc); }
+.mw-ph b { font-size: 40px; } .mw-ph span { font-weight: 700; } .mw-ph small { color: var(--mute); }
+.mw-drop.has .mw-ph { display: none; }
+.mw-drop img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--surf2); }
+.mw-drop.has::after { content: 'Змінити'; position: absolute; right: 10px; bottom: 10px; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #fff; background: rgb(11 16 32 / .6); }
+.mw-l { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+.mw-l input { padding: 10px 14px; border: 0; border-radius: 12px; font: inherit; font-weight: 400; color: var(--ink); background: var(--surf); box-shadow: inset 0 0 0 1px var(--line); }
+.mw-l input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--acc); }
+.mw-send { width: 100%; }
+.mw-send:disabled { opacity: .5; cursor: default; }
+@media (max-width: 520px) { .mw-grid { grid-template-columns: 1fr 1fr; gap: 10px; } .mw-acts, .mw-acts .btn { width: 100%; } }
