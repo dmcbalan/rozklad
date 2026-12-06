@@ -497,7 +497,11 @@ function markRead(tok, list, role) {
   if (!todo.length || !tok || !F) return;
   const bt = F.writeBatch(db);
   todo.forEach(m => { reading.add(m.id); bt.update(F.doc(db, ...chatRoot(tok), 'messages', m.id), { readAt: F.serverTimestamp() }); });
-  bt.commit().catch(() => todo.forEach(m => reading.delete(m.id)));
+  bt.commit().catch(e => {
+    // без нових правил Firestore позначка «прочитано» не записується — не повторюємо на кожному оновленні, кажемо викладачу один раз
+    if (e?.code === 'permission-denied') { if (isTeacher && !markRead.warned) { markRead.warned = true; toast('«Переглянуто» не зберігається: опублікуй нові правила Firestore (firestore.rules → Publish)'); } return; }
+    todo.forEach(m => reading.delete(m.id));
+  });
 }
 function renderMsgs(el, list, mine, key, tok) {
   const stick = el.scrollHeight - el.scrollTop - el.clientHeight < 60 || el.dataset.k !== key + list.length;
