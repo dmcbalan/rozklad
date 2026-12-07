@@ -102,6 +102,14 @@ function progress(recs) {
   }
   return { present, streak, best };
 }
+// «Мій рік»: грудень — підсумок цього року, січень — минулого
+const wrapYear = (d = tzParts(BASE_TZ, Date.now()).date) => +d.slice(0, 4) - (d.slice(5, 7) === '01' ? 1 : 0);
+const wrapTime = (d = tzParts(BASE_TZ, Date.now()).date) => d.slice(5) >= '12-01' || d.slice(5) <= '01-15';
+function yearSum(recs, y = wrapYear()) {
+  const mine = recs.filter(r => r.date?.startsWith(y + '-')), pr = progress(mine);
+  return { y, present: pr.present, best: pr.best, first: mine.filter(r => r.status === 'present').map(r => r.date).sort()[0] || '' };
+}
+console.assert(wrapYear('2027-01-10') === 2026 && wrapYear('2026-12-07') === 2026 && wrapTime('2027-01-15') && !wrapTime('2027-01-16') && !wrapTime('2026-11-30'), 'wrapYear()');
 const autoBadges = ({ present, best, hwOk = 0, lucky = false, certs = 0, lvl = 1 }) => [
   ...[[1, 'Перший урок 🎉'], [10, '10 уроків 💪'], [25, '25 уроків 🏅'], [50, '50 уроків 🏆'], [100, '100 уроків 👑']].filter(([n]) => present >= n),
   ...[[5, 'Серія 5 🔥'], [10, 'Серія 10 ⚡']].filter(([n]) => best >= n),
@@ -147,6 +155,7 @@ const money = n => Math.round(n).toLocaleString('uk') + ' ₴'; // нерозр
 const cleanName = s => s.trim().replace(/\//g, '-'); // "/" ламає id документа
 const shortDate = v => parseIso(v).toLocaleDateString('uk', { day: 'numeric', month: 'short' });
 const shortSlot = s => { const [d, h] = s.split(' '); return `${SHORT[dayIdx(parseIso(d))]} ${parseIso(d).getDate()}.${pad(parseIso(d).getMonth() + 1)} ${pad(h)}:00`; };
+console.assert(JSON.stringify(yearSum([{ date: '2025-12-30', status: 'present' }, { date: '2026-02-01', status: 'present' }, { date: '2026-03-01', status: 'present' }, { date: '2026-04-01', status: 'absent' }], 2026)) === '{"y":2026,"present":2,"best":2,"first":"2026-02-01"}', 'yearSum()');
 console.assert(progress([{ date: '2026-01-01', status: 'present' }, { date: '2026-01-02', status: 'absent' }, { date: '2026-01-03', status: 'present' }, { date: '2026-01-04', status: 'excused' }, { date: '2026-01-05', status: 'present' }]).streak === 2, 'progress()');
 
 // ---------- Часові пояси: розклад ведеться за Києвом, показати можна в будь-якому поясі ----------
@@ -459,6 +468,7 @@ function renderMe() {
   renderTree(g);
   renderRate();
   renderNik();
+  renderWrapTeaser();
   renderVidTeaser();
   renderNotebook();
   renderMyWorks();
@@ -1274,7 +1284,7 @@ function syncPublic(recs, rem) {
     const data = { name: n, paid: st.paid || 0, remaining: rem(n),
       history: (recs[n] || []).slice(0, 30).map(x => ({ id: x.id, date: x.date, hour: x.hour ?? null, status: x.status, kind: x.kind || 'regular' })),
       notes: notesOf(n).slice(0, 20).map(x => ({ date: x.date, topic: x.topic || '', homework: x.homework || '' })),
-      streak: pr.streak, present: pr.present, best: pr.best, badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', pubWorks: st.pubWorks || [], refPaid: st.refPaid || 0, aud: st.aud || '', course: st.course || '', freeze: st.freeze || null,
+      streak: pr.streak, present: pr.present, best: pr.best, yr: yearSum(recs[n] || []), badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', pubWorks: st.pubWorks || [], refPaid: st.refPaid || 0, aud: st.aud || '', course: st.course || '', freeze: st.freeze || null,
       works: Object.entries(st.works || {}).sort((a, b) => b[1].date.localeCompare(a[1].date)).map(([id, w]) => ({ id, ...w })), reports: Object.keys(st.reports || {}).sort().slice(-3) };
     const json = JSON.stringify(data);
     if (synced[st.token] === json) continue;
@@ -2210,6 +2220,108 @@ $('#nikBox').onclick = async e => {
   setTimeout(() => { nikOpening = false; burst($('#nikBox')); toast(`🎅 Твій подарунок: ${NIK[i].t}`); render(); }, 900);
 };
 
+// ---------- 🎆 «Мій рік»: підсумок року сторіз (1–31 грудня й до 15 січня), картинка 1080×1920 для соцмереж ----------
+const wrapFor = () => me?.yr?.present > 0 && me.yr.y === wrapYear() && wrapTime();
+function renderWrapTeaser() {
+  const b = $('#wrapTeaser');
+  b.hidden = !wrapFor();
+  if (!b.hidden) b.innerHTML = `<span>🎆</span><div><b>Мій ${me.yr.y} у Balan Study</b><small>Твій рік у цифрах — подивись і поділись 🚀</small></div>`;
+}
+const inYear = (t, y) => t && new Date(ms(t)).getFullYear() === y;
+async function wrapData() {
+  const y = me.yr.y, g = myGrowth(), ok = Object.values(meSubs).filter(x => x.status === 'ok' && inYear(x.created, y));
+  const ph = Object.entries(mePhotos).filter(([, p]) => inYear(p.created, y)).sort((a, b) => ms(a[1].created) - ms(b[1].created));
+  const photo = async id => { const d = await F.getDoc(F.doc(db, 'public', token, 'photoData', id)).catch(() => null), src = d?.data()?.image; return isData(src) && src.startsWith('data:image/') ? src : ''; };
+  const [first, last, board] = await Promise.all([ph[0] ? photo(ph[0][0]) : '', ph.length > 1 ? photo(ph.at(-1)[0]) : '', (async () => {
+    const s = await F.getDocs(F.collection(db, 'public', token, 'board')).catch(() => null), list = [];
+    s?.forEach(d => list.push(d.data()));
+    const st = list.filter(x => Array.isArray(x.p) && x.p.length >= 2).sort((a, b) => ms(a.created) - ms(b.created));
+    if (!st.length) return '';
+    const cv = document.createElement('canvas'), k = .6; cv.width = BW * k; cv.height = BH * k;
+    const c = cv.getContext('2d'); st.forEach(x => bdLine(c, x, k)); // гумка вирізає штрихи, тож білий фон — після
+    c.globalCompositeOperation = 'destination-over'; c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/jpeg', .85);
+  })()]);
+  return { y, name: me.name, g, lessons: me.yr.present, best: me.yr.best, since: me.yr.first, hw: ok.filter(x => !isWork(x.hw)).length, works: ok.filter(x => isWork(x.hw)).length,
+    photos: ph.length, first, last, firstCap: ph[0]?.[1].caption?.replace(/^🏆\s*/, '') || '', lastCap: ph.at(-1)?.[1].caption?.replace(/^🏆\s*/, '') || '', board };
+}
+function wrapSlides(d) {
+  const S = (cls, html) => `<section class="wr-s ${cls}">${html}</section>`, big = (n, t) => `<p class="wr-big">${n}</p><p class="wr-t">${t}</p>`;
+  return [
+    S('wr-a', `<p class="wr-k">Balan Study · ${d.y}</p><span class="wr-av">${avatarSvg(meAv(), d.g.lvl, 150)}</span><h2>${esc(d.name)},<br>це був твій рік!</h2><p class="wr-t">Подивимось, чого ти досяг 👉</p>`),
+    S('wr-b', `<p class="wr-k">📅 Заняття</p>${big(d.lessons, `${plural(d.lessons, 'урок', 'уроки', 'уроків')} — це ${d.lessons} ${plural(d.lessons, 'година', 'години', 'годин')} навчання`)}${d.since ? `<p class="wr-n">Перший урок цього року — ${longDate(d.since)}</p>` : ''}`),
+    d.best > 1 && S('wr-c', `<p class="wr-k">🔥 Найкраща серія</p>${big(d.best, `${plural(d.best, 'урок', 'уроки', 'уроків')} поспіль без жодного пропуску`)}<p class="wr-n">${d.best >= 10 ? 'Це справжня залізна дисципліна 💪' : 'Так тримати й наступного року!'}</p>`),
+    d.hw + d.works > 0 && S('wr-d', `<p class="wr-k">📚 Домашні завдання</p>${big(d.hw, `${plural(d.hw, 'зараховане ДЗ', 'зараховані ДЗ', 'зарахованих ДЗ')}`)}${d.works ? `<p class="wr-n">і ще ${d.works} ${plural(d.works, 'практична чи екзаменаційна робота', 'практичні чи екзаменаційні роботи', 'практичних чи екзаменаційних робіт')} 🎓</p>` : ''}`),
+    S('wr-e', `<p class="wr-k">🏅 Нагороди</p>${big(d.g.medals.length, plural(d.g.medals.length, 'медаль', 'медалі', 'медалей'))}<div class="wr-med">${d.g.medals.slice(-8).map(x => medalHtml(x, 'mini')).join('')}</div><p class="wr-n">Рівень ${d.g.lvl} · ${rank(d.g.lvl)} · ${d.g.xp.toLocaleString('uk')} XP</p>`),
+    d.board && S('wr-f', `<p class="wr-k">🖍 З нашої дошки</p><img class="wr-img" src="${d.board}" alt="Малюнок з дошки"><p class="wr-n">Малювали разом на уроках</p>`),
+    d.first && S('wr-g', `<p class="wr-k">🎨 Твої роботи · ${d.photos}</p>${d.last ? `<div class="wr-two"><figure><img src="${d.first}" alt=""><figcaption>Перша<br>${esc(d.firstCap)}</figcaption></figure><figure><img src="${d.last}" alt=""><figcaption>Остання<br>${esc(d.lastCap)}</figcaption></figure></div><p class="wr-n">Відчуваєш різницю? 😎</p>`
+      : `<img class="wr-img" src="${d.first}" alt=""><p class="wr-n">${esc(d.firstCap)}</p>`}`),
+    S('wr-z', `<p class="wr-k">Мій ${d.y} у Balan Study</p><div class="wr-grid"><b>${d.lessons}<small>уроків</small></b><b>${d.best}<small>серія 🔥</small></b><b>${d.hw}<small>ДЗ</small></b><b>${d.g.medals.length}<small>медалей</small></b></div>
+      <p class="wr-t">Рівень ${d.g.lvl} · ${rank(d.g.lvl)}</p><button class="btn wr-share" data-wrshare>📤 Поділитися</button><button class="ghost link-btn wr-dl" data-wrdl>💾 Зберегти картинку</button>`),
+  ].filter(Boolean);
+}
+// Картинка для сторіз: малюємо на canvas, без зовнішніх бібліотек
+async function wrapPng(d) {
+  const W = 1080, H = 1920, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'), font = getComputedStyle(document.body).fontFamily;
+  const bg = c.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#1B1D52'); bg.addColorStop(.55, '#5B3FD9'); bg.addColorStop(1, '#FF6FA3');
+  c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  const txt = (t, x, y, size, w = 600, a = 'center', col = '#fff') => { c.font = `${w} ${size}px ${font}`; c.fillStyle = col; c.textAlign = a; c.fillText(t, x, y, W - 120); };
+  const img = async src => { const i = new Image(); i.src = src; await i.decode(); return i; };
+  const av = await img('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(avatarSvg(meAv(), d.g.lvl, 260).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))).catch(() => null);
+  txt(`BALAN STUDY · ${d.y}`, W / 2, 150, 40, 700, 'center', 'rgba(255,255,255,.75)');
+  if (av) c.drawImage(av, W / 2 - 130, 200, 260, 260);
+  txt(d.name, W / 2, 560, 84, 800);
+  txt(`Мій ${d.y} рік`, W / 2, 640, 50, 500, 'center', 'rgba(255,255,255,.85)');
+  const tiles = [[d.lessons, plural(d.lessons, 'урок', 'уроки', 'уроків')], [d.best, 'уроків поспіль 🔥'], [d.hw, 'зарахованих ДЗ'], [d.g.medals.length, plural(d.g.medals.length, 'медаль', 'медалі', 'медалей')]];
+  tiles.forEach(([n, t], i) => {
+    const x = 80 + (i % 2) * 470, y = 720 + Math.floor(i / 2) * 330;
+    c.fillStyle = 'rgba(255,255,255,.14)'; c.beginPath(); c.roundRect(x, y, 450, 300, 40); c.fill();
+    txt(String(n), x + 225, y + 175, 140, 800); txt(t, x + 225, y + 250, 40, 500, 'center', 'rgba(255,255,255,.85)');
+  });
+  const pic = d.last || d.first || d.board;
+  if (pic) {
+    const i = await img(pic).catch(() => null);
+    if (i) { const bw = 920, bh = 380, r = Math.max(bw / i.width, bh / i.height), sw = bw / r, sh = bh / r;
+      c.save(); c.beginPath(); c.roundRect(80, 1390, bw, bh, 40); c.clip(); c.drawImage(i, (i.width - sw) / 2, (i.height - sh) / 2, sw, sh, 80, 1390, bw, bh); c.restore(); }
+  } else txt(`Рівень ${d.g.lvl} · ${rank(d.g.lvl)} · ${d.g.xp} XP`, W / 2, 1520, 56, 700);
+  txt('balanstudy.com.ua', W / 2, 1850, 44, 700, 'center', 'rgba(255,255,255,.9)');
+  return new Promise(res => cv.toBlob(res, 'image/png'));
+}
+let wrapI = 0, wrapT = null, wrapD = null;
+function wrapGo(i) {
+  const ss = $('#wrapBox').querySelectorAll('.wr-s');
+  wrapI = Math.max(0, Math.min(ss.length - 1, i));
+  ss.forEach((s, k) => s.classList.toggle('on', k === wrapI));
+  $('#wrapBars').innerHTML = [...ss].map((_, k) => `<i class="${k < wrapI ? 'done' : k === wrapI ? 'on' : ''}"></i>`).join('');
+  clearTimeout(wrapT);
+  if (wrapI < ss.length - 1) wrapT = setTimeout(() => wrapGo(wrapI + 1), 6000);
+  else burst($('#wrapBox'));
+}
+async function openWrap() {
+  if (!wrapFor() || !F) return;
+  $('#wrapBox').innerHTML = '<section class="wr-s wr-a on"><p class="wr-t">Рахуємо твій рік… ✨</p></section>'; $('#wrapBars').innerHTML = '';
+  $('#wrapDlg').showModal();
+  try { wrapD = await wrapData(); } catch (err) { $('#wrapDlg').close(); return toast('Не вдалося зібрати підсумок: ' + errText(err)); }
+  if (!$('#wrapDlg').open) return;
+  $('#wrapBox').innerHTML = wrapSlides(wrapD).join('');
+  wrapGo(0);
+}
+$('#wrapTeaser').onclick = openWrap;
+$('#wrapDlg').addEventListener('close', () => clearTimeout(wrapT));
+$('#wrapBox').onclick = async e => {
+  const share = e.target.closest('[data-wrshare]'), dl = e.target.closest('[data-wrdl]');
+  if (share || dl) {
+    const blob = await wrapPng(wrapD), file = new File([blob], `miy-${wrapD.y}-balan-study.png`, { type: 'image/png' });
+    if (share && navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file], title: `Мій ${wrapD.y} у Balan Study`, text: `Мій ${wrapD.y} рік у Balan Study 🚀 balanstudy.com.ua` }).catch(() => {});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    return toast('Картинку збережено — виклади її в сторіз 📲');
+  }
+  const r = $('#wrapBox').getBoundingClientRect();
+  wrapGo(wrapI + (e.clientX - r.left < r.width / 3 ? -1 : 1));
+};
+document.addEventListener('keydown', e => { if ($('#wrapDlg').open && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) wrapGo(wrapI + (e.key === 'ArrowRight' ? 1 : -1)); });
+
 let spinning = false;
 $('#wheelDisc').innerHTML = (() => {
   const n = WHEEL.length, col = ['#5B6CFF', '#A66BFF', '#FF6FA3', '#FF9F43', '#FFC93C', '#2EC4B6', '#3A86FF', '#8E7CFF', '#FF7B7B', '#22B8A0'];
@@ -2551,6 +2663,14 @@ document.addEventListener('pointerdown', e => { if (nbStkSel >= 0 && !e.target.c
 // ---------- 🖍 Спільна дошка: кожен штрих — документ у public/{код}/board; учень і викладач підписані й бачать одне й те саме ----------
 const BW = 1600, BH = 1000, BOARD_MAX = 1500;
 const BOARD_COLORS = ['#1E2A5A', '#E5364F', '#2F6BFF', '#0E9C6E', '#F59E0B', '#8A3FFC', '#FFFFFF'];
+const bdStyle = (ctx, s, k) => { ctx.globalCompositeOperation = s.e ? 'destination-out' : 'source-over'; ctx.strokeStyle = s.c; ctx.lineWidth = s.w * k * (s.e ? 3 : 1); ctx.lineCap = ctx.lineJoin = 'round'; };
+function bdLine(ctx, s, k) {
+  const p = s.p; bdStyle(ctx, s, k); ctx.beginPath(); ctx.moveTo(p[0] * k, p[1] * k);
+  if (p.length === 2) ctx.lineTo(p[0] * k + .1, p[1] * k);
+  for (let i = 2; i < p.length - 2; i += 2) ctx.quadraticCurveTo(p[i] * k, p[i + 1] * k, (p[i] + p[i + 2]) / 2 * k, (p[i + 1] + p[i + 3]) / 2 * k);
+  if (p.length > 2) ctx.lineTo(p.at(-2) * k, p.at(-1) * k);
+  ctx.stroke();
+}
 function mountBoard(box, tok, by) {
   box.innerHTML = `<div class="bd-bar">
       ${BOARD_COLORS.map((c, i) => `<button type="button" class="bd-col${i ? '' : ' on'}" data-bdc="${c}" style="--c:${c}" aria-label="Колір ${c}"></button>`).join('')}
@@ -2565,14 +2685,7 @@ function mountBoard(box, tok, by) {
     <div class="bd-wrap"><canvas class="bd-cv" aria-label="Дошка для малювання"></canvas><p class="bd-empty">Малюй мишкою, пальцем або стилусом — ${by === 'teacher' ? 'учень' : 'викладач'} бачить усе одразу ✏️</p></div>`;
   const cv = box.querySelector('canvas'), ctx = cv.getContext('2d'), st = { c: BOARD_COLORS[0], w: 7, e: false };
   let strokes = [], cur = null, k = 1;
-  const style = s => { ctx.globalCompositeOperation = s.e ? 'destination-out' : 'source-over'; ctx.strokeStyle = s.c; ctx.lineWidth = s.w * k * (s.e ? 3 : 1); ctx.lineCap = ctx.lineJoin = 'round'; };
-  const line = s => {
-    const p = s.p; style(s); ctx.beginPath(); ctx.moveTo(p[0] * k, p[1] * k);
-    if (p.length === 2) ctx.lineTo(p[0] * k + .1, p[1] * k);
-    for (let i = 2; i < p.length - 2; i += 2) ctx.quadraticCurveTo(p[i] * k, p[i + 1] * k, (p[i] + p[i + 2]) / 2 * k, (p[i + 1] + p[i + 3]) / 2 * k);
-    if (p.length > 2) ctx.lineTo(p.at(-2) * k, p.at(-1) * k);
-    ctx.stroke();
-  };
+  const style = s => bdStyle(ctx, s, k), line = s => bdLine(ctx, s, k);
   const draw = () => { ctx.clearRect(0, 0, cv.width, cv.height); strokes.forEach(line); if (cur) line(cur); ctx.globalCompositeOperation = 'source-over'; box.querySelector('.bd-empty').hidden = strokes.length > 0 || !!cur; };
   const fit = () => { const w = cv.clientWidth, d = devicePixelRatio || 1; if (!w) return; cv.width = Math.round(w * d); cv.height = Math.round(w * BH / BW * d); k = cv.width / BW; draw(); };
   const ro = new ResizeObserver(fit); ro.observe(cv);

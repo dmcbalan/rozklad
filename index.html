@@ -108,7 +108,7 @@
     </div>
     <div id="tab-me-home" class="tab"><div id="rateBox" class="rate" hidden></div><div id="meReport" hidden></div><div id="meMain"></div>
       <p class="label ov-events-h">🎯 Події та бонуси</p>
-      <div class="ov-events"><div id="nikBox" class="nik" hidden></div><div id="contestMe" class="contest-me" hidden></div><button id="refTeaser" class="ref-teaser" data-gotab="me-friends"></button><div id="vidTeaser" class="vid-teaser" hidden></div></div></div>
+      <div class="ov-events"><button id="wrapTeaser" class="wrap-teaser" hidden></button><div id="nikBox" class="nik" hidden></div><div id="contestMe" class="contest-me" hidden></div><button id="refTeaser" class="ref-teaser" data-gotab="me-friends"></button><div id="vidTeaser" class="vid-teaser" hidden></div></div></div>
     <div id="tab-me-friends" class="tab" hidden><div id="meFriends" class="ref"></div></div>
     <div id="tab-me-tree" class="tab" hidden><div id="meTree"></div></div>
     <div id="tab-me-chat" class="tab" hidden>
@@ -406,6 +406,12 @@
     <label class="mw-l">Як називається робота?<input id="photoCap" maxlength="200" placeholder="Напр.: Гра «Космічний кіт»" autocomplete="off"></label>
     <button class="btn mw-send" id="photoBtn" disabled>Надіслати викладачу</button>
   </form>
+</dialog>
+
+<dialog id="wrapDlg" class="wrap-dlg" aria-label="Мій рік у Balan Study">
+  <div id="wrapBars" class="wr-bars"></div>
+  <button type="button" class="x" data-close aria-label="Закрити">✕</button>
+  <div id="wrapBox" class="wr-box"></div>
 </dialog>
 
 <dialog id="boardDlg" class="board-dlg">
