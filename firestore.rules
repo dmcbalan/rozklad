@@ -175,6 +175,19 @@ service cloud.firestore {
           && request.resource.data.created == request.time;
         allow delete: if isTeacher() || exists(/databases/$(db)/documents/public/$(token));
       }
+      // 🖍 Спільна дошка: штрих = колір, товщина, гумка, точки; малює учень (знаючи код) і викладач, очистити можуть обоє
+      match /board/{id} {
+        allow read: if true;
+        allow create: if exists(/databases/$(db)/documents/public/$(token))
+          && request.resource.data.keys().hasOnly(['by', 'c', 'w', 'e', 'p', 'created'])
+          && (request.resource.data.by == 'student' || (request.resource.data.by == 'teacher' && isTeacher()))
+          && request.resource.data.c is string && request.resource.data.c.size() <= 9
+          && request.resource.data.w is int && request.resource.data.w > 0 && request.resource.data.w <= 60
+          && request.resource.data.e is bool
+          && request.resource.data.p is list && request.resource.data.p.size() >= 2 && request.resource.data.p.size() <= 3100
+          && request.resource.data.created == request.time;
+        allow delete: if isTeacher() || exists(/databases/$(db)/documents/public/$(token));
+      }
       // 💛 Похвала від батьків (кабінет батьків знає код дитини): лише номер фрази й час
       match /praise/{id} {
         allow read: if true;
