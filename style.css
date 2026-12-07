@@ -1810,3 +1810,18 @@ body.parent-mode {
 .board-dlg { width: min(1150px, calc(100vw - 16px)); padding: 18px; }
 .cw-board { margin-left: auto; }
 @media (max-width: 760px) { .bd-bar { gap: 5px; padding: 6px 8px; } .bd-col { width: 26px; height: 26px; } .bd-w, .bd-tool { min-width: 32px; height: 32px; } .bd-live { display: none; } .board-dlg { padding: 12px; } }
+
+/* 🥚 Пасхалка дня */
+#me .tab { position: relative; }
+.egg { position: absolute; z-index: 30; width: 26px; height: 33px; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 90%;
+  filter: drop-shadow(0 3px 3px rgba(20, 30, 80, .25)); animation: egg-wob 4.5s ease-in-out infinite; }
+.egg svg { display: block; width: 100%; height: 100%; }
+.egg.gold { filter: drop-shadow(0 0 6px rgba(255, 190, 40, .7)) drop-shadow(0 3px 3px rgba(120, 70, 0, .3)); }
+.egg:hover { animation-duration: .6s; }
+.egg.crack { animation: egg-crack .45s ease-in forwards; }
+@keyframes egg-wob { 0%, 82%, 100% { transform: rotate(0); } 86% { transform: rotate(-14deg); } 90% { transform: rotate(12deg); } 94% { transform: rotate(-6deg); } }
+@keyframes egg-crack { 40% { transform: scale(1.4) rotate(-10deg); } 100% { transform: scale(0) rotate(30deg); opacity: 0; } }
+.ov-egg { font-size: 12px; }
+.egg-card { background: linear-gradient(160deg, #F3F6FF, #DCE5FF 60%, #C4D2FF); color: #1E2A5A; box-shadow: 0 30px 70px -20px rgba(91, 108, 255, .55), 0 0 0 4px rgb(255 255 255 / .6); }
+.egg-card .btn { background: #1E2A5A; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .egg { animation: none; } }
