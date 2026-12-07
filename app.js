@@ -143,6 +143,10 @@ console.assert(growth({ subsList: [{ status: 'ok', hw: 'pabc123def' }, { status:
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+// текст → HTML з клікабельними посиланнями (https://… і www.…); усе інше екранується, кінцеві розділові знаки не входять у посилання
+const URL_RX = /(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+const linkify = s => { s = String(s ?? ''); let out = '', last = 0; for (const m of s.matchAll(URL_RX)) { const u = m[0].replace(/[.,!?:;)\]»]+$/, ''); out += esc(s.slice(last, m.index)) + `<a class="lnk" href="${esc(/^www\./i.test(u) ? 'https://' + u : u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>`; last = m.index + u.length; } return out + esc(s.slice(last)); };
+console.assert(linkify('Дивись https://scratch.mit.edu/projects/1?a=1&b=2. і www.site.com!') === 'Дивись <a class="lnk" href="https://scratch.mit.edu/projects/1?a=1&#38;b=2" target="_blank" rel="noopener noreferrer">https://scratch.mit.edu/projects/1?a=1&#38;b=2</a>. і <a class="lnk" href="https://www.site.com" target="_blank" rel="noopener noreferrer">www.site.com</a>!' && linkify('<b>x</b>') === esc('<b>x</b>'), 'linkify');
 const pad = h => String(h).padStart(2, '0');
 const hue = name => [...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % 360;
 const dayIdx = date => (date.getDay() + 6) % 7;
@@ -415,7 +419,7 @@ function renderMe() {
       <section class="ov-hw">
         <i class="ov-tape" aria-hidden="true"></i>
         <p class="ov-k">📚 Домашнє завдання</p>
-        ${hw ? `<p class="ov-hw-t">${esc(hw.homework)}</p><p class="ov-hw-m">від ${longDate(hw.date)}${hw.topic ? ' · ' + esc(hw.topic) : ''}</p><button class="ov-link" data-gotab="me-hw">Відкрити й здати →</button>`
+        ${hw ? `<p class="ov-hw-t">${linkify(hw.homework)}</p><p class="ov-hw-m">від ${longDate(hw.date)}${hw.topic ? ' · ' + esc(hw.topic) : ''}</p><button class="ov-link" data-gotab="me-hw">Відкрити й здати →</button>`
           : '<p class="ov-hw-t muted">Поки немає домашнього завдання 🎉</p>'}
         ${last && last !== hw && last.topic ? `<p class="ov-hw-m">Останній урок (${longDate(last.date)}): ${esc(last.topic)}</p>` : ''}
       </section>
@@ -453,7 +457,7 @@ function renderMe() {
     const mine = Object.values(meSubs).filter(y => y.hw === x.date).sort((a, b) => ms(a.created) - ms(b.created)), lastSub = mine.at(-1);
     return `<div class="hw-item">
       <p class="muted small"><b>${longDate(x.date)}</b>${x.topic ? ' · тема: ' + esc(x.topic) : ''}</p>
-      ${x.homework ? `<p class="hw-text">${esc(x.homework)}</p>` : '<p class="muted small">Без домашнього завдання</p>'}
+      ${x.homework ? `<p class="hw-text">${linkify(x.homework)}</p>` : '<p class="muted small">Без домашнього завдання</p>'}
       ${mine.map(subLine).join('')}
       ${x.homework && (!lastSub || lastSub.status === 'redo') ? `<button class="btn sm" data-submit="${x.date}">📤 ${lastSub ? 'Надіслати ще раз' : 'Здати ДЗ'}</button>` : ''}</div>`;
   }).join('')
@@ -542,7 +546,7 @@ function renderMsgs(el, list, mine, key, tok) {
     const t = new Date(ms(m.created) || Date.now()), d = iso(t);
     const sep = d !== day ? `<p class="chat-day">${longDate(d)}</p>` : '';
     day = d;
-    return `${sep}<div class="msg${m.by === mine ? ' mine' : ''}${m.kind === 'sticker' ? ' stkmsg' : ''}${list[i + 1]?.by !== m.by || iso(new Date(ms(list[i + 1].created))) !== d ? ' tail' : ''}" data-id="${m.id || ''}">${m.kind === 'sticker' ? stkHtml(m.text) || esc(m.text) : msgAtt(m, tok) + esc(m.text || '')}<small>${t.toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' })}${m.by === mine ? `<i class="tick${m.readAt ? ' read' : ''}" title="${m.readAt ? 'Прочитано' : 'Надіслано'}">${m.readAt ? '✓✓' : '✓'}</i>` : ''}</small></div>`;
+    return `${sep}<div class="msg${m.by === mine ? ' mine' : ''}${m.kind === 'sticker' ? ' stkmsg' : ''}${list[i + 1]?.by !== m.by || iso(new Date(ms(list[i + 1].created))) !== d ? ' tail' : ''}" data-id="${m.id || ''}">${m.kind === 'sticker' ? stkHtml(m.text) || esc(m.text) : msgAtt(m, tok) + linkify(m.text || '')}<small>${t.toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' })}${m.by === mine ? `<i class="tick${m.readAt ? ' read' : ''}" title="${m.readAt ? 'Прочитано' : 'Надіслано'}">${m.readAt ? '✓✓' : '✓'}</i>` : ''}</small></div>`;
   }).join('') + seenLine(list, mine) : `<p class="empty">${mine === 'parent' ? 'Напишіть викладачу: питання про оплату, розклад чи успіхи дитини.' : mine === 'student' ? 'Напиши викладачу: питання про урок, ДЗ чи перенос заняття.' : 'Ще немає повідомлень'}</p>`;
   // перемальовуємо лише при змінах — інакше голосове обривається на кожному оновленні
   if (el._html !== html) el.innerHTML = el._html = html;
@@ -3188,7 +3192,7 @@ function renderSubs() {
       ${faceOf(n)}
       <div class="who"><b>${esc(n)}</b> <small>здано ${x.created ? new Date(ms(x.created)).toLocaleString('uk', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'щойно'} · ${isWork(x.hw) ? `${WORK[x.hw[0]][0]} ${WORK[x.hw[0]][1]}${w ? ': ' + esc(w.topic || '') : ''}` : `ДЗ від ${longDate(x.hw)}`}</small>
         ${task ? `<p class="nprev">Завдання: ${esc(task)}</p>` : ''}
-        ${x.text ? `<p class="sub-text">${esc(x.text)}</p>` : ''}
+        ${x.text ? `<p class="sub-text">${linkify(x.text)}</p>` : ''}
         <div class="sub-att">${url ? `<a class="ghost link-btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">🔗 Відкрити посилання</a>` : ''}
           ${x.file ? `<button class="ghost link-btn" data-file="${x.id}" data-tok="${esc(x.token)}" data-fname="${esc(x.file)}">📎 ${esc(x.file)}</button>` : ''}</div>
         ${x.status !== 'new' ? `<p class="sub-res"><b>${ST_LABEL[x.status]}${x.score != null ? ` · ${esc(x.score)}${w ? ' з ' + (w.max || 12) : ''} балів` : ''}</b>${x.comment ? ' · ' + esc(x.comment) : ''}</p>` : ''}
@@ -3646,7 +3650,7 @@ function pHome(p) {
       <div class="pc-praise-btns">${PRAISE.map(([e, t], i) => `<button type="button" data-praise="${i}"><span>${e}</span>${esc(t)}</button>`).join('')}</div></section>` : ''}
     <section class="pc-sec"><h2>Останнє заняття</h2>
       ${last ? `<p><b>${longDate(last.date)}</b>${last.topic ? ` — ${esc(last.topic)}` : ''}</p>
-        ${last.homework ? `<p class="pc-muted">Домашнє завдання: ${esc(last.homework)} ${hwState(last)}</p>` : ''}` : '<p class="pc-muted">Записів про заняття ще немає.</p>'}
+        ${last.homework ? `<p class="pc-muted">Домашнє завдання: ${linkify(last.homework)} ${hwState(last)}</p>` : ''}` : '<p class="pc-muted">Записів про заняття ще немає.</p>'}
     </section>
     ${p.pid ? `<section class="pc-sec"><h2>Звіти й портфоліо</h2><div class="pc-links">
       ${[...new Set([shiftMonth(m, -1), m, ...(p.reports || [])])].sort().reverse().map(x => `<a href="${esc(reportUrl(p.pid, x))}" target="_blank" rel="noopener">Звіт за ${esc(monthName(x))}</a>`).join('')}
@@ -3675,7 +3679,7 @@ function pStudy(p) {
   const rows = (p.history || []).map(x => {
     const n = nb[x.date] || {}, when = x.hour != null ? pTime(instant(x.date, x.hour * 60, BASE_TZ)).time.slice(0, 5) : '';
     return { cells: [`${longDate(x.date)}${when ? ` <small>${when}</small>` : ''}${x.kind && x.kind !== 'regular' ? ` <span class="pc-tag">${KIND[x.kind]}</span>` : ''}`,
-      `<span class="pc-st ${x.status}">${P_LABEL[x.status] || ''}</span>`, n.topic ? esc(n.topic) : '—', n.homework ? `${esc(n.homework)} ${hwState(n)}` : '—'] };
+      `<span class="pc-st ${x.status}">${P_LABEL[x.status] || ''}</span>`, n.topic ? esc(n.topic) : '—', n.homework ? `${linkify(n.homework)} ${hwState(n)}` : '—'] };
   });
   const hwAll = (p.notes || []).filter(x => x.homework), hwOk = hwAll.filter(x => x.hw === 'ok').length, certs = p.certs || [];
   return `<dl class="pc-facts pc-row">

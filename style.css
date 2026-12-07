@@ -472,6 +472,10 @@ dialog.wide { width: min(760px, calc(100vw - 32px)); }
 
 /* ---------- Кабінет учня: вкладки, заняття, ДЗ ---------- */
 .me .tabs { display: inline-flex; max-width: 100%; margin: 16px 0 18px; }
+/* одним рядком: лічильник непрочитаних не переносить «Ялинку» вниз; не влазить — гортається вбік */
+.me .me-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.me .me-tabs::-webkit-scrollbar { display: none; }
+.me .me-tabs button { flex: none; white-space: nowrap; padding: 8px clamp(9px, .9vw, 16px); }
 .lbl-gap { margin-top: 22px; }
 .me-hist li.off span:first-child { color: var(--mute); text-decoration: line-through; }
 .me-hist li small { font-size: 12px; }
@@ -1868,6 +1872,19 @@ body.parent-mode {
 .wr-grid b { padding: 14px 6px; border-radius: 16px; background: rgba(255,255,255,.14); font-size: 40px; }
 .wr-grid small { display: block; font-size: 13px; font-weight: 500; opacity: .85; }
 .wr-share { margin-top: 12px; padding: 14px 28px; font-size: 17px; }
-.wr-dl { color: #fff; }
+.wr-s .wr-dl { position: relative; margin-top: 4px; padding: 11px 22px; border-radius: 999px; font-size: 15px; font-weight: 600; color: #fff;
+  background: rgba(255,255,255,.08); backdrop-filter: blur(6px); box-shadow: 0 0 18px -6px rgba(255,111,163,.7); transition: background .2s, box-shadow .2s, transform .2s; }
+/* контур, що переливається: градієнт лише по краю (маска вирізає середину) */
+.wr-s .wr-dl::before { content: ''; position: absolute; inset: 0; padding: 2px; border-radius: inherit; pointer-events: none;
+  background: conic-gradient(from var(--wr-a), #FFE7A3, #FF6FA3, #A66BFF, #7CF3FF, #FFE7A3);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: wrSpin 4s linear infinite; }
+.wr-s .wr-dl:hover { color: #fff; background: rgba(255,255,255,.18); box-shadow: 0 0 26px -4px rgba(124,243,255,.8); transform: translateY(-1px); }
+@property --wr-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes wrSpin { to { --wr-a: 360deg; } }
 @media (max-width: 480px) { .wrap-dlg { border-radius: 0; height: 100dvh; } }
-@media (prefers-reduced-motion: reduce) { .wr-s.on, .wr-big { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .wr-s.on, .wr-big, .wr-s .wr-dl::before { animation: none; } }
+/* клікабельні посилання в чаті й домашніх */
+.lnk { color: var(--acc); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; word-break: break-all; }
+.lnk:hover { text-decoration-thickness: 2px; }
+.msg.mine .lnk { color: #fff; }
+.parent-mode .msg.mine .lnk { color: inherit; }
