@@ -1927,3 +1927,44 @@ body.parent-mode {
 .jar-act small { font-size: 11px; color: rgb(255 255 255 / .6); text-align: center; }
 @media (max-width: 700px) { .pc-jar { grid-template-columns: auto 1fr; } .jar-act { grid-column: 1 / -1; } .jar-btn { width: 100%; text-align: center; } }
 @media (prefers-reduced-motion: reduce) { .jar-ic { animation: none; } }
+
+/* ===== ⌨️ Тренажер друку ===== */
+.ty { display: grid; gap: 14px; }
+.ty-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ty-best { font-size: 13px; color: var(--mute); background: var(--surf2); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+.ty-best b { color: var(--ink); }
+.ty-set { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.ty-seg { display: flex; gap: 4px; padding: 4px; background: var(--surf2); border: 1px solid var(--line); border-radius: 14px; }
+.ty-seg button { border: 0; background: none; color: var(--mute); padding: 8px 12px; border-radius: 10px; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+.ty-seg button.on { background: var(--acc); color: #fff; }
+.ty-time { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; flex: 1 1 220px; }
+.ty-time b { min-width: 52px; color: var(--acc); }
+.ty-time input { flex: 1; accent-color: var(--acc); }
+.ty-lbl { display: grid; gap: 6px; font-weight: 700; font-size: 14px; }
+.ty-lbl small { font-weight: 500; color: var(--mute); }
+.ty-lbl textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 110px; font: inherit; font-size: 15px; line-height: 1.5; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surf2); color: var(--ink); }
+.ty-acts { display: flex; gap: 10px; flex-wrap: wrap; }
+.ty-hist { display: grid; gap: 4px; }
+.ty-hrow { display: grid; grid-template-columns: 1fr auto auto auto; gap: 14px; padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 14px; font-variant-numeric: tabular-nums; }
+.ty-hrow span:first-child { color: var(--mute); } .ty-hrow .ok { color: var(--ok); } .ty-hrow .bad { color: var(--bad); }
+.ty-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ty-stats > div { background: var(--surf2); border: 1px solid var(--line); border-radius: 14px; padding: 10px; text-align: center; display: grid; }
+.ty-stats b { font-size: 24px; font-variant-numeric: tabular-nums; } .ty-stats small { color: var(--mute); font-size: 12px; }
+.ty-bar { height: 6px; border-radius: 6px; background: var(--surf2); overflow: hidden; }
+.ty-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--acc), var(--acc2)); transition: width .25s linear; }
+.ty-box { box-sizing: border-box; height: calc(6.4em + 32px); overflow: hidden; position: relative; padding: 16px 18px; border-radius: 18px; background: var(--surf); border: 2px solid var(--line); cursor: text; font: 500 clamp(18px, 2.4vw, 23px)/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; scroll-behavior: smooth; }
+.ty-box:focus-within, .ty-run:focus-within .ty-box { border-color: var(--acc); }
+.ty-txt span { color: var(--mute); opacity: .75; border-radius: 3px; }
+.ty-txt .ok { color: var(--ok); opacity: 1; }
+.ty-txt .bad { color: #fff; background: var(--bad); opacity: 1; }
+.ty-txt .cur { color: var(--ink); opacity: 1; box-shadow: inset 0 -3px 0 var(--acc); background: color-mix(in srgb, var(--acc) 15%, transparent); animation: tyBlink 1s steps(2) infinite; }
+@keyframes tyBlink { 50% { box-shadow: inset 0 -3px 0 transparent; } }
+.ty-in { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; font-size: 16px; }
+.ty-hint { margin: 0; font-size: 13.5px; color: var(--mute); }
+.ty-res { display: grid; gap: 14px; justify-items: center; text-align: center; padding: 10px 0; }
+.ty-res .ty-stats { width: 100%; }
+.ty-res-big { margin: 0; font-size: clamp(48px, 9vw, 72px); font-weight: 900; line-height: 1; background: linear-gradient(90deg, var(--acc), var(--acc2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ty-res-big small { font-size: 20px; -webkit-text-fill-color: var(--mute); }
+.ty-rec { margin: 0; font-weight: 800; color: var(--warn); }
+@media (max-width: 560px) { .ty-stats { grid-template-columns: repeat(2, 1fr); } .ty-hrow { grid-template-columns: 1fr auto auto; } .ty-hrow span:nth-child(3) { display: none; } }
+.ty-run { position: relative; }

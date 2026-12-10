@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1801400000">
+<link rel="stylesheet" href="style.css?v=1801500000">
 <style>
 #boot{position:fixed;inset:0;z-index:9999;display:grid;place-content:center;justify-items:center;background:radial-gradient(55% 45% at 50% 42%,#1D2152,#070B1A 72%);color:#fff;font-family:Onest,system-ui,sans-serif;transition:opacity .5s ease,visibility .5s}
 #boot.out{opacity:0;visibility:hidden}
@@ -105,12 +105,14 @@
       <button data-tab="me-photos"><i>🖼️</i>Мої роботи</button>
       <button data-tab="me-friends"><i>🎁</i>Друзі</button>
       <button data-tab="me-tree" id="treeTabBtn" hidden><i>🎄</i>Ялинка</button>
+      <button data-tab="me-typing"><i>⌨️</i>Друк</button>
     </div>
     <div id="tab-me-home" class="tab"><div id="rateBox" class="rate" hidden></div><div id="meReport" hidden></div><div id="meMain"></div>
       <p class="label ov-events-h">🎯 Події та бонуси</p>
       <div class="ov-events"><button id="wrapTeaser" class="wrap-teaser" hidden></button><div id="nikBox" class="nik" hidden></div><div id="contestMe" class="contest-me" hidden></div><button id="refTeaser" class="ref-teaser" data-gotab="me-friends"></button><div id="vidTeaser" class="vid-teaser" hidden></div></div></div>
     <div id="tab-me-friends" class="tab" hidden><div id="meFriends" class="ref"></div></div>
     <div id="tab-me-tree" class="tab" hidden><div id="meTree"></div></div>
+    <div id="tab-me-typing" class="tab" hidden><div data-typing></div></div>
     <div id="tab-me-chat" class="tab" hidden>
       <p class="tg-note">👨‍👩‍👧 Батькам: питання про оплату чи розклад зручно писати в <a href="https://t.me/dmcbalan" target="_blank" rel="noopener">Telegram @dmcbalan</a></p>
       <div id="meChat" class="chat-msgs"></div>
@@ -233,6 +235,7 @@
         <button data-tab="requests">Заявки <b id="reqCount" hidden></b></button>
         <button data-tab="trials">🎁 Пробні <b id="trialCount" hidden></b></button>
         <button data-tab="contest">🏆 Челендж</button>
+        <button data-tab="typing">⌨️ Друк</button>
       </div>
       <button id="seed" class="btn" hidden>Імпортувати розклад з таблиці</button>
     </div>
@@ -309,6 +312,7 @@
     </div>
     <div id="tab-trials" class="tab" hidden><div id="trials"></div></div>
     <div id="tab-contest" class="tab" hidden><div id="contestAdmin"></div></div>
+    <div id="tab-typing" class="tab" hidden><div data-typing></div></div>
   </section>
   <!-- Кабінет батьків (?g=код) -->
   <section id="parent" class="pc" hidden>
@@ -566,7 +570,8 @@
 <div id="toast" role="status"></div>
 <canvas id="snow" aria-hidden="true" hidden></canvas>
 
-<script src="config.js?v=1801400000"></script>
-<script src="app.js?v=1801400000"></script>
+<script src="config.js?v=1801500000"></script>
+<script src="app.js?v=1801500000"></script>
+<script src="typing.js?v=1801500000"></script>
 </body>
 </html>
