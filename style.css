@@ -472,9 +472,20 @@ dialog.wide { width: min(760px, calc(100vw - 32px)); }
 
 /* ---------- Кабінет учня: вкладки, заняття, ДЗ ---------- */
 .me .tabs { display: inline-flex; max-width: 100%; margin: 16px 0 18px; }
-/* не влазять в один рядок — переносяться на другий (раніше гортались вбік, і крайні вкладки було не видно) */
-.me .me-tabs { flex-wrap: wrap; }
-.me .me-tabs button { flex: none; white-space: nowrap; padding: 8px clamp(9px, .9vw, 16px); }
+/* компʼютер: один рядок рівних вкладок — значок над підписом, активна підсвічена карткою */
+@media (min-width: 761px) {
+  #me .me-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 6px; border-radius: 22px; background: var(--surf);
+    box-shadow: inset 0 0 0 1px var(--line), 0 14px 34px -22px rgba(15, 23, 51, .35); }
+  #me .me-tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-width: 0; padding: 11px 4px 9px;
+    border-radius: 16px; font-size: 12.5px; line-height: 1.15; white-space: normal; text-align: center; color: var(--mute); transition: background .2s, color .2s, box-shadow .2s; }
+  #me .me-tabs button i { margin: 0; font-size: 23px; line-height: 1; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+  #me .me-tabs button:hover { background: var(--surf2); color: var(--ink); }
+  #me .me-tabs button:hover i { transform: translateY(-2px) scale(1.12); }
+  #me .me-tabs button.on { color: var(--acc); background: linear-gradient(150deg, color-mix(in srgb, var(--acc) 13%, var(--surf)), color-mix(in srgb, var(--acc2) 11%, var(--surf)));
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acc) 50%, transparent), 0 8px 18px -12px var(--acc); }
+  #me .me-tabs button.on i { transform: scale(1.08); }
+  #me .me-tabs b { position: absolute; top: 5px; left: calc(50% + 8px); margin: 0; }
+}
 .lbl-gap { margin-top: 22px; }
 .me-hist li.off span:first-child { color: var(--mute); text-decoration: line-through; }
 .me-hist li small { font-size: 12px; }
