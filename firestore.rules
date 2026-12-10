@@ -352,5 +352,9 @@ service cloud.firestore {
     match /attendance/{id} { allow read, write: if isTeacher(); }
     match /payments/{id} { allow read, write: if isTeacher(); }
     match /notes/{id} { allow read, write: if isTeacher(); }
+    // «Гроші» (financebalan.github.io): особисті рахунки, категорії й операції викладача
+    match /fin/{uid}/{col}/{id} {
+      allow read, write: if isTeacher() && request.auth.uid == uid && col in ['accounts', 'cats', 'tx'];
+    }
   }
 }
