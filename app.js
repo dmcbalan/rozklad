@@ -882,6 +882,24 @@ document.addEventListener('click', e => {
   }
   if (e.target.closest('[data-eggok]')) { const fx = $('#eggFx'); fx.classList.add('out'); setTimeout(() => fx.remove(), 350); }
 });
+// ---------- Підтвердження у вікні (замість «натисни ще раз») ----------
+function ask(title, text = '', ok = 'Видалити', danger = true) {
+  const d = $('#askDlg');
+  $('#askTitle').textContent = title;
+  $('#askText').textContent = text; $('#askText').hidden = !text;
+  $('#askOk').textContent = ok; $('#askOk').classList.toggle('danger', danger);
+  $('#askIc').textContent = danger ? '⚠️' : '❓';
+  d.returnValue = '';
+  d.showModal();
+  $('#askOk').focus();
+  return new Promise(res => { d.onclose = () => res(d.returnValue === 'ok'); });
+}
+// ---------- 🫙 Подяка викладачу: банка monobank «На мрію» (кабінет батьків) ----------
+const JAR_URL = 'https://send.monobank.ua/jar/6zf5ZWC6MS';
+const jarCard = p => `<section class="pc-sec pc-jar"><div class="jar-ic" aria-hidden="true">🫙</div>
+    <div class="jar-txt"><h2>Банка «На мрію»</h2><p>Якщо вам подобається, як навчається ${esc(p.child)}, можна подякувати викладачу будь-якою сумою. Це зовсім необовʼязково — але кожна подяка дуже надихає.</p>
+    <p class="jar-thx">💛 Окреме велике дякую кожному, хто підтримає!</p></div>
+    <div class="jar-act"><a class="jar-btn" href="${JAR_URL}" target="_blank" rel="noopener">💛 Поповнити банку</a><small>monobank · будь-яка картка, Apple Pay, Google Pay</small></div></section>`;
 // Прелоадер ховаємо, щойно є розклад і (якщо відкрито) кабінет; мінімум ~0,9 с, щоб анімація не блимала
 let bootLessons = false;
 function hideBoot() {
@@ -1844,13 +1862,13 @@ $('#noteForm').onsubmit = e => {
 };
 document.querySelectorAll('dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 
-$('#photoDlg').onclick = e => {
+$('#photoDlg').onclick = async e => {
   const pb = e.target.closest('[data-pub]');
   if (pb) return togglePub($('#photoDlg').dataset.name, pb.dataset.pub, pb.dataset.tok);
   const cb = e.target.closest('[data-contest]');
   if (cb) return toggleContest($('#photoDlg').dataset.name, cb.dataset.contest, cb.dataset.tok);
   const b = e.target.closest('[data-delphoto]');
-  if (!b || b.dataset.sure !== '1') { if (b) { b.dataset.sure = '1'; b.textContent = 'Видалити?'; } return; }
+  if (!b || !await ask('Видалити фото?', 'Робота зникне з кабінету учня (і з портфоліо, якщо була там).')) return;
   const bt = F.writeBatch(db), tok = b.dataset.tok, id = b.dataset.delphoto;
   bt.delete(F.doc(db, 'public', tok, 'photos', id));
   bt.delete(F.doc(db, 'public', tok, 'photoData', id));
@@ -2420,7 +2438,14 @@ function nbClean(html) {
   t.innerHTML = String(html || '');
   const walk = el => [...el.childNodes].forEach(n => {
     if (n.nodeType === 3) return;
-    if (n.nodeType !== 1 || ['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'IMG', 'SVG', 'VIDEO', 'AUDIO'].includes(n.tagName)) return n.remove();
+    if (n.nodeType === 1 && n.tagName === 'IMG') { // вирізка з дошки: лише вбудована картинка, без жодних атрибутів-подій
+      const src = n.getAttribute('src') || '';
+      if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(src) || src.length > 300000) return n.remove();
+      [...n.attributes].forEach(a => n.removeAttribute(a.name));
+      n.setAttribute('src', src); n.setAttribute('class', 'nb-cut'); n.setAttribute('alt', 'Вирізка з дошки');
+      return;
+    }
+    if (n.nodeType !== 1 || ['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'SVG', 'VIDEO', 'AUDIO'].includes(n.tagName)) return n.remove();
     if (n.tagName === 'PRE') { // блок коду: лише мова й сам текст
       const lang = n.getAttribute('data-lang'), code = n.textContent.slice(0, 20000);
       if (!NB_LANGS[lang]) return n.replaceWith(code);
@@ -2435,7 +2460,7 @@ function nbClean(html) {
     if (color && nbColorOk(color)) n.tagName === 'FONT' ? n.setAttribute('color', color) : (n.style.color = color);
   });
   walk(t.content);
-  return t.innerHTML.slice(0, 90000);
+  return t.innerHTML.slice(0, 590000);
 }
 console.assert(nbClean('<pre data-lang="py" onclick="x()"><b>if</b> x:</pre><pre data-lang="evil">y</pre><ul><li>a</li></ul>') === '<pre data-lang="py">if x:</pre>y<ul><li>a</li></ul>', 'nbClean(pre)');
 // ---------- Підсвітка коду: коментарі, рядки, числа, ключові слова, вбудовані функції, виклики ----------
@@ -2684,9 +2709,10 @@ function mountBoard(box, tok, by) {
       <span class="bd-sep"></span>
       <button type="button" class="bd-tool" data-bdundo title="Скасувати мій останній штрих" aria-label="Скасувати">↶</button>
       <button type="button" class="bd-tool" data-bdsave title="Зберегти картинкою" aria-label="Зберегти картинкою">💾</button>
+      ${by === 'student' ? '<button type="button" class="bd-tool bd-cutbtn" data-bdcut title="Вирізати шматок у зошит">✂️ Вирізати</button>' : ''}
       <button type="button" class="bd-tool bd-clear" data-bdclear>🗑 Очистити</button>
       <span class="bd-live">🟢 наживо</span></div>
-    <div class="bd-wrap"><canvas class="bd-cv" aria-label="Дошка для малювання"></canvas><p class="bd-empty">Малюй мишкою, пальцем або стилусом — ${by === 'teacher' ? 'учень' : 'викладач'} бачить усе одразу ✏️</p></div>`;
+    <div class="bd-wrap"><canvas class="bd-cv" aria-label="Дошка для малювання"></canvas><div class="bd-sel" hidden></div><div class="bd-cutbar" hidden><button type="button" class="bd-cutgo">📓 Перенести в зошит</button><button type="button" class="bd-cutno" aria-label="Скасувати">✕</button></div><p class="bd-empty">Малюй мишкою, пальцем або стилусом — ${by === 'teacher' ? 'учень' : 'викладач'} бачить усе одразу ✏️</p></div>`;
   const cv = box.querySelector('canvas'), ctx = cv.getContext('2d'), st = { c: BOARD_COLORS[0], w: 7, e: false };
   let strokes = [], cur = null, k = 1;
   const style = s => bdStyle(ctx, s, k), line = s => bdLine(ctx, s, k);
@@ -2701,8 +2727,24 @@ function mountBoard(box, tok, by) {
     strokes.push(s); draw();
     F.addDoc(F.collection(db, 'public', tok, 'board'), { by: s.by, c: s.c, w: s.w, e: s.e, p: s.p, created: F.serverTimestamp() }).catch(err => toast('Не збереглося: ' + errText(err)));
   };
-  cv.onpointerdown = e => { if (e.button > 0 || !F) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); cur = { by, c: st.c, w: st.w, e: st.e, p: pt(e) }; draw(); };
+  // ✂️ режим вирізання: тягнемо прямокутник, потім «Перенести в зошит»
+  const sel = box.querySelector('.bd-sel'), cutbar = box.querySelector('.bd-cutbar');
+  let cutR = null, cutStart = null;
+  const cutOff = () => { st.cut = false; sel.hidden = cutbar.hidden = true; cutR = null; box.querySelector('[data-bdcut]')?.classList.remove('on'); cv.classList.remove('cutting'); };
+  const local = e => { const r = cv.getBoundingClientRect(); return [Math.max(0, Math.min(r.width, e.clientX - r.left)), Math.max(0, Math.min(r.height, e.clientY - r.top))]; };
+  const showSel = () => { Object.assign(sel.style, { left: cutR.x + 'px', top: cutR.y + 'px', width: cutR.w + 'px', height: cutR.h + 'px' }); sel.hidden = false; };
+  cutbar.onclick = e => {
+    if (e.target.closest('.bd-cutno')) return cutOff();
+    if (e.target.closest('.bd-cutgo') && cutR) { const src = cutImage(cv, cutR); cutOff(); openCutDlg(src); }
+  };
+  cv.onpointerdown = e => {
+    if (e.button > 0 || !F) return;
+    e.preventDefault(); cv.setPointerCapture(e.pointerId);
+    if (st.cut) { cutStart = local(e); cutR = { x: cutStart[0], y: cutStart[1], w: 0, h: 0 }; cutbar.hidden = true; showSel(); return; }
+    cur = { by, c: st.c, w: st.w, e: st.e, p: pt(e) }; draw();
+  };
   cv.onpointermove = e => {
+    if (st.cut && cutStart) { const [x, y] = local(e); cutR = { x: Math.min(x, cutStart[0]), y: Math.min(y, cutStart[1]), w: Math.abs(x - cutStart[0]), h: Math.abs(y - cutStart[1]) }; return showSel(); }
     if (!cur) return;
     const [x, y] = pt(e), p = cur.p, lx = p.at(-2), ly = p.at(-1);
     if (Math.hypot(x - lx, y - ly) < 4) return;
@@ -2710,10 +2752,21 @@ function mountBoard(box, tok, by) {
     style(cur); ctx.beginPath(); ctx.moveTo(lx * k, ly * k); ctx.lineTo(x * k, y * k); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; // поки ведемо — лише новий відрізок
     if (p.length >= 3000) { finish(); cur = { by, c: st.c, w: st.w, e: st.e, p: [x, y] }; } // довгий штрих ділимо, щоб влізти в документ
   };
-  cv.onpointerup = cv.onpointercancel = finish;
+  cv.onpointerup = cv.onpointercancel = () => {
+    if (st.cut) {
+      cutStart = null;
+      if (!cutR || cutR.w < 16 || cutR.h < 16) { sel.hidden = true; cutR = null; return; }
+      cutbar.style.left = Math.min(cutR.x, cv.clientWidth - 230) + 'px';
+      cutbar.style.top = Math.min(cutR.y + cutR.h + 8, cv.clientHeight - 44) + 'px';
+      cutbar.hidden = false; return;
+    }
+    finish();
+  };
   box.querySelector('.bd-bar').onclick = async e => {
     const b = e.target.closest('button');
     if (!b) return;
+    if (b.matches('[data-bdcut]')) { if (st.cut) return cutOff(); st.cut = true; b.classList.add('on'); cv.classList.add('cutting'); return toast('✂️ Обведи рамкою шматок, який хочеш забрати в зошит'); }
+    if (st.cut) cutOff();
     if (b.dataset.bdc) { st.c = b.dataset.bdc; st.e = false; box.querySelectorAll('[data-bdc],[data-bde]').forEach(x => x.classList.toggle('on', x === b)); }
     if (b.dataset.bdw) { st.w = +b.dataset.bdw; box.querySelectorAll('[data-bdw]').forEach(x => x.classList.toggle('on', x === b)); }
     if (b.matches('[data-bde]')) { st.e = !st.e; b.classList.toggle('on', st.e); box.querySelectorAll('[data-bdc]').forEach(x => x.classList.toggle('on', !st.e && x.dataset.bdc === st.c)); }
@@ -2724,8 +2777,7 @@ function mountBoard(box, tok, by) {
       const a = document.createElement('a'); a.href = c2.toDataURL('image/png'); a.download = `doshka-${iso(new Date())}.png`; a.click();
     }
     if (b.matches('[data-bdclear]')) {
-      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Точно очистити?'; setTimeout(() => { b.dataset.sure = ''; b.textContent = '🗑 Очистити'; }, 3000); return; }
-      b.dataset.sure = ''; b.textContent = '🗑 Очистити';
+      if (!await ask('Очистити дошку?', 'Зникне все намальоване — і в тебе, і в співрозмовника. Скасувати не вийде.', 'Очистити')) return;
       const ids = strokes.filter(x => x.id).map(x => x.id);
       for (let i = 0; i < ids.length; i += 400) { const bt = F.writeBatch(db); ids.slice(i, i + 400).forEach(id => bt.delete(F.doc(db, 'public', tok, 'board', id))); await bt.commit().catch(err => toast(errText(err))); }
     }
@@ -2757,6 +2809,85 @@ function openBoard(n) {
 }
 $('#boardDlg').addEventListener('close', () => { boardOff?.(); boardOff = null; $('#boardBox').innerHTML = ''; });
 document.addEventListener('click', e => { const b = e.target.closest('[data-board]'); if (b && isTeacher) openBoard(b.dataset.board); });
+// ---------- ✂️ Вирізка з дошки → у зошит: учень виділяє прямокутник, обирає тему (чи нову) — картинка вклеюється в кінець теми ----------
+function cutImage(cv, r) { // r — у CSS-пікселях полотна
+  const k = cv.width / cv.clientWidth, w = Math.round(r.w * k), h = Math.round(r.h * k), s = Math.min(1, 900 / w);
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(cv, Math.round(r.x * k), Math.round(r.y * k), w, h, 0, 0, c.width, c.height);
+  const png = c.toDataURL('image/png');
+  return png.length < 160000 ? png : c.toDataURL('image/jpeg', .85);
+}
+let cutSrc = '';
+function openCutDlg(src) {
+  cutSrc = src;
+  const list = Object.entries(meNotebook).sort((a, b) => ms(b[1].created) - ms(a[1].created));
+  $('#cutPrev').src = src;
+  $('#cutDest').innerHTML = `<label class="cut-opt new"><input type="radio" name="dest" value="__new"${list.length ? '' : ' checked'}><span>＋ Нова тема «Вирізка з дошки»</span></label>`
+    + list.map(([id, x], i) => `<label class="cut-opt"><input type="radio" name="dest" value="${id}"${(id === nbCur || (!nbCur && !i)) ? ' checked' : ''}><span>📓 ${esc(x.title || 'Без назви')}</span></label>`).join('');
+  $('#cutDlg').showModal();
+}
+$('#cutForm').onsubmit = async e => {
+  e.preventDefault();
+  const dest = new FormData(e.target).get('dest');
+  if (!dest || !cutSrc || !token || !F) return;
+  const piece = `<div><img class="nb-cut" src="${cutSrc}" alt="Вирізка з дошки"></div><div><br></div>`;
+  try {
+    let id = dest;
+    if (dest === '__new') {
+      const ref = F.doc(F.collection(db, 'public', token, 'notebook'));
+      await F.setDoc(ref, { title: 'Вирізка з дошки', html: nbClean(piece), created: F.serverTimestamp(), updated: F.serverTimestamp() });
+      id = ref.id; meNotebook[id] = { title: 'Вирізка з дошки', html: piece, created: { toMillis: () => Date.now() } };
+    } else if (dest === nbCur) {
+      $('#nbText').insertAdjacentHTML('beforeend', piece);
+      if (nbSerialize().length > 590000) { $('#nbText').lastElementChild.remove(); $('#nbText').lastElementChild.remove(); return toast('У цій темі вже забагато картинок — обери іншу або нову тему'); }
+      nbSave(true);
+    } else {
+      nbSave(true); // поточну тему зберігаємо перед перемиканням
+      const html = nbClean((meNotebook[dest]?.html || '') + piece);
+      if (html.length > 590000) return toast('У цій темі вже забагато картинок — обери іншу або нову тему');
+      await F.updateDoc(F.doc(db, 'public', token, 'notebook', dest), { html, updated: F.serverTimestamp() });
+      meNotebook[dest] = { ...meNotebook[dest], html };
+    }
+    $('#cutDlg').close();
+    nbBoardOn = false;
+    if (id !== nbCur) { nbCur = id; nbLoad(); } // у поточній темі редактор уже містить вирізку — не перезавантажуємо його
+    renderNotebook();
+    setTimeout(() => [...document.querySelectorAll('#nbText .nb-cut')].at(-1)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
+    toast('✂️ Вирізку вклеєно в зошит');
+  } catch (err) { toast('Не вдалося: ' + errText(err)); }
+};
+// ---------- 🖨 Друк теми зошита: чиста сторінка без меню — заголовок, записи, код з підсвіткою, вирізки ----------
+function nbPrint() {
+  if (!nbCur) return;
+  nbSave(true);
+  const title = $('#nbTitle').value.trim() || 'Без назви', tmp = document.createElement('div');
+  tmp.innerHTML = nbClean(nbSerialize());
+  tmp.querySelectorAll('pre[data-lang]').forEach(p => { const l = p.dataset.lang; p.className = 'code'; p.innerHTML = `<span class="lang">${NB_LANGS[l] || ''}</span>${nbHi(p.textContent, l)}`; });
+  const doc = `<!doctype html><html lang="uk"><head><meta charset="utf-8"><title>${esc(title)} — зошит</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Onest:wght@400;600&display=swap">
+<style>@page{margin:16mm 14mm}*{box-sizing:border-box}body{margin:0;font:12.5pt/1.6 Onest,Arial,sans-serif;color:#1E2A5A}
+header{display:flex;justify-content:space-between;padding-bottom:6px;margin-bottom:14px;border-bottom:2px solid #E5364F;font-size:9.5pt;color:#6B7390}
+h1{margin:0 0 10px;font:700 26pt/1.15 Caveat,cursive;color:#C0392B}main{font:500 17pt/1.45 Caveat,cursive}main b,main strong{font-weight:700}
+ul,ol{margin:4px 0;padding-left:28px}blockquote{margin:0 0 0 28px}img{max-width:100%;border:1px solid #DDE2EE;border-radius:8px;margin:6px 0}
+pre.code{position:relative;margin:10px 0;padding:12px 14px;border:1px solid #DDE2EE;border-radius:8px;background:#F7F8FC;font:10.5pt/1.55 Consolas,'Courier New',monospace;white-space:pre-wrap;color:#1E2A5A;break-inside:avoid}
+.lang{position:absolute;top:4px;right:8px;font:600 8pt Onest,Arial,sans-serif;color:#9AA3BE}
+.t-k{color:#7A3BD1}.t-s{color:#2E7D32}.t-n{color:#C2410C}.t-c{color:#8A93A8;font-style:italic}.t-f{color:#1D4ED8}.t-b{color:#A16207}.t-p{color:#BE185D}.t-a{color:#A16207}
+footer{margin-top:18px;padding-top:6px;border-top:1px solid #E3E7F0;font-size:8.5pt;color:#9AA3BE}</style></head>
+<body><header><b>Balan Study · Зошит</b><span>${esc(me?.name || '')} · ${new Date().toLocaleDateString('uk')}</span></header><h1>${esc(title)}</h1><main>${tmp.innerHTML}</main><footer>Роздруковано з кабінету учня Balan Study</footer></body></html>`;
+  if (/iP(hone|ad|od)/.test(navigator.userAgent)) { // iPhone друкує iframe ненадійно — відкриваємо окрему сторінку
+    const w = window.open('', '_blank');
+    if (!w) return toast('Дозволь спливаючі вікна, щоб роздрукувати');
+    w.document.write(doc); w.document.close(); setTimeout(() => w.print(), 700);
+    return;
+  }
+  const fr = document.createElement('iframe');
+  fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.append(fr);
+  fr.contentDocument.open(); fr.contentDocument.write(doc); fr.contentDocument.close();
+  setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 1000); }, 700); // чекаємо шрифти й картинки
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-nbprint]')) nbPrint(); });
 let nbFont = false;
 function renderNotebook() {
   if ($('#tab-me-notebook').hidden) return;
@@ -2814,11 +2945,10 @@ $('#nbList').onclick = e => {
   if (!nbBoardOn) nbSave(true);
   nbBoardOn = false; nbCur = b.dataset.nb; nbLoad(); renderNotebook();
 };
-$('#nbDel').onclick = () => {
-  const b = $('#nbDel');
+$('#nbDel').onclick = async () => {
   if (!nbCur) return;
-  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Точно видалити тему?'; clearTimeout(b._t); b._t = setTimeout(() => { b.dataset.sure = ''; b.textContent = '🗑'; }, 6000); return; }
-  b.dataset.sure = ''; b.textContent = '🗑'; clearTimeout(nbSaveT);
+  if (!await ask(`Видалити тему «${$('#nbTitle').value.trim() || 'Без назви'}»?`, 'Усі записи, код і наліпки цієї теми зникнуть назавжди.') || !nbCur) return;
+  clearTimeout(nbSaveT);
   const id = nbCur; nbCur = null;
   run(F.deleteDoc(F.doc(db, 'public', token, 'notebook', id)).then(() => toast('Тему видалено')));
   delete meNotebook[id]; renderNotebook(); if (nbCur) nbLoad();
@@ -2856,13 +2986,13 @@ $('#nbText').addEventListener('change', e => {
   if (!w || e.target.tagName !== 'SELECT') return;
   w.dataset.lang = e.target.value; nbCodeSync(w); nbSave();
 });
-$('#nbText').addEventListener('click', e => {
+$('#nbText').addEventListener('click', async e => {
   const run = e.target.closest('.nb-run');
   if (run) return runCode(run.closest('.nb-code'));
   const x = e.target.closest('.nb-code-x');
   if (!x) return;
   if (runBox === x.closest('.nb-code')) runStop(runBox, '');
-  if (x.dataset.sure !== '1' && x.closest('.nb-code').querySelector('.nb-code-b textarea').value.trim()) { x.dataset.sure = '1'; x.textContent = 'Видалити?'; return; }
+  if (x.closest('.nb-code').querySelector('.nb-code-b textarea').value.trim() && !await ask('Видалити блок коду?', 'Код з цього блоку зникне.')) return;
   x.closest('.nb-code').remove(); nbSave();
 });
 $('#nbText').addEventListener('keydown', e => {
@@ -3092,11 +3222,7 @@ $('#vidList').onclick = async e => {
       return toast('Позначено «не підійшло»');
     }
     if (b.dataset.viddel) { // перше натискання — питаємо, друге (протягом 8 с) — видаляємо назавжди
-      if (b.dataset.sure !== '1') {
-        b.dataset.sure = '1'; b.textContent = x.status === 'ok' ? 'Точно? Відео зникне назавжди (бонус учню лишиться)' : 'Точно? Видалити назавжди';
-        clearTimeout(b._t); b._t = setTimeout(() => { b.dataset.sure = ''; b.textContent = '🗑 Видалити'; }, 8000);
-        return;
-      }
+      if (!await ask('Видалити відеовідгук назавжди?', x.status === 'ok' ? 'Відео зникне і з кабінету, і з сайту. Бонус учню лишиться.' : 'Відео зникне назавжди.')) return;
       b.textContent = 'Видаляю…';
       if (x.pub) { for (let i = 0; i < (x.pubChunks ?? x.chunks); i++) await F.deleteDoc(F.doc(db, 'videoReviews', id, 'data', String(i))); await F.deleteDoc(F.doc(db, 'videoReviews', id)); }
       for (let i = 0; i < x.chunks; i++) await F.deleteDoc(F.doc(db, 'public', tok, 'vidData', `${id}_${i}`));
@@ -3648,6 +3774,7 @@ function pHome(p) {
     ${p.ctok ? `<section class="pc-sec pc-praise"><h2>💛 Слово підтримки · ${esc(p.child)}</h2>
       <p class="pc-muted">Натисніть — і дитина побачить це з анімацією, коли зайде у свій кабінет. Маленька похвала мотивує краще за будь-які бали.</p>
       <div class="pc-praise-btns">${PRAISE.map(([e, t], i) => `<button type="button" data-praise="${i}"><span>${e}</span>${esc(t)}</button>`).join('')}</div></section>` : ''}
+    ${jarCard(p)}
     <section class="pc-sec"><h2>Останнє заняття</h2>
       ${last ? `<p><b>${longDate(last.date)}</b>${last.topic ? ` — ${esc(last.topic)}` : ''}</p>
         ${last.homework ? `<p class="pc-muted">Домашнє завдання: ${linkify(last.homework)} ${hwState(last)}</p>` : ''}` : '<p class="pc-muted">Записів про заняття ще немає.</p>'}
@@ -3708,7 +3835,8 @@ function pPay(p) {
     <section class="pc-sec"><h2>Історія оплат</h2>${pTable(['Дата', 'Абонемент', 'Сума', 'Примітка'], rows, 'Оплат ще не було.')}
       <p class="pc-muted">Списуються проведені заняття й пропуски без попередження. Заняття, перенесене заздалегідь, не списується.</p></section>
     <section class="pc-sec"><h2>Вартість</h2><ul class="pc-reg">${PACKS.map(x => `<li><b>${x.n} ${lessonsWord(x.n)}</b><span>${money(x.sum)}${x.n > 1 ? ` · ${money(x.sum / x.n)} за заняття` : ''}</span></li>`).join('')}</ul>
-      <p class="pc-muted">Реквізити для оплати надсилає викладач — <button class="link" data-ptab="chat">напишіть у чат</button>.</p></section>`;
+      <p class="pc-muted">Реквізити для оплати надсилає викладач — <button class="link" data-ptab="chat">напишіть у чат</button>.</p></section>
+    ${jarCard(p)}`;
 }
 
 function pRef(p) {
@@ -3886,14 +4014,14 @@ function renderFolioDlg() {
   if (body._html !== html) body.innerHTML = body._html = html;
 }
 $('#folioBody').addEventListener('focusout', () => setTimeout(() => folioDlgPending && renderFolioDlg(), 0));
-$('#folioBody').onclick = e => {
+$('#folioBody').onclick = async e => {
   const n = $('#folioDlg').dataset.name, st = students[n] || {};
   if (e.target.closest('[data-fdcopy]')) return copyText(folioUrl(st.pid), 'Посилання на портфоліо скопійовано');
   const pk = e.target.closest('[data-fdpick]');
   if (pk) { pk.disabled = true; return togglePub(n, pk.dataset.fdpick, st.token); }
   const rm = e.target.closest('[data-fdrm]'), id = rm?.closest('[data-fdw]')?.dataset.fdw;
   if (!id) return;
-  if (rm.dataset.sure !== '1') { rm.dataset.sure = '1'; rm.textContent = 'Прибрати?'; rm.classList.add('sure'); return; }
+  if (!await ask('Прибрати роботу з портфоліо?', 'У «Моїх роботах» учня вона залишиться.', 'Прибрати')) return;
   if ((st.pubWorks || []).includes(id)) return togglePub(n, id, st.token);
   run(F.deleteDoc(F.doc(db, 'portfolio', st.pid, 'works', id)).then(() => toast('Роботу прибрано з портфоліо')));
 };
@@ -4261,11 +4389,11 @@ $('#contestAdmin').addEventListener('submit', e => {
       if (st.token && !isArchived(n)) notifyStudent(n, 'contest', `Новий челендж місяця: «${title}» 🏆 Надішли свою роботу!`);
   }));
 });
-$('#contestAdmin').addEventListener('click', e => {
+$('#contestAdmin').addEventListener('click', async e => {
   if (e.target.closest('[data-copycontest]')) return copyText(`Голосуйте за роботи учнів Balan Study 🏆 «${contest[contestMonth]?.title || ''}»\n${contestUrl(contestMonth)}`, 'Посилання скопійовано — надішли в чат батькам');
   const w = e.target.closest('[data-winner]');
   if (!w) return;
-  if (w.dataset.sure !== '1') { w.dataset.sure = '1'; w.textContent = 'Точно? Голосування закриється'; return; }
+  if (!await ask('Обрати переможця?', 'Голосування закриється, учень отримає медаль «Учень місяця 👑».', 'Обрати', false)) return;
   const m = contestMonth, id = w.dataset.winner, key = `${m}/${id}`, ent = contestEntries[id];
   const n = Object.keys(students).find(k => (students[k].contestEntries || []).includes(key)), medal = 'Учень місяця 👑';
   const bt = F.writeBatch(db);

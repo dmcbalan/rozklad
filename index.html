@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1801300000">
+<link rel="stylesheet" href="style.css?v=1801400000">
 <style>
 #boot{position:fixed;inset:0;z-index:9999;display:grid;place-content:center;justify-items:center;background:radial-gradient(55% 45% at 50% 42%,#1D2152,#070B1A 72%);color:#fff;font-family:Onest,system-ui,sans-serif;transition:opacity .5s ease,visibility .5s}
 #boot.out{opacity:0;visibility:hidden}
@@ -155,6 +155,7 @@
             <button type="button" class="nb-col" data-color="#8A3FFC" style="--c:#8A3FFC" title="Фіолетова ручка" aria-label="Фіолетовий"></button>
             <button type="button" class="nb-col" data-color="#E07A00" style="--c:#E07A00" title="Помаранчева ручка" aria-label="Помаранчевий"></button>
             <button type="button" class="nb-stkbtn" data-nbstk title="Наліпки">🎨 Наліпки</button>
+            <button type="button" data-nbprint title="Роздрукувати тему" aria-label="Роздрукувати тему">🖨</button>
             <span class="nb-status" id="nbStatus"></span>
             <button type="button" class="nb-del" id="nbDel" title="Видалити тему">🗑</button>
           </div>
@@ -420,6 +421,26 @@
   <div id="boardBox"></div>
 </dialog>
 
+<dialog id="askDlg" class="ask-dlg">
+  <form method="dialog">
+    <div class="ask-ic" id="askIc">⚠️</div>
+    <h3 id="askTitle"></h3>
+    <p id="askText" class="muted"></p>
+    <div class="ask-btns"><button value="cancel" class="btn ghost">Скасувати</button><button value="ok" id="askOk" class="btn">Видалити</button></div>
+  </form>
+</dialog>
+
+<dialog id="cutDlg" class="cut-dlg">
+  <button type="button" class="x" data-close aria-label="Закрити">✕</button>
+  <h3>✂️ Перенести в зошит</h3>
+  <form id="cutForm">
+    <img id="cutPrev" class="cut-prev" alt="Вирізка">
+    <p class="muted small">Куди вклеїти?</p>
+    <div id="cutDest" class="cut-dest"></div>
+    <button class="btn cut-go">Вклеїти в зошит</button>
+  </form>
+</dialog>
+
 <dialog id="copyDlg">
   <button type="button" class="x" data-close aria-label="Закрити">✕</button>
   <h3>Скопіюй повідомлення</h3>
@@ -545,7 +566,7 @@
 <div id="toast" role="status"></div>
 <canvas id="snow" aria-hidden="true" hidden></canvas>
 
-<script src="config.js?v=1801300000"></script>
-<script src="app.js?v=1801300000"></script>
+<script src="config.js?v=1801400000"></script>
+<script src="app.js?v=1801400000"></script>
 </body>
 </html>
