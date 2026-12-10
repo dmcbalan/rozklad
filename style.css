@@ -472,9 +472,8 @@ dialog.wide { width: min(760px, calc(100vw - 32px)); }
 
 /* ---------- Кабінет учня: вкладки, заняття, ДЗ ---------- */
 .me .tabs { display: inline-flex; max-width: 100%; margin: 16px 0 18px; }
-/* одним рядком: лічильник непрочитаних не переносить «Ялинку» вниз; не влазить — гортається вбік */
-.me .me-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.me .me-tabs::-webkit-scrollbar { display: none; }
+/* не влазять в один рядок — переносяться на другий (раніше гортались вбік, і крайні вкладки було не видно) */
+.me .me-tabs { flex-wrap: wrap; }
 .me .me-tabs button { flex: none; white-space: nowrap; padding: 8px clamp(9px, .9vw, 16px); }
 .lbl-gap { margin-top: 22px; }
 .me-hist li.off span:first-child { color: var(--mute); text-decoration: line-through; }
