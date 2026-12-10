@@ -74,14 +74,14 @@
         const from = Math.max(0, run.pos - 400), to = Math.min(run.text.length, run.pos + 600);
         let h = '';
         for (let i = from; i < to; i++) {
-          const ch = run.text[i], cls = i < run.pos ? (run.typed[i] ? 'ok' : 'bad') : i === run.pos ? 'cur' : '';
+          const ch = run.text[i], cls = i < run.pos ? (run.typed[i] ? 'ok' : 'fix') : i === run.pos ? (run.miss ? 'cur miss' : 'cur') : '';
           h += `<span${cls ? ` class="${cls}"` : ''}>${ch === ' ' ? ' ' : escH(ch)}</span>`;
         }
         txt.innerHTML = h;
         const cur = txt.querySelector('.cur'); if (cur) box.scrollTop = cur.offsetTop - box.clientHeight / 3;
       };
       const stats = () => {
-        const el = run.startAt ? Math.max(1, (Date.now() - run.startAt) / 1000) : 1, good = run.typed.filter(Boolean).length;
+        const el = run.startAt ? Math.max(1, (Date.now() - run.startAt) / 1000) : 1, good = run.pos; // курсор іде далі лише після правильної літери
         const cpm = Math.round(good / el * 60), wpm = Math.round(cpm / 5), acc = run.keys ? Math.max(0, Math.round((run.keys - run.errs) / run.keys * 100)) : 100;
         return { cpm, wpm, acc, good };
       };
@@ -110,7 +110,9 @@
       // input-подія працює і з фізичною клавіатурою, і з екранною на телефоні. У полі завжди лежить невидимий маркер:
       // його зникнення = Backspace (екранні клавіатури Android не повідомляють keydown для Backspace)
       const MARK = '​', reset = () => { inp.value = MARK; inp.setSelectionRange(1, 1); };
-      const back = () => { if (run.pos > 0 && !run.done) { run.pos--; run.typed.length = run.pos; paint(); upd(); } };
+      // помилка не пропускається: курсор чекає правильну літеру, тож Backspace лише прибирає червоне підсвічування
+      const back = () => { if (run.miss && !run.done) { run.miss = ''; paint(); } };
+      const say = (ch) => ch === ' ' ? 'пробіл' : `«${escH(ch)}»`;
       inp.addEventListener('input', e => {
         if (run.done) return reset();
         const v = inp.value;
@@ -118,9 +120,10 @@
         reset();
         for (const raw of v.replace(MARK, '')) {
           const ch = /\s/.test(raw) ? ' ' : norm(raw);
-          if (!run.startAt) { run.startAt = Date.now(); run.tick = setInterval(tickF, 250); host.querySelector('#tyHint').textContent = 'Backspace — виправити помилку. Esc — завершити.'; }
-          const ok = ch === run.text[run.pos]; run.keys++; if (!ok) run.errs++;
-          run.typed[run.pos] = ok; run.pos++;
+          if (!run.startAt) { run.startAt = Date.now(); run.tick = setInterval(tickF, 250); host.querySelector('#tyHint').textContent = 'Помилився — курсор зачекає, доки не надрукуєш правильну літеру. Esc — завершити.'; }
+          const ok = ch === run.text[run.pos]; run.keys++;
+          if (ok) { run.typed[run.pos] = !run.miss; run.pos++; run.miss = ''; box.classList.remove('shake'); host.querySelector('#tyHint').textContent = 'Esc — завершити.'; }
+          else { run.errs++; run.miss = ch; host.querySelector('#tyHint').innerHTML = `✋ Помилка: натиснуто ${say(ch)}, а треба ${say(run.text[run.pos])}. Точність падає з кожною помилкою.`; box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }
           if (!ok && wrongLayout(ch)) host.querySelector('#tyHint').innerHTML = `⚠️ Схоже, увімкнена не та розкладка — перемкніть на <b>${{ uk: 'українську', en: 'англійську', ru: 'російську' }[run.tlang]}</b> (Alt+Shift / Win+Space).`;
           if (run.pos >= run.text.length) run.text += ' ' + run.src; // текст закінчився — продовжуємо по колу, доки не вийде час
         }
