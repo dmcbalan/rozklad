@@ -154,7 +154,10 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 // текст → HTML з клікабельними посиланнями (https://… і www.…); усе інше екранується, кінцеві розділові знаки не входять у посилання
 const URL_RX = /(?:https?:\/\/|www\.)[^\s<>"']+/gi;
-const linkify = s => { s = String(s ?? ''); let out = '', last = 0; for (const m of s.matchAll(URL_RX)) { const u = m[0].replace(/[.,!?:;)\]»]+$/, ''); out += esc(s.slice(last, m.index)) + `<a class="lnk" href="${esc(/^www\./i.test(u) ? 'https://' + u : u)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>`; last = m.index + u.length; } return out + esc(s.slice(last)); };
+// short: замість довгої адреси — лише сайт («pixilart.com»), повна адреса в підказці
+const lnkShort = u => { try { const x = new URL(/^www\./i.test(u) ? 'https://' + u : u); return x.hostname.replace(/^www\./, ''); } catch { return u; } };
+const linkify = (s, short) => { s = String(s ?? ''); let out = '', last = 0; for (const m of s.matchAll(URL_RX)) { const u = m[0].replace(/[.,!?:;)\]»]+$/, ''); out += esc(s.slice(last, m.index)) + `<a class="lnk" href="${esc(/^www\./i.test(u) ? 'https://' + u : u)}" target="_blank" rel="noopener noreferrer"${short ? ` title="${esc(u)}">${esc(lnkShort(u))}` : `>${esc(u)}`}</a>`; last = m.index + u.length; } return out + esc(s.slice(last)); };
+console.assert(linkify('https://www.pixilart.com/draw?ref=home', true).includes('>pixilart.com</a>') && linkify('https://site.com', true).includes('>site.com</a>'), 'linkify short');
 console.assert(linkify('Дивись https://scratch.mit.edu/projects/1?a=1&b=2. і www.site.com!') === 'Дивись <a class="lnk" href="https://scratch.mit.edu/projects/1?a=1&#38;b=2" target="_blank" rel="noopener noreferrer">https://scratch.mit.edu/projects/1?a=1&#38;b=2</a>. і <a class="lnk" href="https://www.site.com" target="_blank" rel="noopener noreferrer">www.site.com</a>!' && linkify('<b>x</b>') === esc('<b>x</b>'), 'linkify');
 const pad = h => String(h).padStart(2, '0');
 const hue = name => [...name].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % 360;
@@ -428,7 +431,7 @@ function renderMe() {
       <section class="ov-hw">
         <i class="ov-tape" aria-hidden="true"></i>
         <p class="ov-k">📚 Домашнє завдання</p>
-        ${hw ? `<p class="ov-hw-t">${linkify(hw.homework)}</p><p class="ov-hw-m">від ${longDate(hw.date)}${hw.topic ? ' · ' + esc(hw.topic) : ''}</p><button class="ov-link" data-gotab="me-hw">Відкрити й здати →</button>`
+        ${hw ? `<p class="ov-hw-t">${linkify(hw.homework, true)}</p><p class="ov-hw-m">від ${longDate(hw.date)}${hw.topic ? ' · ' + esc(hw.topic) : ''}</p><button class="ov-link" data-gotab="me-hw">Відкрити й здати →</button>`
           : '<p class="ov-hw-t muted">Поки немає домашнього завдання 🎉</p>'}
         ${last && last !== hw && last.topic ? `<p class="ov-hw-m">Останній урок (${longDate(last.date)}): ${esc(last.topic)}</p>` : ''}
       </section>
@@ -3476,7 +3479,7 @@ const LINKS = [
   ['💬', 'ChatGPT', 'ШІ-помічник · 13+ зі згоди батьків', 'https://chatgpt.com/', /штучн/i],
 ];
 const linksHtml = () => { const c = me?.course || '', mine = LINKS.filter(l => l[4].test(c)), rest = LINKS.filter(l => !l[4].test(c));
-  const card = ([ic, n, d, u]) => `<a class="lnk" href="${u}" target="_blank" rel="noopener"><i>${ic}</i><b>${n}</b><small>${d}</small><em>↗</em></a>`;
+  const card = ([ic, n, d, u]) => `<a class="lnk-c" href="${u}" target="_blank" rel="noopener"><i>${ic}</i><b>${n}</b><small>${d}</small><em>↗</em></a>`;
   return `${mine.length ? `<p class="label">⭐ Для твого курсу</p><div class="lnk-grid">${mine.map(card).join('')}</div><p class="label lbl-gap">Інші</p>` : ''}<div class="lnk-grid">${rest.map(card).join('')}</div>`; };
 
 // ---------- Відеовідгуки: учень записує (30 с – 2 хв), шматки до 896 000 символів base64 у public/{код}/vidData; викладач схвалює ----------
