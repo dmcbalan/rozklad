@@ -270,6 +270,15 @@ service cloud.firestore {
           && request.resource.data.get('lights', true) is bool;
         allow delete: if isTeacher();
       }
+      // 🧩 Додатки: код учня (apps/py — Python), лише код і час
+      match /apps/{id} {
+        allow read: if true;
+        allow write: if id.matches('[a-z]{1,12}') && exists(/databases/$(db)/documents/public/$(token))
+          && request.resource.data.keys().hasOnly(['code', 'updated'])
+          && request.resource.data.code is string && request.resource.data.code.size() <= 100000
+          && request.resource.data.updated == request.time;
+        allow delete: if isTeacher();
+      }
       // Персонаж учня (+ skin — стиль кабінету, відкривається з рівнем)
       match /avatar/{id} {
         allow read: if true;

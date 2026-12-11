@@ -480,6 +480,7 @@ function renderMe() {
   renderContestMe();
   renderTree(g);
   renderRate();
+  renderApps();
   renderNik();
   renderWrapTeaser();
   renderVidTeaser();
@@ -3105,41 +3106,91 @@ const nbNoPaste = e => { e.preventDefault(); toast('✍️ Вставляти н
 $('#nbText').addEventListener('dragstart', e => e.preventDefault());
 // Блок коду: підсвітка під час набору, Tab — 4 пробіли, Enter — зберігає відступ (+4 після «:» чи «{»), мова, видалення
 const nbType = (ta, text) => { ta.focus(); if (!document.execCommand('insertText', false, text)) ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end'); };
-$('#nbText').addEventListener('input', e => { const w = e.target.closest?.('.nb-code'); if (w) nbCodeSync(w); });
-$('#nbText').addEventListener('change', e => {
-  const w = e.target.closest('.nb-code');
-  if (!w || e.target.tagName !== 'SELECT') return;
-  w.dataset.lang = e.target.value; nbCodeSync(w); nbSave();
-});
-$('#nbText').addEventListener('click', async e => {
-  const run = e.target.closest('.nb-run');
-  if (run) return runCode(run.closest('.nb-code'));
-  const x = e.target.closest('.nb-code-x');
-  if (!x) return;
-  if (runBox === x.closest('.nb-code')) runStop(runBox, '');
-  if (x.closest('.nb-code').querySelector('.nb-code-b textarea').value.trim() && !await ask('Видалити блок коду?', 'Код з цього блоку зникне.')) return;
-  x.closest('.nb-code').remove(); nbSave();
-});
-$('#nbText').addEventListener('keydown', e => {
-  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.closest?.('.nb-code')) { e.preventDefault(); return runCode(e.target.closest('.nb-code')); }
-  if (e.target.closest?.('.nb-io')) return; // поле вводу — звичайне
-  const ta = e.target.closest?.('.nb-code-b textarea');
-  if (!ta) { // записи: Tab / Shift+Tab — відступ
-    if (e.key === 'Tab') { e.preventDefault(); document.execCommand('styleWithCSS', false, false); document.execCommand(e.shiftKey ? 'outdent' : 'indent'); nbSave(); }
-    return;
-  }
-  const v = ta.value, a = ta.selectionStart, ls = v.lastIndexOf('\n', a - 1) + 1, line = v.slice(ls, a);
-  if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); nbType(ta, '    '); }
-  else if (e.key === 'Tab') { e.preventDefault(); const sp = v.slice(ls).match(/^ {1,4}/)?.[0].length || 0; if (sp) { ta.setSelectionRange(ls, ls + sp); nbType(ta, ''); } }
-  else if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); nbType(ta, '\n' + line.match(/^\s*/)[0] + (/[:{]\s*$/.test(line) ? '    ' : '')); }
-  else return;
-  nbCodeSync(ta.closest('.nb-code')); nbSave();
+// Блок коду (зошит і «Додатки»): підсвітка, мова, запуск, видалення, Tab/Enter з відступами; save — як зберігати
+function codeEvents(root, save) {
+  root.addEventListener('input', e => { const w = e.target.closest?.('.nb-code'); if (w) nbCodeSync(w); });
+  root.addEventListener('change', e => {
+    const w = e.target.closest('.nb-code');
+    if (!w || e.target.tagName !== 'SELECT') return;
+    w.dataset.lang = e.target.value; nbCodeSync(w); save();
+  });
+  root.addEventListener('click', async e => {
+    const run = e.target.closest('.nb-run');
+    if (run) return runCode(run.closest('.nb-code'));
+    const x = e.target.closest('.nb-code-x');
+    if (!x) return;
+    if (runBox === x.closest('.nb-code')) runStop(runBox, '');
+    if (x.closest('.nb-code').querySelector('.nb-code-b textarea').value.trim() && !await ask('Видалити блок коду?', 'Код з цього блоку зникне.')) return;
+    x.closest('.nb-code').remove(); save();
+  });
+  root.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.closest?.('.nb-code')) { e.preventDefault(); return runCode(e.target.closest('.nb-code')); }
+    const ta = e.target.closest?.('.nb-code-b textarea');
+    if (!ta) return;
+    const v = ta.value, a = ta.selectionStart, ls = v.lastIndexOf('\n', a - 1) + 1, line = v.slice(ls, a);
+    if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); nbType(ta, '    '); }
+    else if (e.key === 'Tab') { e.preventDefault(); const sp = v.slice(ls).match(/^ {1,4}/)?.[0].length || 0; if (sp) { ta.setSelectionRange(ls, ls + sp); nbType(ta, ''); } }
+    else if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); nbType(ta, '\n' + line.match(/^\s*/)[0] + (/[:{]\s*$/.test(line) ? '    ' : '')); }
+    else return;
+    nbCodeSync(ta.closest('.nb-code')); save();
+  }, true);
+}
+codeEvents($('#nbText'), () => nbSave());
+$('#nbText').addEventListener('keydown', e => { // записи: Tab / Shift+Tab — відступ (не в коді)
+  if (e.key !== 'Tab' || e.target.closest?.('.nb-code')) return;
+  e.preventDefault(); document.execCommand('styleWithCSS', false, false); document.execCommand(e.shiftKey ? 'outdent' : 'indent'); nbSave();
 }, true);
 $('#nbText').addEventListener('keydown', e => { // Ctrl+B / I / U — як у Word
   if (!(e.ctrlKey || e.metaKey) || e.target.closest?.('.nb-code')) return;
   const k = { b: 'bold', i: 'italic', u: 'underline' }[e.key.toLowerCase()] || { 'и': 'bold', 'ш': 'italic', 'г': 'underline' }[e.key.toLowerCase()];
   if (k) { e.preventDefault(); document.execCommand(k); nbSave(); }
 });
+
+// ---------- 🧩 Додатки: Python-редактор (той самий блок коду, що в зошиті); код у public/{код}/apps/py ----------
+let meApps = {}, meAppsReady = false, appSaveT = 0;
+const APP_PY_START = 'name = input("Як тебе звати? ")\nprint("Привіт,", name, "👋")\n\nfor i in range(1, 6):\n    print(i, "×", i, "=", i * i)\n';
+function renderApps() {
+  const box = $('#meApps');
+  if (!me || !meAppsReady) return;
+  let w = box.querySelector('.nb-code');
+  if (!w) {
+    const ed = edPref();
+    box.innerHTML = `<div class="apps-h"><span class="apps-ic">🐍</span><div><h3>Python</h3><p class="muted small">Пиши й запускай код прямо тут — зберігається автоматично. Ctrl+Enter — запустити.</p></div><span class="apps-st" id="appSt"></span></div>
+      <div class="ed-bar"><span>🎨 Тема</span>${ED_THEMES.map(([k, n]) => `<button class="ed-t ed-${k}${ed.t === k ? ' on' : ''}" data-ed="${k}" title="${n}"><i></i>${n}</button>`).join('')}
+        <span class="ed-fs"><span>Шрифт</span><button data-fs="-1" aria-label="Менший шрифт">A−</button><b id="edFs">${ed.fs}</b><button data-fs="1" aria-label="Більший шрифт">A+</button></span></div>`;
+    w = nbCodeEl('py', meApps.py?.code ?? APP_PY_START);
+    w.classList.add('app-code'); w.querySelector('.nb-code-h select').hidden = true;
+    w.dataset.ed = ed.t; w.style.setProperty('--fs', ed.fs + 'px');
+    box.append(w, Object.assign(document.createElement('p'), { className: 'muted small apps-more', textContent: '🧩 Згодом тут з’являться інші додатки' }));
+  } else if (!w._dirty && meApps.py && w.querySelector('.nb-code-b textarea').value !== meApps.py.code) {
+    w.querySelector('.nb-code-b textarea').value = meApps.py.code; nbCodeSync(w); // змінено з іншого пристрою
+  }
+}
+function appSave() {
+  const w = $('#meApps .nb-code');
+  if (!w || !token || !F) return;
+  w._dirty = true; $('#appSt').textContent = '✏️';
+  clearTimeout(appSaveT);
+  appSaveT = setTimeout(() => {
+    const code = w.querySelector('.nb-code-b textarea').value.slice(0, 100000);
+    F.setDoc(F.doc(db, 'public', token, 'apps', 'py'), { code, updated: F.serverTimestamp() })
+      .then(() => { w._dirty = false; $('#appSt').textContent = '✓ збережено'; }, e => { $('#appSt').textContent = ''; toast(errText(e)); });
+  }, 900);
+}
+codeEvents($('#meApps'), appSave);
+// 🎨 Оформлення редактора: тема й розмір шрифту — у браузері учня
+const ED_THEMES = [['night', 'Ніч'], ['light', 'Світла'], ['monokai', 'Монокай'], ['ocean', 'Океан'], ['matrix', 'Матриця'], ['candy', 'Цукерка']];
+const edPref = () => { let o = {}; try { o = JSON.parse(localStorage.getItem('rozklad-ed') || '{}'); } catch {}
+  return { t: ED_THEMES.some(x => x[0] === o.t) ? o.t : 'night', fs: Math.min(24, Math.max(12, +o.fs || 14)) }; };
+$('#meApps').addEventListener('click', e => {
+  const t = e.target.closest('[data-ed]'), f = e.target.closest('[data-fs]'), w = $('#meApps .nb-code');
+  if (!w || (!t && !f)) return;
+  const o = edPref();
+  if (t) { o.t = t.dataset.ed; w.dataset.ed = o.t; $('#meApps').querySelectorAll('[data-ed]').forEach(b => b.classList.toggle('on', b === t)); }
+  if (f) { o.fs = Math.min(24, Math.max(12, o.fs + 2 * f.dataset.fs)); w.style.setProperty('--fs', o.fs + 'px'); $('#edFs').textContent = o.fs; }
+  try { localStorage.setItem('rozklad-ed', JSON.stringify(o)); } catch {}
+});
+$('#meApps').addEventListener('input', e => { if (e.target.closest('.nb-code-b')) appSave(); });
 
 // ---------- Відеовідгуки: учень записує (30 с – 2 хв), шматки до 896 000 символів base64 у public/{код}/vidData; викладач схвалює ----------
 const VID_CHUNK = 896000, VID_MAX_BYTES = 8 * 1024 * 1024, VID_MAX_SEC = 120;
@@ -4772,6 +4823,7 @@ if (!configured) {
       mine('praise', m => mePraise = m);
       mine('notifs', m => meNotifs = m);
       mine('avatar', m => meAvatar = m.me || {});
+      mine('apps', m => { meApps = m; meAppsReady = true; });
       mine('tree', m => { if (m.me) meTree = m.me; });
       if (token) F.onSnapshot(F.collection(db, 'reviews'), s => { reviewsPub = {}; s.forEach(d => reviewsPub[d.id] = d.data()); render(); }, () => {});
       mine('ratings', m => { meRatings = m; meRatingsReady = true; });
