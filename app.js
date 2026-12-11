@@ -2467,7 +2467,8 @@ console.assert(nbClean('<pre data-lang="py" onclick="x()"><b>if</b> x:</pre><pre
 const nbW = s => new Set(s.split(' '));
 const NB_HI = (() => {
   const S = `"(?:\\\\.|[^"\\\\\\n])*"|'(?:\\\\.|[^'\\\\\\n])*'`, N = `\\b\\d+(?:\\.\\d+)?[fFlLuU]?\\b`, W = `[A-Za-z_]\\w*`, CL = `\\/\\/.*|\\/\\*[\\s\\S]*?\\*\\/`;
-  const rx = parts => new RegExp(parts.map(([g, r]) => `(?<${g}>${r})`).join('|'), 'g');
+  // однакові назви груп зливаємо в одну: дублікати (?<s>…)|(?<s>…) ламають старі браузери (Chrome < 125, Windows 7)
+  const rx = parts => { const m = new Map(); parts.forEach(([g, r]) => m.set(g, m.has(g) ? m.get(g) + '|' + r : r)); return new RegExp([...m].map(([g, r]) => `(?<${g}>${r})`).join('|'), 'g'); };
   const cLike = (kw, bi, extra = []) => ({ re: rx([['c', CL], ...extra, ['s', S], ['n', N], ['w', W]]), kw: nbW(kw), bi: nbW(bi) });
   return {
     py: { re: rx([['c', '#.*'], ['s', `"\"\"[\\s\\S]*?\"\"\"|'''[\\s\\S]*?'''|[fFrRbB]?(?:${S})`], ['n', N], ['p', '@\\w+'], ['w', W]]),
