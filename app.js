@@ -1668,8 +1668,34 @@ function showTab(tl, name) {
   sec.querySelectorAll('.tab').forEach(t => t.hidden = t.id !== 'tab-' + name);
   render();
   sec.querySelectorAll('.tab:not([hidden]) .chat-msgs').forEach(c => c.scrollTop = c.scrollHeight);
+  if (tl.classList.contains('me-tabs')) tabsCenter(true);
 }
 document.querySelectorAll('.tabs').forEach(tl => tl.onclick = e => { const b = e.target.closest('button[data-tab]'); if (b) showTab(tl, b.dataset.tab); });
+// 📱 Вкладки кабінету на телефоні — один ряд з прокруткою: край зникає туди, куди ще можна гортати; активна — посередині
+const meTabs = $('#me .me-tabs');
+function tabsFade() {
+  const t = meTabs, more = t.scrollWidth - t.clientWidth;
+  t.classList.toggle('fl', t.scrollLeft > 4); t.classList.toggle('fr', more > 4 && t.scrollLeft < more - 4);
+}
+function tabsCenter(smooth) {
+  const t = meTabs, b = t.querySelector('button.on');
+  if (!b || t.scrollWidth <= t.clientWidth) return tabsFade();
+  const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect();
+  t.scrollTo({ left: t.scrollLeft + br.left - tr.left - (tr.width - br.width) / 2, behavior: smooth ? 'smooth' : 'auto' });
+  tabsFade();
+}
+meTabs.addEventListener('scroll', tabsFade, { passive: true });
+addEventListener('resize', () => tabsCenter());
+// перші 3 відкриття кабінету ряд сам «підморгує» вбік — щоб учень побачив, що там є ще
+new IntersectionObserver((en, io) => {
+  if (!en[0].isIntersecting) return;
+  io.disconnect(); tabsCenter();
+  let n = 0; try { n = +localStorage.getItem('rozklad-tabs-hint') || 0; localStorage.setItem('rozklad-tabs-hint', n + 1); } catch {}
+  if (n >= 3 || meTabs.scrollWidth <= meTabs.clientWidth || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const x = meTabs.scrollLeft;
+  setTimeout(() => meTabs.scrollTo({ left: x + 90, behavior: 'smooth' }), 700);
+  setTimeout(() => meTabs.scrollTo({ left: x, behavior: 'smooth' }), 1400);
+}).observe(meTabs);
 
 // Чати
 document.querySelectorAll('.chat-form').forEach(f => {

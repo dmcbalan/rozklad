@@ -1280,11 +1280,15 @@ body.parent-mode {
   body.student main { padding-top: 22px; }
 }
 @media (max-width: 760px) {
-  /* вкладки кабінету — кольорові «бульбашки» як іконки додатків: у кожного розділу свій колір, неповний ряд — по центру */
-  #me .me-tabs { display: flex; flex-wrap: wrap; justify-content: center; row-gap: 10px; width: 100%; padding: 12px 4px 10px; border-radius: 24px; overflow: visible;
+  /* вкладки кабінету — кольорові «бульбашки» як іконки додатків, один ряд з прокруткою вбік */
+  #me .me-tabs { display: flex; flex-wrap: nowrap; justify-content: flex-start; width: 100%; padding: 12px 6px 10px; border-radius: 24px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scroll-padding-inline: 6px; scrollbar-width: none; overscroll-behavior-x: contain;
+    --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent);
     background: radial-gradient(circle at 0 0, rgba(124, 92, 255, .12), transparent 55%), radial-gradient(circle at 100% 100%, rgba(32, 201, 151, .1), transparent 55%), var(--surf);
     box-shadow: inset 0 0 0 1px var(--line); }
-  #me .me-tabs button { --h: 230; flex: 0 0 20%; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 0 1px; border-radius: 0; background: none; box-shadow: none;
+  #me .me-tabs::-webkit-scrollbar { display: none; }
+  #me .me-tabs.fl { --fl: 26px; } #me .me-tabs.fr { --fr: 44px; }
+  /* ширина така, що останній видимий розділ обрізано навпіл — видно, що ряд триває */
+  #me .me-tabs button { --h: 230; flex: 0 0 68px; scroll-snap-align: start; padding-top: 3px !important; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 0 1px; border-radius: 0; background: none; box-shadow: none;
     font-size: 11px; font-weight: 600; line-height: 1.15; white-space: normal; text-align: center; color: var(--mute); position: relative; }
   #me .me-tabs button i { display: grid; place-items: center; width: 46px; height: 46px; margin: 0; border-radius: 15px; font-size: 23px; line-height: 1;
     background: hsl(var(--h) 90% 62% / .16); box-shadow: inset 0 0 0 1px hsl(var(--h) 80% 60% / .28); transition: transform .25s cubic-bezier(.3, 1.6, .5, 1), background .2s, box-shadow .2s; }
