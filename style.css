@@ -2258,3 +2258,35 @@ body.student[data-skin="gold"] .ov-next { background-size: 250% 100% !important;
 .stu-ren { padding: 0 4px; border: 0; background: none; font-size: 13px; line-height: 1; opacity: .35; cursor: pointer; vertical-align: 1px; transition: opacity .15s; }
 .stu:hover .stu-ren, .stu-ren:focus-visible { opacity: 1; }
 @media (hover: none) { .stu-ren { opacity: .7; } }
+
+/* 🧩 Додатки: перемикач додатків, палітра, посилання */
+.apps-pick { display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: thin; }
+.apps-pick button { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 6px 14px 6px 6px; border: 0; border-radius: 14px; font: 600 14px Onest, system-ui, sans-serif; color: var(--ink); background: var(--surf); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; transition: transform .15s; }
+.apps-pick button i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; font-style: normal; font-size: 17px; }
+.apps-pick button:hover { transform: translateY(-1px); }
+.apps-pick button.on { box-shadow: inset 0 0 0 2px var(--acc), 0 8px 18px -12px var(--acc); }
+.apps-body > [hidden] { display: none !important; }
+.pal-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.pal-base, .pal-cc label { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.pal input[type=color] { width: 44px; height: 34px; padding: 2px; border: 0; border-radius: 10px; background: var(--surf); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+.pal-modes { display: flex; flex-wrap: wrap; gap: 6px; }
+.pal-modes button { padding: 6px 12px; border: 0; border-radius: 999px; font: 600 13px Onest, system-ui, sans-serif; color: var(--ink); background: var(--surf); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+.pal-modes button.on { color: #fff; background: var(--acc); box-shadow: none; }
+.pal-sw { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; height: 150px; margin-bottom: 8px; }
+.pal-sw button { display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 2px; padding: 12px; border: 0; border-radius: 16px; cursor: pointer; transition: transform .15s; box-shadow: 0 10px 22px -16px rgba(0,0,0,.5); }
+.pal-sw button:hover { transform: translateY(-3px); }
+.pal-sw b { font: 700 14px ui-monospace, Consolas, monospace; }
+.pal-sw small { font-size: 11px; opacity: .8; }
+.pal-h { margin: 20px 0 10px; font-size: 16px; }
+.pal-cc { display: grid; grid-template-columns: auto auto 1fr; gap: 10px 16px; align-items: center; }
+.pal-prev { grid-column: 1 / -1; display: grid; gap: 4px; padding: 22px 24px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); }
+.pal-prev b { font-size: 24px; }
+.pal-res { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.pal-res strong { font-size: 22px; }
+@media (max-width: 560px) { .pal-sw { grid-template-columns: repeat(5, 1fr); height: 110px; gap: 5px; } .pal-sw button { padding: 6px; border-radius: 12px; } .pal-sw b { font-size: 10px; } .pal-sw small { display: none; } .pal-cc { grid-template-columns: auto auto; } .pal-res { grid-column: 1 / -1; } }
+.lnk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.lnk { position: relative; display: grid; grid-template-columns: 44px 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 12px 14px; border-radius: 16px; color: var(--ink); text-decoration: none; background: var(--surf); box-shadow: inset 0 0 0 1px var(--line); transition: transform .15s, box-shadow .15s; }
+.lnk:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px var(--acc), 0 12px 24px -18px var(--acc); }
+.lnk i { grid-row: 1 / 3; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; font-style: normal; font-size: 24px; background: var(--surf2); }
+.lnk b { font-size: 15px; } .lnk small { color: var(--mute); font-size: 12px; }
+.lnk em { position: absolute; top: 10px; right: 12px; font-style: normal; color: var(--mute); }

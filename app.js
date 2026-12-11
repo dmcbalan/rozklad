@@ -2510,7 +2510,7 @@ $('#backupBtn').onclick = downloadBackup;
 // Вставляти й копіювати не можна: учень записує сам — так краще запам'ятовується.
 let meNotebook = {}, meNotebookReady = false, nbCur = null, nbSaveT = 0;
 const NB_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'BR', 'DIV', 'P', 'SPAN', 'FONT', 'UL', 'OL', 'LI', 'BLOCKQUOTE']);
-const NB_LANGS = { py: 'Python', cpp: 'C++', cs: 'C#', java: 'Java', js: 'JavaScript', html: 'HTML', css: 'CSS', txt: 'Текст' };
+const NB_LANGS = { py: 'Python', cpp: 'C++', lua: 'Lua (Roblox)', cs: 'C#', java: 'Java', js: 'JavaScript', html: 'HTML', css: 'CSS', txt: 'Текст' };
 const nbColorOk = c => /^(#[0-9a-f]{3,6}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/i.test(String(c || '').trim());
 // лишаємо тільки дозволені теги й колір — решту (скрипти, посилання, картинки, стилі) відкидаємо, текст зберігаємо
 function nbClean(html) {
@@ -2556,6 +2556,9 @@ const NB_HI = (() => {
       bi: nbW('print input len range int str float bool list dict set tuple open abs min max sum sorted reversed enumerate zip map filter round type isinstance super self random math') },
     cpp: cLike('auto bool break case catch char class const constexpr continue default delete do double else enum explicit false float for friend if inline int long namespace new nullptr operator private protected public return short signed sizeof static struct switch template this throw true try typedef typename union unsigned using virtual void volatile while',
       'std cout cin endl string vector map set pair printf scanf main size push_back begin end getline sort swap', [['p', '#\\s*\\w+(?:\\s*<[^>\\n]*>)?']]),
+    lua: { re: rx([['c', '--\\[\\[[\\s\\S]*?\\]\\]|--.*'], ['s', `\\[\\[[\\s\\S]*?\\]\\]|${S}`], ['n', N], ['w', W]]),
+      kw: nbW('and break do else elseif end false for function goto if in local nil not or repeat return then true until while continue'),
+      bi: nbW('print io read write string math table pairs ipairs tostring tonumber type pcall error select game workspace script wait task warn Instance Vector3 Color3 CFrame Players') },
     cs: cLike('abstract as base bool break byte case catch char class const continue decimal default do double else enum false finally float for foreach if in int interface internal is long namespace new null object out override private protected public readonly ref return sealed short static string struct switch this throw true try typeof uint using var virtual void while async await get set',
       'Console WriteLine ReadLine Write Math Random List Dictionary Debug Log Vector3 GameObject Transform Input Time Start Update MonoBehaviour', [['p', '#\\w+|\\[\\w+(?:\\(.*?\\))?\\]']]),
     java: cLike('abstract boolean break byte case catch char class continue default do double else enum extends false final finally float for if implements import instanceof int interface long new null package private protected public return short static super switch this throw throws true try void while var',
@@ -2582,8 +2585,9 @@ function nbHi(src, lang) {
 console.assert(nbHi('def f(x): # hi\n  return "a" + 1', 'py') === `<span class="t-k">def</span> <span class="t-f">f</span>(x): <span class="t-c"># hi</span>\n  <span class="t-k">return</span> <span class="t-s">${esc('"a"')}</span> + <span class="t-n">1</span>`, 'nbHi(py)');
 console.assert(nbHi('#include <iostream>\nint main() { cout << "x"; } // c', 'cpp').includes(`<span class="t-p">${esc('#include <iostream>')}</span>`), 'nbHi(cpp)');
 // ---------- ▶ Запуск коду в зошиті: Python (Pyodide) і JavaScript у Web Worker — нескінченний цикл не вішає сторінку, «Стоп» просто вбиває воркер ----------
-const RUNNABLE = { py: 'Python', js: 'JavaScript' };
+const RUNNABLE = { py: 'Python', js: 'JavaScript', lua: 'Lua', cpp: 'C++' };
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+const LUA_JS = 'https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.js';
 const RUN_WORKER = `
 let py = null;
 const clean = m => { const L = String(m).split('\\n'), o = []; for (let i = 0; i < L.length; i++) { if (/^\\s*File "\\/lib\\//.test(L[i])) { i++; continue; } if (/^\\s*[\\^~]+\\s*$/.test(L[i])) continue; o.push(L[i]); } return o.join('\\n').replace('Traceback (most recent call last):', 'Помилка:').trim(); };
@@ -2602,6 +2606,33 @@ self.onmessage = async ({ data: { lang, code, input, answers, seed } }) => {
       const prompt = q => { if (q) out(String(q) + ' '); const v = next(); if (v == null) throw new Error('ask'); out(v + '\\n'); return v; };
       postMessage({ t: 'ready' });
       await (new Function('console', 'prompt', 'alert', '"use strict"; return (async () => {\\n' + code + '\\n})()'))(con, prompt, x => out(String(x) + '\\n'));
+    } else if (lang === 'lua') {
+      // Lua (fengari, Lua 5.3 на JS): print / io.write / io.read — наші; Roblox-зручності: x += 1, wait(), task.wait(), warn()
+      if (!self.fengari) {
+        postMessage({ t: 'load', what: 'Lua' }); self.window = self;
+        try { importScripts('${LUA_JS}'); } catch (e) { err('Не вдалося завантажити Lua — перевір інтернет і спробуй ще раз'); return postMessage({ t: 'done', bad: true }); }
+      }
+      const { lua, lauxlib, lualib, to_luastring, to_jsstring } = fengari, L = lauxlib.luaL_newstate();
+      lualib.luaL_openlibs(L);
+      const args = L => { const n = lua.lua_gettop(L), a = []; for (let i = 1; i <= n; i++) { a.push(to_jsstring(lauxlib.luaL_tolstring(L, i))); lua.lua_pop(L, 1); } return a; };
+      lua.lua_register(L, to_luastring('print'), L => { out(args(L).join('\\t') + '\\n'); return 0; });
+      lua.lua_register(L, to_luastring('__w'), L => { out(args(L).join('')); return 0; });
+      lua.lua_register(L, to_luastring('__r'), L => { const v = next(); if (v == null) { lua.lua_pushstring(L, to_luastring('__ask')); return lua.lua_error(L); } out(v + '\\n'); lua.lua_pushstring(L, to_luastring(v)); return 1; });
+      lauxlib.luaL_dostring(L, to_luastring('io = io or {} io.write = function(...) __w(...) return io end ' +
+        'io.read = function(f) local v = __r() if f == "n" or f == "*n" or f == "*number" then return tonumber(v) end return v end ' +
+        'warn = print wait = function() return 0 end task = { wait = wait, spawn = function(f, ...) f(...) end } ' +
+        'local rs = math.randomseed rs(' + (seed >>> 0) + ') math.randomseed = function() end'));
+      postMessage({ t: 'ready' });
+      const src = code.split('\\n').map(l => l.replace(/^(\\s*)([\\w.\\[\\]]+)\\s*(\\.\\.|[-+*\\/%^])=\\s*(.+?)\\s*$/, (m, sp, v, op, e) => sp + v + ' = ' + v + ' ' + op + ' (' + e + ')')).join('\\n');
+      let st = lauxlib.luaL_loadbuffer(L, to_luastring(src), null, to_luastring('=код'));
+      const syn = st !== 0;
+      if (!syn) st = lua.lua_pcall(L, 0, 0, 0);
+      if (asked) return postMessage({ t: 'ask' });
+      if (st !== 0) {
+        const m = String(to_jsstring(lua.lua_tostring(L, -1)) || ''), lm = m.match(/^код:(\\d+): ([\\s\\S]*)$/);
+        postMessage({ t: 'exc', lang, name: syn ? 'Помилка в записі' : 'Помилка під час роботи', msg: lm ? lm[2] : m, line: lm ? +lm[1] : 0 });
+        return postMessage({ t: 'done', bad: true });
+      }
     } else {
       if (!py) {
         postMessage({ t: 'load' });
@@ -2641,11 +2672,39 @@ const ERR_HINT = {
   ImportError: 'Не вдалося імпортувати — перевір назву бібліотеки та того, що імпортуєш.',
   RecursionError: 'Функція викликає сама себе без кінця. Додай умову, коли зупинитися.',
   UnboundLocalError: 'Змінну використано у функції раніше, ніж їй дали значення.',
+  'Помилка компіляції': 'Компілятор не зміг зібрати програму. Подивись на рядок і текст помилки — найчастіше це пропущена ; або дужка.',
+  'Помилка в записі': 'Код записано не за правилами Lua: перевір then / do / end, дужки й лапки.',
+  'Помилка під час роботи': 'Програма зупинилась посеред роботи. Прочитай повідомлення — там сказано, що саме сталося.',
   EOFError: 'Програма чекає введення — допиши значення в поле «Ввід» (кожне з нового рядка).',
   ReferenceError: 'Такої змінної чи функції немає. Перевір назву (великі й малі літери різні!) і чи оголошено її через let / const.',
   RangeError: 'Значення поза допустимими межами — часто це нескінченна рекурсія або неправильна довжина масиву.',
 };
-const ERR_MORE = [[/invalid literal for int\(\) with base 10: ''|could not convert string to float: ''/, 'Програма чекала число, а відповідь порожня. Запусти ще раз і введи саме число.'], [/was never closed/, 'Не закрито дужку — додай закриваючу ) ] або }.'], [/unterminated string|EOL while scanning/, 'Не закрито лапки — текст має починатися й закінчуватися однаковими лапками.'],
+const ERR_MORE = [
+  // C++ (GCC)
+  [/'(cout|cin|endl|string)' was not declared|'(cout|cin|endl|string)' is not a member/, 'Додай на початку #include <iostream> (і #include <string> для string) та рядок using namespace std;'],
+  [/expected '[;,]'|expected ',' or ';'|expected ';' before/, 'Пропущено крапку з комою ; — зазвичай у кінці попереднього рядка.'],
+  [/was not declared in this scope/, 'Змінну чи функцію не оголошено. Перевір назву (великі й малі літери різні) і що її оголошено вище: int x = 0;'],
+  [/expected '\}'|expected '\)'|expected '\]'|expected declaration before '\}'/, 'Дужки не парні — перевір, що кожна ( { [ має свою закриваючу.'],
+  [/missing terminating ["'] character/, 'Не закрито лапки — текст у C++ береться в подвійні лапки "…", а один символ — в одинарні \'a\'.'],
+  [/no match for 'operator(>>|<<)'/, 'Перевір напрямок стрілок: cin >> змінна, cout << значення.'],
+  [/does not name a type/, 'Невідомий тип або помилка в слові — перевір int, double, string, bool.'],
+  [/redeclaration of|conflicting declaration/, 'Змінна з такою назвою вже оголошена — дай іншу назву або прибери повторне оголошення.'],
+  [/invalid conversion|cannot convert/, 'Значення не того типу — наприклад, текст у змінну int.'],
+  [/expected primary-expression/, 'У виразі чогось бракує — перевір оператори, дужки й коми.'],
+  [/SIGSEGV/, 'Найчастіше це вихід за межі масиву (індекс більший за розмір або від’ємний).'],
+  [/SIGFPE/, 'Ділення на нуль — перевір, чому дільник став 0.'],
+  [/надто довго/, 'Перевір умову циклу — вона ніколи не стає хибною.'],
+  // Lua
+  [/'end' expected/, 'Не вистачає end — кожен if / for / while / function закривається словом end.'],
+  [/'then' expected/, 'Після умови if потрібне слово then.'], [/'do' expected/, 'Після for / while потрібне слово do.'],
+  [/unfinished string/, 'Не закрито лапки — текст має починатися й закінчуватися однаковими лапками.'],
+  [/attempt to call a nil value/, 'Викликаєш функцію, якої не існує — перевір назву (print, а не Print). Команди Roblox тут не працюють — лише сама мова Lua.'],
+  [/attempt to index a nil value/, 'Звертаєшся до поля чогось, чого не існує (nil). Перевір назву змінної чи таблиці. game, workspace та інші об’єкти Roblox тут недоступні.'],
+  [/attempt to perform arithmetic on/, 'Рахуєш з текстом або nil. Перетвори текст на число: tonumber(x).'],
+  [/attempt to concatenate/, 'Склеювати через .. можна текст і числа, а nil — ні. Перевір, що змінна має значення.'],
+  [/attempt to compare/, 'Порівнюєш різні типи (число й текст) — перетвори через tonumber().'],
+  [/unexpected symbol/, 'Тут стоїть щось зайве або пропущене — перевір оператори й дужки в цьому рядку.'],
+[/invalid literal for int\(\) with base 10: ''|could not convert string to float: ''/, 'Програма чекала число, а відповідь порожня. Запусти ще раз і введи саме число.'], [/was never closed/, 'Не закрито дужку — додай закриваючу ) ] або }.'], [/unterminated string|EOL while scanning/, 'Не закрито лапки — текст має починатися й закінчуватися однаковими лапками.'],
   [/expected ':'/, 'Після if / for / while / def / else / elif потрібна двокрапка :'], [/unexpected indent/, 'Зайвий відступ на початку рядка — прибери пробіли.'],
   [/expected an indented block/, 'Після рядка з двокрапкою наступний рядок має бути зсунутий на 4 пробіли.'], [/can only concatenate str|unsupported operand/, 'Не можна додавати текст і число. Зроби str(число) або int(текст).'],
   [/is not a function/, 'Ти викликаєш як функцію те, що не є функцією — перевір назву й дужки.'], [/Cannot read propert/, 'Звертаєшся до властивості значення undefined або null — перевір, що змінна має значення.'],
@@ -2658,14 +2717,60 @@ function nbExplain(m, code) {
     const lines = [...m.msg.matchAll(/File "<exec>", line (\d+)/g)];
     if (lines.length) line = +lines.at(-1)[1];
     if ([...m.msg.matchAll(/File "/g)].length > 1) trace = m.msg.replace(/^Помилка:\n/, ''); // виклики функцій — показуємо весь шлях
-  } else { const lm = m.stack.match(/<anonymous>:(\d+):\d+/); if (lm && +lm[1] > 3) line = +lm[1] - 3; }
+  } else if (m.lang === 'cpp' || m.lang === 'lua') { line = m.line || 0; trace = m.trace || ''; }
+  else { const lm = m.stack.match(/<anonymous>:(\d+):\d+/); if (lm && +lm[1] > 3) line = +lm[1] - 3; }
   const more = ERR_MORE.find(([re]) => re.test(text))?.[1];
   const src = line ? (code.split('\n')[line - 1] || '').trim() : '';
-  const dym = text.match(/Did you mean:? '?([^'?]+)'?\??/);
+  const dym = text.match(/did you mean:? ['‘]?([^'’?]+)['’]?\??/i);
   return { type: type || 'Error', text, line, src, hint: (dym ? `Можливо, ти мав на увазі «${dym[1]}»? ` : '') + (more || ERR_HINT[type] || 'Прочитай повідомлення вище — там сказано, що саме не так.'), trace };
 }
 console.assert((x => x.type === 'NameError' && x.line === 2 && x.src === 'print(x)')(nbExplain({ lang: 'py', name: 'PythonError', msg: 'Помилка:\n  File "<exec>", line 2, in <module>\nNameError: name \'x\' is not defined', stack: '' }, 'a = 1\nprint(x)')), 'nbExplain(py)');
 console.assert((x => x.type === 'ReferenceError' && x.line === 3)(nbExplain({ lang: 'js', name: 'ReferenceError', msg: 'zz is not defined', stack: 'ReferenceError: zz is not defined\n    at eval (eval at <anonymous>:6:9)' }, '1\n2\nconsole.log(zz)')), 'nbExplain(js)');
+// C++: справжній GCC на godbolt.org (запасний — wandbox.org); запит зі сторінки — з воркера він у Chrome зависає.
+// Службові рядки на початку: cin на кінці вводу друкує @@ASK@@ і завершує програму (сторінка спитає й перезапустить),
+// кожен прочитаний символ відлунює у вивід, time() повертає seed — тож після перезапуску rand() дає ті самі числа
+async function cppRun({ code, input, answers, seed }, emit) {
+  const L = String(input || '').split('\n'); if (L[L.length - 1] === '') L.pop();
+  const all = [...L, ...(answers || [])];
+  const PRE = ['#include <iostream>', '#include <cstdio>', '#include <cstdlib>', '#include <ctime>',
+    'struct AskBuf_ : std::streambuf { char c_; int_type underflow() override { int x = std::getchar(); if (x == EOF) { std::cout.flush(); std::fputs("@@ASK@@", stdout); std::fflush(stdout); std::_Exit(0); } std::fputc(x, stdout); c_ = (char)x; setg(&c_, &c_, &c_ + 1); return traits_type::to_int_type(c_); } };',
+    'static AskBuf_ askbuf_; static struct AskInit_ { AskInit_() { std::cin.rdbuf(&askbuf_); } } askinit_;',
+    'namespace std { inline time_t seedtime_(time_t*) { return ' + (seed >>> 0) + '; } } using std::seedtime_;', '#define time seedtime_', ''].join('\n');
+  const OFF = PRE.split('\n').length - 1, source = PRE + code, stdin = all.length ? all.join('\n') + '\n' : '';
+  emit({ t: 'ready', slow: true });
+  const txt = a => (a || []).map(x => x.text).join('\n');
+  let r;
+  try {
+    const res = await fetch('https://godbolt.org/api/compiler/g132/compile', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ source, options: { userArguments: '-std=c++17 -O0 -w -fdiagnostics-color=never', executeParameters: { stdin }, compilerOptions: { executorRequest: true }, filters: { execute: true } } }) });
+    if (!res.ok) throw new Error(res.status);
+    const j = await res.json();
+    r = j.buildResult && j.buildResult.code !== 0 ? { build: txt(j.buildResult.stderr) } : { out: txt(j.stdout), errOut: txt(j.stderr), code: j.code, timedOut: j.timedOut };
+  } catch {
+    try {
+      const j = await (await fetch('https://wandbox.org/api/compile.json', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: source, compiler: 'gcc-13.2.0', 'compiler-option-raw': '-std=c++17\n-O0\n-w', stdin }) })).json();
+      r = j.status !== '0' && j.compiler_error && !j.program_output ? { build: j.compiler_error.replace(/prog\.cc:/g, '<source>:') } : { out: j.program_output || '', errOut: (j.program_error || '') + (j.signal ? ' ' + j.signal : ''), code: +j.status || 0 };
+    } catch { emit({ t: 'err', s: 'Не вдалося зв’язатися з компілятором C++ — перевір інтернет і спробуй ще раз\n' }); return emit({ t: 'done', bad: true }); }
+  }
+  if (r.build != null) {
+    const E = r.build.split('\n'), em = E.map(x => x.match(/:(\d+):\d+: (?:fatal )?error: (.*)$/)).find(Boolean);
+    emit({ t: 'exc', lang: 'cpp', name: 'Помилка компіляції', msg: em ? em[2] : (E.find(x => x.trim()) || 'не вдалося скомпілювати'), line: em ? Math.max(0, em[1] - OFF) : 0,
+      trace: E.filter(x => /<source>:\d+/.test(x) && !/In function/.test(x)).slice(0, 8).map(x => x.replace(/^<source>:(\d+):(\d+):/, (m, l) => `рядок ${Math.max(1, l - OFF)}:`)).join('\n') });
+    return emit({ t: 'done', bad: true });
+  }
+  const k = r.out.indexOf('@@ASK@@'), shown = k >= 0 ? r.out.slice(0, k) : r.out;
+  if (shown) emit({ t: 'out', s: shown + (k >= 0 || shown.endsWith('\n') ? '' : '\n') });
+  if (k >= 0) return emit({ t: 'ask' });
+  const sig = (r.errOut.match(/SIG[A-Z]+/) || [])[0];
+  if (r.timedOut || sig || r.code) {
+    emit({ t: 'exc', lang: 'cpp', name: 'Помилка під час роботи', line: 0, trace: sig || r.timedOut ? '' : r.errOut.trim().slice(0, 1500),
+      msg: r.timedOut ? 'програма працювала надто довго (можливо, нескінченний цикл)' : sig === 'SIGSEGV' ? 'SIGSEGV — звернення поза межі пам’яті' : sig === 'SIGFPE' ? 'SIGFPE — ділення на нуль' : sig || 'програма завершилась з кодом ' + r.code });
+    return emit({ t: 'done', bad: true });
+  }
+  if (r.errOut.trim()) emit({ t: 'err', s: r.errOut + '\n' });
+  emit({ t: 'done' });
+}
 let runW = null, runBox = null, runT = 0;
 const RUN_LIMIT = 10000, RUN_MAX_OUT = 20000;
 function runSay(w, s, cls) {
@@ -2691,13 +2796,13 @@ function runCode(w, cont) {
   const box = w.querySelector('.nb-out');
   box.hidden = false; box.querySelector('pre').textContent = ''; box.querySelector('b').textContent = '';
   runBox = w; btn.dataset.busy = 1; btn.textContent = '⏹ Стоп';
-  if (!runW) runW = new Worker(URL.createObjectURL(new Blob([RUN_WORKER], { type: 'text/javascript' })));
-  const limit = () => { clearTimeout(runT); runT = setTimeout(() => runStop(w, '⏱ Програма працює понад 10 с — можливо, нескінченний цикл? Зупинено'), RUN_LIMIT); };
+  const limit = slow => { clearTimeout(runT); runT = setTimeout(() => runStop(w, slow ? '⏱ Компілятор не відповідає понад 25 с — спробуй ще раз' : '⏱ Програма працює понад 10 с — можливо, нескінченний цикл? Зупинено'), slow ? 25000 : RUN_LIMIT); };
   const t0 = performance.now();
-  runW.onmessage = ({ data: m }) => {
+  const handle = m => {
     if (runBox !== w) return;
-    if (m.t === 'load') runSay(w, '⏳ Завантажую Python (лише перший раз, ~10 МБ)…\n', 'nb-o-info');
-    else if (m.t === 'ready') { w.querySelector('.nb-o-info')?.remove(); limit(); }
+    if (m.t !== 'ready') w.querySelector('.nb-o-comp')?.remove();
+    if (m.t === 'load') runSay(w, m.what === 'Lua' ? '⏳ Завантажую Lua (лише перший раз)…\n' : '⏳ Завантажую Python (лише перший раз, ~10 МБ)…\n', 'nb-o-info');
+    else if (m.t === 'ready') { w.querySelector('.nb-o-info')?.remove(); limit(m.slow); if (m.slow) runSay(w, '⏳ Компілюю…\n', 'nb-o-info nb-o-comp'); }
     else if (m.t === 'out') runSay(w, m.s);
     else if (m.t === 'err') runSay(w, m.s, 'nb-o-err');
     else if (m.t === 'exc') {
@@ -2721,13 +2826,17 @@ function runCode(w, cont) {
       a.scrollIntoView({ block: 'nearest' });
     }
     else if (m.t === 'done') {
-      if (!box.querySelector('pre').textContent.trim()) runSay(w, '(програма нічого не вивела — додай print())', 'nb-o-info');
+      if (!box.querySelector('pre').textContent.trim()) runSay(w, `(програма нічого не вивела — додай ${{ js: 'console.log()', cpp: 'cout <<' }[lang] || 'print()'})`, 'nb-o-info');
       box.querySelector('b').textContent = m.bad ? '✕ з помилкою' : `✓ готово · ${((performance.now() - t0) / 1000).toFixed(1)} с`;
       box.classList.toggle('bad', !!m.bad);
       runReset(w);
     }
   };
-  runW.postMessage({ lang, code: w.querySelector('.nb-code-b textarea').value, input: w.querySelector('.nb-in').value, answers: w._ans || [], seed: w._seed >>> 0 });
+  const job = { lang, code: w.querySelector('.nb-code-b textarea').value, input: w.querySelector('.nb-in').value, answers: w._ans || [], seed: w._seed >>> 0 };
+  if (lang === 'cpp') return cppRun(job, handle);
+  if (!runW) runW = new Worker(URL.createObjectURL(new Blob([RUN_WORKER], { type: 'text/javascript' })));
+  runW.onmessage = ({ data }) => handle(data);
+  runW.postMessage(job);
 }
 // Блок коду в зошиті: острівець contenteditable=false з textarea поверх підсвіченого pre (pre задає висоту)
 const nbDefLang = () => { const c = me?.course || ''; return /c\+\+/i.test(c) ? 'cpp' : /c#|unity/i.test(c) ? 'cs' : /java(?!script)/i.test(c) ? 'java' : /javascript|\bjs\b/i.test(c) ? 'js' : /сайт|html|web|веб/i.test(c) ? 'html' : 'py'; };
@@ -3175,51 +3284,154 @@ $('#nbText').addEventListener('keydown', e => { // Ctrl+B / I / U — як у Wo
   if (k) { e.preventDefault(); document.execCommand(k); nbSave(); }
 });
 
-// ---------- 🧩 Додатки: Python-редактор (той самий блок коду, що в зошиті); код у public/{код}/apps/py ----------
-let meApps = {}, meAppsReady = false, appSaveT = 0;
-const APP_PY_START = 'name = input("Як тебе звати? ")\nprint("Привіт,", name, "👋")\n\nfor i in range(1, 6):\n    print(i, "×", i, "=", i * i)\n';
+// ---------- 🧩 Додатки: редактори коду (той самий блок, що в зошиті; код у public/{код}/apps/{мова}), палітра, посилання ----------
+let meApps = {}, meAppsReady = false;
+const APPS = [
+  { id: 'py', ic: '🐍', name: 'Python', bg: 'linear-gradient(135deg, #3776AB, #FFD43B)', sub: 'Пиши й запускай код прямо тут — зберігається автоматично. Ctrl+Enter — запустити.',
+    start: 'name = input("Як тебе звати? ")\nprint("Привіт,", name, "👋")\n\nfor i in range(1, 6):\n    print(i, "×", i, "=", i * i)\n' },
+  { id: 'lua', ic: '🟦', name: 'Lua (Roblox)', bg: 'linear-gradient(135deg, #00A2FF, #0B1C3D)', sub: 'Мова Roblox: змінні, цикли, функції, таблиці. Працює x += 1, wait(), warn(). Об’єкти Roblox (game, workspace) — лише в самій Studio.',
+    start: '-- Збираємо монети 🪙\nlocal coins = 0\nfor i = 1, 5 do\n    coins += 10\n    print("Монет:", coins)\nend\n\nlocal function greet(player)\n    return "Вітаю, " .. player .. "!"\nend\nprint(greet("Builder"))\n' },
+  { id: 'cpp', ic: '➕', name: 'C++', bg: 'linear-gradient(135deg, #00599C, #659AD2)', sub: 'Справжній компілятор GCC: string, vector, функції, класи. Компілюється за 1–3 с через інтернет.',
+    start: '#include <iostream>\n#include <string>\nusing namespace std;\n\nint main() {\n    string name;\n    cout << "Як тебе звати? ";\n    cin >> name;\n    cout << "Привіт, " << name << "!" << endl;\n    for (int i = 1; i <= 5; i++)\n        cout << i << " x " << i << " = " << i * i << endl;\n    return 0;\n}\n' },
+  { id: 'pal', ic: '🎨', name: 'Палітра', bg: 'linear-gradient(135deg, #FF6B6B, #FFD93D, #6BCB77, #4D96FF)', sub: 'Гармонійні кольори для сайту чи дизайну й перевірка, чи читається текст на фоні.' },
+  { id: 'links', ic: '🔗', name: 'Посилання', bg: 'linear-gradient(135deg, #9B5CFF, #E0408A)', sub: 'Програми й сервіси, з якими працюємо на уроках.' },
+];
+const appCur = () => { let k = ''; try { k = localStorage.getItem('rozklad-app') || ''; } catch {} return APPS.some(a => a.id === k) ? k : 'py'; };
 function renderApps() {
   const box = $('#meApps');
   if (!me || !meAppsReady) return;
-  let w = box.querySelector('.nb-code');
-  if (!w) {
-    const ed = edPref();
-    box.innerHTML = `<div class="apps-h"><span class="apps-ic">🐍</span><div><h3>Python</h3><p class="muted small">Пиши й запускай код прямо тут — зберігається автоматично. Ctrl+Enter — запустити.</p></div><span class="apps-st" id="appSt"></span></div>
-      <div class="ed-bar"><span>🎨 Тема</span>${ED_THEMES.map(([k, n]) => `<button class="ed-t ed-${k}${ed.t === k ? ' on' : ''}" data-ed="${k}" title="${n}"><i></i>${n}</button>`).join('')}
-        <span class="ed-fs"><span>Шрифт</span><button data-fs="-1" aria-label="Менший шрифт">A−</button><b id="edFs">${ed.fs}</b><button data-fs="1" aria-label="Більший шрифт">A+</button></span></div>`;
-    w = nbCodeEl('py', meApps.py?.code ?? APP_PY_START);
-    w.classList.add('app-code'); w.querySelector('.nb-code-h select').hidden = true;
-    w.dataset.ed = ed.t; w.style.setProperty('--fs', ed.fs + 'px');
-    box.append(w, Object.assign(document.createElement('p'), { className: 'muted small apps-more', textContent: '🧩 Згодом тут з’являться інші додатки' }));
-  } else if (!w._dirty && meApps.py && w.querySelector('.nb-code-b textarea').value !== meApps.py.code) {
-    w.querySelector('.nb-code-b textarea').value = meApps.py.code; nbCodeSync(w); // змінено з іншого пристрою
+  if (!box.firstChild) {
+    box.innerHTML = `<div class="apps-pick" role="tablist">${APPS.map(a => `<button role="tab" data-app="${a.id}"><i style="background:${a.bg}">${a.ic}</i>${a.name}</button>`).join('')}</div>
+      <div class="apps-h"><span class="apps-ic"></span><div><h3></h3><p class="muted small"></p></div><span class="apps-st" id="appSt"></span></div>
+      <div class="ed-bar" hidden><span>🎨 Тема</span>${ED_THEMES.map(([k, n]) => `<button class="ed-t ed-${k}" data-ed="${k}" title="${n}"><i></i>${n}</button>`).join('')}
+        <span class="ed-fs"><span>Шрифт</span><button data-fs="-1" aria-label="Менший шрифт">A−</button><b id="edFs"></b><button data-fs="1" aria-label="Більший шрифт">A+</button></span></div>
+      <div class="apps-body"></div>`;
+    appShow(appCur());
   }
+  // код, змінений з іншого пристрою (якщо тут не редагують)
+  box.querySelectorAll('.app-code').forEach(w => { const d = meApps[w.dataset.app], ta = w.querySelector('.nb-code-b textarea');
+    if (d && !w._dirty && ta.value !== d.code) { ta.value = d.code; nbCodeSync(w); } });
 }
-function appSave() {
-  const w = $('#meApps .nb-code');
+function appShow(id) {
+  const box = $('#meApps'), a = APPS.find(x => x.id === id), body = box.querySelector('.apps-body'), code = !!a.start;
+  try { localStorage.setItem('rozklad-app', id); } catch {}
+  box.querySelectorAll('[data-app]').forEach(b => { b.classList.toggle('on', b.dataset.app === id); b.setAttribute('aria-selected', b.dataset.app === id); });
+  const ic = box.querySelector('.apps-ic'); ic.textContent = a.ic; ic.style.background = a.bg;
+  box.querySelector('.apps-h h3').textContent = a.name; box.querySelector('.apps-h p').textContent = a.sub; $('#appSt').textContent = '';
+  box.querySelector('.ed-bar').hidden = !code;
+  [...body.children].forEach(x => { x.hidden = x.dataset.app !== id; });
+  let el = body.querySelector(`[data-app="${id}"]`);
+  if (!el) {
+    if (code) { el = nbCodeEl(id, meApps[id]?.code ?? a.start); el.classList.add('app-code'); el.querySelector('.nb-code-h select').hidden = true; }
+    else { el = document.createElement('div'); el.innerHTML = id === 'pal' ? palHtml() : linksHtml(); if (id === 'pal') palDraw(el); }
+    el.dataset.app = id; body.append(el);
+  }
+  edApply();
+}
+function appSave(w) {
+  w = w?.closest ? w.closest('.app-code') : null;
   if (!w || !token || !F) return;
+  const id = w.dataset.app;
   w._dirty = true; $('#appSt').textContent = '✏️';
-  clearTimeout(appSaveT);
-  appSaveT = setTimeout(() => {
+  clearTimeout(w._t);
+  w._t = setTimeout(() => {
     const code = w.querySelector('.nb-code-b textarea').value.slice(0, 100000);
-    F.setDoc(F.doc(db, 'public', token, 'apps', 'py'), { code, updated: F.serverTimestamp() })
-      .then(() => { w._dirty = false; $('#appSt').textContent = '✓ збережено'; }, e => { $('#appSt').textContent = ''; toast(errText(e)); });
+    F.setDoc(F.doc(db, 'public', token, 'apps', id), { code, updated: F.serverTimestamp() })
+      .then(() => { w._dirty = false; if (appCur() === id) $('#appSt').textContent = '✓ збережено'; }, e => { $('#appSt').textContent = ''; toast(errText(e)); });
   }, 900);
 }
-codeEvents($('#meApps'), appSave);
-// 🎨 Оформлення редактора: тема й розмір шрифту — у браузері учня
+codeEvents($('#meApps'), () => appSave(document.activeElement));
+// 🎨 Оформлення редактора: тема й розмір шрифту — у браузері учня, спільні для всіх мов
 const ED_THEMES = [['night', 'Ніч'], ['light', 'Світла'], ['monokai', 'Монокай'], ['ocean', 'Океан'], ['matrix', 'Матриця'], ['candy', 'Цукерка']];
 const edPref = () => { let o = {}; try { o = JSON.parse(localStorage.getItem('rozklad-ed') || '{}'); } catch {}
   return { t: ED_THEMES.some(x => x[0] === o.t) ? o.t : 'night', fs: Math.min(24, Math.max(12, +o.fs || 14)) }; };
+function edApply() {
+  const o = edPref(), box = $('#meApps');
+  box.querySelectorAll('.app-code').forEach(w => { w.dataset.ed = o.t; w.style.setProperty('--fs', o.fs + 'px'); });
+  box.querySelectorAll('[data-ed]').forEach(b => b.classList.toggle('on', b.dataset.ed === o.t));
+  $('#edFs').textContent = o.fs;
+}
 $('#meApps').addEventListener('click', e => {
-  const t = e.target.closest('[data-ed]'), f = e.target.closest('[data-fs]'), w = $('#meApps .nb-code');
-  if (!w || (!t && !f)) return;
-  const o = edPref();
-  if (t) { o.t = t.dataset.ed; w.dataset.ed = o.t; $('#meApps').querySelectorAll('[data-ed]').forEach(b => b.classList.toggle('on', b === t)); }
-  if (f) { o.fs = Math.min(24, Math.max(12, o.fs + 2 * f.dataset.fs)); w.style.setProperty('--fs', o.fs + 'px'); $('#edFs').textContent = o.fs; }
-  try { localStorage.setItem('rozklad-ed', JSON.stringify(o)); } catch {}
+  const ap = e.target.closest('.apps-pick [data-app]');
+  if (ap) return appShow(ap.dataset.app);
+  const t = e.target.closest('[data-ed]'), f = e.target.closest('[data-fs]');
+  if (t || f) {
+    const o = edPref();
+    if (t) o.t = t.dataset.ed;
+    if (f) o.fs = Math.min(24, Math.max(12, o.fs + 2 * f.dataset.fs));
+    try { localStorage.setItem('rozklad-ed', JSON.stringify(o)); } catch {}
+    return edApply();
+  }
+  palClick(e);
 });
-$('#meApps').addEventListener('input', e => { if (e.target.closest('.nb-code-b')) appSave(); });
+$('#meApps').addEventListener('input', e => { if (e.target.closest('.nb-code-b')) appSave(e.target); else palInput(e); });
+
+// 🎨 Палітра: гармонії від базового кольору + перевірка контрасту (WCAG)
+const hsl2hex = (h, s, l) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return '#' + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('').toUpperCase(); };
+const hex2hsl = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0, h = !d ? 0 : mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [Math.round((h * 60 + 360) % 360), Math.round(s * 100), Math.round(l * 100)]; };
+const lum = hex => { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+console.assert(hsl2hex(0, 100, 50) === '#FF0000' && hex2hsl('#FF0000').join() === '0,100,50' && Math.round(contrast('#000000', '#FFFFFF')) === 21, 'palette math');
+const PAL_MODES = [['analog', 'Аналогова'], ['compl', 'Контрастна'], ['triad', 'Тріада'], ['mono', 'Відтінки'], ['pastel', 'Пастель']];
+const pal = { base: '#4D96FF', mode: 'analog', fg: '#FFFFFF', bg: '#3D5AFE' };
+const palColors = () => { const [h, s, l] = hex2hsl(pal.base), H = d => (h + d + 360) % 360;
+  return { analog: [[H(-40), s, l], [H(-20), s, l], [h, s, l], [H(20), s, l], [H(40), s, l]],
+    compl: [[h, s, Math.min(90, l + 25)], [h, s, l], [h, s, Math.max(12, l - 25)], [H(180), s, l], [H(180), s, Math.min(90, l + 25)]],
+    triad: [[h, s, l], [H(120), s, l], [H(240), s, l], [h, Math.max(10, s - 40), 92], [h, Math.min(100, s), 18]],
+    mono: [[h, s, 92], [h, s, 75], [h, s, l], [h, s, Math.max(10, l - 22)], [h, s, Math.max(5, l - 40)]],
+    pastel: [[h, 70, 85], [H(60), 70, 85], [H(120), 70, 85], [H(200), 70, 85], [H(290), 70, 85]] }[pal.mode].map(c => hsl2hex(...c)); };
+const palHtml = () => `<div class="pal">
+  <div class="pal-top"><label class="pal-base">Базовий колір <input type="color" data-pal="base" value="${pal.base}"></label>
+    <div class="pal-modes">${PAL_MODES.map(([k, n]) => `<button data-palmode="${k}">${n}</button>`).join('')}</div>
+    <button class="btn sm" data-palrnd>🎲 Випадкова</button></div>
+  <div class="pal-sw"></div>
+  <p class="muted small">Натисни на колір — його код скопіюється, і його можна вставити у Figma, Canva чи CSS.</p>
+  <h4 class="pal-h">👀 Чи читається текст?</h4>
+  <div class="pal-cc"><label>Текст <input type="color" data-pal="fg" value="${pal.fg}"></label><label>Фон <input type="color" data-pal="bg" value="${pal.bg}"></label>
+    <div class="pal-prev"><b>Заголовок сайту</b><span>Звичайний текст, який мають легко прочитати всі 👓</span></div>
+    <div class="pal-res"></div></div></div>`;
+function palDraw(root = $('#meApps .apps-body > [data-app="pal"]')) {
+  if (!root) return;
+  root.querySelectorAll('[data-palmode]').forEach(b => b.classList.toggle('on', b.dataset.palmode === pal.mode));
+  root.querySelector('[data-pal="base"]').value = pal.base;
+  root.querySelector('.pal-sw').innerHTML = palColors().map(c => `<button data-copy="${c}" style="background:${c};color:${contrast(c, '#FFFFFF') > 2.6 ? '#fff' : '#14213D'}"><b>${c}</b><small>копіювати</small></button>`).join('');
+  const r = contrast(pal.fg, pal.bg), pv = root.querySelector('.pal-prev');
+  pv.style.color = pal.fg; pv.style.background = pal.bg;
+  root.querySelector('.pal-res').innerHTML = `<strong>${r.toFixed(1)} : 1</strong><span>${r >= 7 ? '✅ Відмінно — читається всіма' : r >= 4.5 ? '✅ Добре читається' : r >= 3 ? '⚠️ Лише для великого тексту (заголовків)' : '❌ Погано читається — зроби різницю між кольорами більшою'}</span>`;
+}
+function palClick(e) {
+  const m = e.target.closest('[data-palmode]'), c = e.target.closest('[data-copy]');
+  if (m) { pal.mode = m.dataset.palmode; return palDraw(); }
+  if (e.target.closest('[data-palrnd]')) { pal.base = hsl2hex(Math.random() * 360 | 0, 55 + Math.random() * 35 | 0, 45 + Math.random() * 15 | 0); return palDraw(); }
+  if (c) return copyText(c.dataset.copy, `Скопійовано ${c.dataset.copy}`);
+}
+function palInput(e) {
+  const k = e.target.dataset?.pal;
+  if (k) { pal[k] = e.target.value.toUpperCase(); palDraw(); }
+}
+
+// 🔗 Посилання: програми з уроків; ті, що для курсу учня, — першими
+const LINKS = [
+  ['🐱', 'Scratch', 'Ігри й анімації з блоків', 'https://scratch.mit.edu/projects/editor/', /scratch/i],
+  ['🟦', 'Roblox Studio', 'Створення ігор у Roblox', 'https://create.roblox.com/', /roblox/i],
+  ['🎮', 'Kodu Game Lab', '3D-ігри без коду', 'https://www.kodugamelab.com/', /kodu/i],
+  ['🧩', 'Construct 3', 'Ігри в браузері', 'https://editor.construct.net/', /construct/i],
+  ['🧊', 'Tinkercad', '3D-моделювання', 'https://www.tinkercad.com/', /tinkercad|3d/i],
+  ['⚡', 'Arduino в Tinkercad', 'Схеми й програмування плат', 'https://www.tinkercad.com/circuits', /arduino/i],
+  ['🎬', 'CapCut', 'Монтаж відео онлайн', 'https://www.capcut.com/editor', /capcut|відео/i],
+  ['✏️', 'Figma', 'Дизайн сайтів і додатків', 'https://www.figma.com/', /figma|дизайн/i],
+  ['🖼️', 'Canva', 'Графічний дизайн', 'https://www.canva.com/', /графічн/i],
+  ['🌐', 'Wix', 'Сайт без коду', 'https://www.wix.com/', /wix/i],
+  ['📝', 'WordPress', 'Сайти й блоги', 'https://wordpress.com/', /wordpress/i],
+  ['🤖', 'Claude', 'ШІ-помічник · лише 18+', 'https://claude.ai/', /штучн/i],
+  ['💬', 'ChatGPT', 'ШІ-помічник · 13+ зі згоди батьків', 'https://chatgpt.com/', /штучн/i],
+];
+const linksHtml = () => { const c = me?.course || '', mine = LINKS.filter(l => l[4].test(c)), rest = LINKS.filter(l => !l[4].test(c));
+  const card = ([ic, n, d, u]) => `<a class="lnk" href="${u}" target="_blank" rel="noopener"><i>${ic}</i><b>${n}</b><small>${d}</small><em>↗</em></a>`;
+  return `${mine.length ? `<p class="label">⭐ Для твого курсу</p><div class="lnk-grid">${mine.map(card).join('')}</div><p class="label lbl-gap">Інші</p>` : ''}<div class="lnk-grid">${rest.map(card).join('')}</div>`; };
 
 // ---------- Відеовідгуки: учень записує (30 с – 2 хв), шматки до 896 000 символів base64 у public/{код}/vidData; викладач схвалює ----------
 const VID_CHUNK = 896000, VID_MAX_BYTES = 8 * 1024 * 1024, VID_MAX_SEC = 120;
