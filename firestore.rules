@@ -270,11 +270,12 @@ service cloud.firestore {
           && request.resource.data.get('lights', true) is bool;
         allow delete: if isTeacher();
       }
-      // Персонаж учня
+      // Персонаж учня (+ skin — стиль кабінету, відкривається з рівнем)
       match /avatar/{id} {
         allow read: if true;
         allow write: if id == 'me' && exists(/databases/$(db)/documents/public/$(token))
-          && request.resource.data.keys().hasOnly(['kind', 'color', 'head', 'face', 'back'])
+          && request.resource.data.keys().hasOnly(['kind', 'color', 'head', 'face', 'back', 'skin'])
+          && request.resource.data.get('skin', '') is string && request.resource.data.get('skin', '').size() <= 20
           && request.resource.data.kind is string && request.resource.data.kind.size() <= 20
           && request.resource.data.color is string && request.resource.data.color.size() <= 20
           && request.resource.data.head is string && request.resource.data.head.size() <= 20

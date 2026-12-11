@@ -84,6 +84,10 @@ const xpForLevel = L => { let t = 0, need = 100; for (let i = 1; i < L; i++) { t
 const levelXpTo = (g, L) => Math.max(0, xpForLevel(L) - g.xp);
 console.assert(levelOf(xpForLevel(5)).lvl === 5 && levelOf(xpForLevel(5) - 1).lvl === 4 && xpForLevel(1) === 0, 'xpForLevel()');
 const RANKS = ['Новачок', 'Учень', 'Дослідник', 'Винахідник', 'Майстер', 'Експерт', 'Гуру', 'Легенда'];
+// 🎨 Стиль кабінету: [id, назва, емодзі, рівень]. Кольори — у style.css (body.student[data-skin])
+const SKINS = [['classic', 'Класика', '✨', 1], ['mint', 'М’ята', '🌿', 2], ['sunset', 'Захід сонця', '🌅', 3], ['ocean', 'Океан', '🌊', 4], ['candy', 'Цукерка', '🍭', 5],
+  ['space', 'Космос', '🚀', 6], ['lava', 'Вулкан', '🌋', 7], ['neon', 'Неон', '🎮', 8], ['aurora', 'Північне сяйво', '🌌', 9], ['gold', 'Золото', '👑', 10]];
+// обраний стиль, якщо рівень дозволяє (інакше — класика)
 const rank = lvl => RANKS[Math.min(RANKS.length - 1, Math.floor((lvl - 1) / 2))];
 // 🎯 Тренажери (вкладка «Тренажери»): кожен раз на день дає 5–10 XP за результатом → public/{код}/train/{дата}-{тренажер} = { xp, score }
 // typ/ і mouse/ — перші версії призів (друк і сніжки), кожен такий приз рахуємо як TR_OLD_XP
@@ -2155,10 +2159,30 @@ function renderAvatarTab(g) {
       const pic = k === 'color' ? `<i style="background:${v}"></i>` : `<span class="av-mini">${avatarSvg({ ...a, [k]: v }, 1, 34)}</span>${esc(name)}`;
       return `<button class="av-opt${a[k] === v ? ' on' : ''}${k === 'color' ? '' : ' pic'}" data-av="${k}" data-v="${v}"${lock ? ` disabled title="${wheel ? special[1] : 'Відкриється на рівні ' + need}"` : ''}>${pic}${wheel ? ` <small>${special[0]}</small>` : lock ? ` <small>🔒 ${need}</small>` : ''}</button>`;
     }).join('')}</div>`).join('')}`;
+  const skinHtml = `<p class="label lbl-gap">🎨 Стиль кабінету</p><p class="muted small">Новий стиль відкривається з кожним рівнем — змінює кольори й фон усього кабінету</p>
+    <div class="skin-opts">${SKINS.map(([id, name, e, need]) => `<button class="skin-opt sk-${id}${mySkin(g) === id ? ' on' : ''}" data-skin="${id}"${g.lvl < need ? ` disabled title="Відкриється на рівні ${need}"` : ''}>
+      <i>${e}</i><b>${name}</b><small>${g.lvl < need ? `🔒 рівень ${need}` : mySkin(g) === id ? '✓ обрано' : `рівень ${need}`}</small></button>`).join('')}</div>`;
   const box = $('#meAvatar');
-  if (box._html !== html) box.innerHTML = box._html = html; // ~60 мініатюр — не перемальовуємо без змін
+  if (box._html !== skinHtml + html) box.innerHTML = box._html = skinHtml + html; // ~60 мініатюр — не перемальовуємо без змін
+  applySkin(mySkin(g));
+}
+const mySkin = g => { const k = SKINS.find(x => x[0] === meAv().skin); return k && g.lvl >= k[3] ? k[0] : 'classic'; };
+function applySkin(id) {
+  const b = document.body, k = SKINS.find(x => x[0] === id);
+  if (b.dataset.skin === id) return;
+  b.dataset.skin = id;
+  // фоновий візерунок з емодзі стилю
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><text x="20" y="50" font-size="26" opacity=".07">${k[2]}</text><text x="100" y="130" font-size="20" opacity=".05" transform="rotate(18 110 120)">${k[2]}</text></svg>`;
+  b.style.setProperty('--skin-pat', id === 'classic' ? 'none' : `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+  b.style.setProperty('--skin-e', id === 'classic' ? 'none' : `"${k[2]}"`);
 }
 $('#meAvatar').onclick = e => {
+  const sk = e.target.closest('[data-skin]');
+  if (sk && !sk.disabled && token && F) {
+    meAvatar = { ...meAv(), skin: sk.dataset.skin };
+    render();
+    return run(F.setDoc(F.doc(db, 'public', token, 'avatar', 'me'), meAvatar));
+  }
   const b = e.target.closest('[data-av]');
   if (!b || b.disabled || !token || !F) return;
   meAvatar = { ...meAv(), [b.dataset.av]: b.dataset.v };

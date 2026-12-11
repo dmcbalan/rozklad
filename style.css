@@ -1424,7 +1424,7 @@ body.parent-mode {
 .ov > section { position: relative; border-radius: 22px; padding: 18px 20px; background: var(--surf2); box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
 .ov-k { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
 /* наступний урок — головна картка */
-.ov-next { grid-area: next; overflow: hidden; color: #fff; background: linear-gradient(130deg, var(--acc), var(--acc2) 70%, #E0408A) !important; box-shadow: 0 22px 44px -26px var(--acc) !important; }
+.ov-next { grid-area: next; overflow: hidden; color: #fff; background: var(--skin-hero, linear-gradient(130deg, var(--acc), var(--acc2) 70%, var(--pk, #E0408A))) !important; box-shadow: 0 22px 44px -26px var(--acc) !important; }
 .ov-next::before, .ov-next::after { content: ''; position: absolute; border-radius: 50%; background: rgba(255,255,255,.12); pointer-events: none; }
 .ov-next::before { width: 220px; height: 220px; right: -60px; top: -80px; }
 .ov-next::after { width: 120px; height: 120px; right: 90px; bottom: -70px; }
@@ -2147,3 +2147,44 @@ body.parent-mode {
   .tr-pick small { display: none; }
   .tr-pick em { position: static; justify-self: start; margin-top: 4px; }
 }
+
+/* 🎨 Стилі кабінету учня (відкриваються з рівнем): кольори, фон-візерунок, емодзі в картці уроку */
+body.student { background-image: var(--skin-pat, none); }
+body.student .ov-next .ov-k::after { content: var(--skin-e, none); position: absolute; right: 26px; top: 16px; font-size: 58px; line-height: 1; opacity: .4; transform: rotate(-12deg); pointer-events: none; }
+body.student[data-skin="mint"] { --acc: #0E9F7E; --acc2: #11A9C2; --mint: #5FD38A; --pk: #3D8BFF; }
+body.student[data-skin="sunset"] { --acc: #F2602F; --acc2: #E8337F; --mint: #FFB020; --pk: #8E4DFF; }
+body.student[data-skin="ocean"] { --acc: #1976D2; --acc2: #00A5C4; --mint: #22D3B6; --pk: #3D5AFE; }
+body.student[data-skin="candy"] { --acc: #D63384; --acc2: #A24DF0; --mint: #FF8FC8; --pk: #FF6F91; }
+body.student[data-skin="space"] { --acc: #5B4BFF; --acc2: #8E5CFF; --mint: #3DDCFF; --pk: #1B1150;
+  --skin-hero: radial-gradient(2px 2px at 20% 30%, #fff, transparent), radial-gradient(1.5px 1.5px at 70% 20%, #fff, transparent), radial-gradient(2px 2px at 85% 70%, #fff, transparent), radial-gradient(1.5px 1.5px at 40% 80%, #fff, transparent), radial-gradient(1px 1px at 55% 45%, #fff, transparent), linear-gradient(135deg, #0B1033, #2B1B8F 55%, #5B2BB8); }
+body.student[data-skin="lava"] { --acc: #D62F45; --acc2: #F26A00; --mint: #FFC23D; --pk: #7A1426; }
+body.student[data-skin="neon"] { --acc: #00A651; --acc2: #C000E0; --mint: #00E5FF; --pk: #5B1FE0; }
+body.student[data-skin="neon"] .ov-next { box-shadow: 0 0 0 2px #00E5FF, 0 0 28px -2px #C000E0 !important; }
+body.student[data-skin="aurora"] { --acc: #10B48F; --acc2: #7044F0; --mint: #3DDCFF; --pk: #E83FA8;
+  --skin-hero: linear-gradient(120deg, #0F7F6C, #10B48F, #3D9BFF, #7044F0, #E83FA8, #10B48F); --aur: 1; }
+body.student[data-skin="aurora"] .ov-next { background-size: 300% 300% !important; animation: skinFlow 14s ease-in-out infinite alternate; }
+body.student[data-skin="gold"] { --acc: #B87A00; --acc2: #DD7A00; --mint: #FFD23F; --pk: #8A5A00;
+  --skin-hero: linear-gradient(130deg, #8A5A00, #D99A00 40%, #FFD23F 55%, #D99A00 70%, #8A5A00); }
+body.student[data-skin="gold"] .ov-next { background-size: 250% 100% !important; animation: skinFlow 6s linear infinite alternate; }
+@keyframes skinFlow { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+@media (prefers-reduced-motion: reduce) { body.student .ov-next { animation: none !important; } }
+
+.skin-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.skin-opt { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 92px; padding: 12px 14px; border: 0; border-radius: 16px; color: #fff; text-align: left; overflow: hidden;
+  background: linear-gradient(130deg, var(--a), var(--b) 70%, var(--c)); box-shadow: 0 10px 24px -16px var(--a); transition: transform .15s; }
+.skin-opt:not(:disabled):hover { transform: translateY(-2px); }
+.skin-opt i { position: absolute; right: 8px; bottom: 4px; font-size: 34px; font-style: normal; opacity: .55; transform: rotate(-10deg); }
+.skin-opt b { font-size: 15px; }
+.skin-opt small { font-size: 12px; opacity: .85; }
+.skin-opt.on { box-shadow: 0 0 0 3px var(--surf), 0 0 0 6px var(--a); }
+.skin-opt:disabled { filter: grayscale(.85) brightness(.9); opacity: .55; cursor: not-allowed; }
+.sk-classic { --a: #3D5AFE; --b: #9B5CFF; --c: #E0408A; }
+.sk-mint { --a: #0E9F7E; --b: #11A9C2; --c: #3D8BFF; }
+.sk-sunset { --a: #F2602F; --b: #E8337F; --c: #8E4DFF; }
+.sk-ocean { --a: #1976D2; --b: #00A5C4; --c: #3D5AFE; }
+.sk-candy { --a: #D63384; --b: #A24DF0; --c: #FF6F91; }
+.sk-space { --a: #0B1033; --b: #2B1B8F; --c: #5B2BB8; }
+.sk-lava { --a: #D62F45; --b: #F26A00; --c: #7A1426; }
+.sk-neon { --a: #00A651; --b: #C000E0; --c: #5B1FE0; }
+.sk-aurora { --a: #10B48F; --b: #7044F0; --c: #E83FA8; }
+.sk-gold { --a: #8A5A00; --b: #D99A00; --c: #FFD23F; }
