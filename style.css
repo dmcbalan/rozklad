@@ -2354,3 +2354,22 @@ body.student[data-skin="gold"] .ov-next { background-size: 250% 100% !important;
 .ov-hw .lnk::before { content: '🔗 '; }
 .ov-hw .lnk:hover { background: rgba(138, 122, 46, .26); }
 @media (max-width: 760px) { .ov-hw .lnk { font-size: 12.5px; padding: 2px 8px; } }
+/* 🙋 «Показати викладачу» в редакторі; код у чаті й у перегляді викладача */
+.nb-help { margin-left: auto; padding: 4px 11px; border: 0; border-radius: 8px; font: 700 12px Onest, system-ui, sans-serif; color: #fff; background: rgba(255, 255, 255, .12); cursor: pointer; }
+.nb-help:hover { background: rgba(255, 255, 255, .22); } .nb-help:disabled { opacity: .5; cursor: wait; }
+.nb-help + .nb-run { margin-left: 6px; }
+.app-code[data-ed="light"] .nb-help { color: #24292F; background: rgba(0, 0, 0, .07); }
+@media (max-width: 420px) { .nb-help span { display: none; } }
+.msg.codemsg { width: min(560px, 92%); max-width: none; }
+.msg .mc { margin: 2px 0 6px; text-align: left; }
+.mc .nb-code-h { gap: 6px; } .mc-l { font: 600 12px Onest, system-ui, sans-serif; color: #C9D1F5; }
+.mc-copy { margin-left: auto; padding: 3px 9px; border: 0; border-radius: 8px; font: 600 12px Onest, system-ui, sans-serif; color: #C9D1F5; background: #232842; cursor: pointer; }
+.mc-copy:hover { background: #2E3558; }
+.mc .nb-code-b pre { max-height: 420px; overflow: auto; font-size: 13px; }
+.mc-err { margin: 0 0 4px; font-weight: 600; white-space: pre-wrap; }
+.cv-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.cv-tabs button { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px 5px 5px; border: 0; border-radius: 12px; font: 600 13px Onest, system-ui, sans-serif; color: var(--ink); background: var(--surf); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+.cv-tabs button i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; font-style: normal; font-size: 15px; }
+.cv-tabs button.on { box-shadow: inset 0 0 0 2px var(--acc); }
+.cv-st { margin: 0 0 6px; font-size: 13px; color: var(--mute); } .cv-st.live { color: var(--ok); font-weight: 700; }
+.code-dlg .mc .nb-code-b pre { max-height: 65vh; font-size: 14px; }

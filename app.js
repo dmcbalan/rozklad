@@ -516,7 +516,11 @@ const byTime = list => list.sort((a, b) => ms(a.created) - ms(b.created));
 // Чат батьків лежить у parents/{код}; у списках його токен — 'g:' + код
 const chatRoot = tok => tok.startsWith('g:') ? ['parents', tok.slice(2)] : ['public', tok];
 const chatTok = k => k?.startsWith('g:') ? (students[k.slice(2)]?.ptok ? 'g:' + students[k.slice(2)].ptok : undefined) : students[k]?.token;
-const msgText = m => m.kind === 'sticker' ? '🎨 ' + (STK[m.text]?.[0] || 'Стікер') : m.text || { image: '📷 Фото', file: '📎 ' + (m.name || 'Файл'), voice: '🎤 Голосове' }[m.kind] || '';
+// Код з «Додатків» у чаті: ```мова:рядок_помилки, код, ```, далі пояснення помилки (мови — лише відомі, щоб не підсвічувати сміттям)
+const codeMsg = t => { const m = /^```(py|lua|cpp|html|css|js)(?::(\d+))?\n/.exec(t || ''), end = m ? t.lastIndexOf('\n```') : -1;
+  return m && end >= m[0].length - 1 ? { lang: m[1], line: +m[2] || 0, code: t.slice(m[0].length, end), rest: t.slice(end + 4).trim() } : null; };
+console.assert((c => c.lang === 'py' && c.line === 2 && c.code === 'a\nb' && c.rest === '❌ x')(codeMsg('```py:2\na\nb\n```\n❌ x')) && !codeMsg('```evil\nx\n```') && !codeMsg('привіт'), 'codeMsg');
+const msgText = m => m.kind === 'sticker' ? '🎨 ' + (STK[m.text]?.[0] || 'Стікер') : (c => c && '💻 Код · ' + (NB_LANGS[c.lang] || c.lang))(codeMsg(m.text)) || m.text || { image: '📷 Фото', file: '📎 ' + (m.name || 'Файл'), voice: '🎤 Голосове' }[m.kind] || '';
 function loadMsgData(tok, id) {
   if (imgCache[id]) return;
   imgCache[id] = 'loading';
@@ -559,7 +563,7 @@ function renderMsgs(el, list, mine, key, tok) {
     const t = new Date(ms(m.created) || Date.now()), d = iso(t);
     const sep = d !== day ? `<p class="chat-day">${longDate(d)}</p>` : '';
     day = d;
-    return `${sep}<div class="msg${m.by === mine ? ' mine' : ''}${m.kind === 'sticker' ? ' stkmsg' : ''}${list[i + 1]?.by !== m.by || iso(new Date(ms(list[i + 1].created))) !== d ? ' tail' : ''}" data-id="${m.id || ''}">${m.kind === 'sticker' ? stkHtml(m.text) || esc(m.text) : msgAtt(m, tok) + linkify(m.text || '')}<small>${t.toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' })}${m.by === mine ? `<i class="tick${m.readAt ? ' read' : ''}" title="${m.readAt ? 'Прочитано' : 'Надіслано'}">${m.readAt ? '✓✓' : '✓'}</i>` : ''}</small></div>`;
+    return `${sep}<div class="msg${m.by === mine ? ' mine' : ''}${m.kind === 'sticker' ? ' stkmsg' : ''}${codeMsg(m.text) ? ' codemsg' : ''}${list[i + 1]?.by !== m.by || iso(new Date(ms(list[i + 1].created))) !== d ? ' tail' : ''}" data-id="${m.id || ''}">${m.kind === 'sticker' ? stkHtml(m.text) || esc(m.text) : msgAtt(m, tok) + (c => c ? codeMsgHtml(c) : linkify(m.text || ''))(codeMsg(m.text))}<small>${t.toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' })}${m.by === mine ? `<i class="tick${m.readAt ? ' read' : ''}" title="${m.readAt ? 'Прочитано' : 'Надіслано'}">${m.readAt ? '✓✓' : '✓'}</i>` : ''}</small></div>`;
   }).join('') + seenLine(list, mine) : `<p class="empty">${mine === 'parent' ? 'Напишіть викладачу: питання про оплату, розклад чи успіхи дитини.' : mine === 'student' ? 'Напиши викладачу: питання про урок, ДЗ чи перенос заняття.' : 'Ще немає повідомлень'}</p>`;
   // перемальовуємо лише при змінах — інакше голосове обривається на кожному оновленні
   if (el._html !== html) el.innerHTML = el._html = html;
@@ -609,7 +613,7 @@ function renderChats() {
       <span><b>${esc(p.label)}</b>${p.par ? '' : onlineDot(p.n)}<small>${p.last ? (p.last.by === 'teacher' ? 'Ви: ' : '') + esc(msgText(p.last)) : 'Ще немає повідомлень'}</small></span>
       <span class="meta"><small>${when(p.last)}</small>${p.unread ? `<b class="n">${p.unread}</b>` : ''}</span></button>`).join('');
   const cur = people.find(p => p.k === chatName), st = cur && onlineState(cur.tok);
-  $('#chatWith').innerHTML = cur ? `${face(cur)}<span><b>${esc(cur.label)}</b><small class="${st.on ? 'on' : ''}">${st.t}</small></span>${cur.par ? '' : `<button type="button" class="ghost link-btn cw-board" data-board="${esc(cur.n)}" title="Спільна дошка">🖍 Дошка</button>`}` : '';
+  $('#chatWith').innerHTML = cur ? `${face(cur)}<span><b>${esc(cur.label)}</b><small class="${st.on ? 'on' : ''}">${st.t}</small></span>${cur.par ? '' : `<button type="button" class="ghost link-btn cw-board" data-codeview="${esc(cur.n)}" title="Код учня з «Додатків» — наживо">💻 Код</button><button type="button" class="ghost link-btn cw-board" data-board="${esc(cur.n)}" title="Спільна дошка">🖍 Дошка</button>`}` : '';
   $('.chats').classList.toggle('open', chatOpen && !!cur);
   $('#tChatForm').hidden = !cur;
   renderMsgs($('#tChat'), cur?.list || [], 'teacher', chatName, cur?.tok);
@@ -1112,7 +1116,7 @@ function renderStudents(recs, rem) {
           <button class="ghost link-btn" data-works="${esc(n)}">📝 Роботи${Object.keys(st.works || {}).length ? ` · ${Object.keys(st.works).length}` : ''}</button>
           <button class="ghost link-btn" data-awards="${esc(n)}">🏅 Медалі</button>
           <button class="ghost link-btn" data-cert="${esc(n)}">🎓 Сертифікат${(st.certs || []).length ? ` · ${st.certs.length}` : ''}</button>
-          ${st.token ? `<button class="ghost link-btn" data-board="${esc(n)}" title="Спільна дошка для малювання — учень бачить наживо">🖍 Дошка</button>` : ''}
+          ${st.token ? `<button class="ghost link-btn" data-board="${esc(n)}" title="Спільна дошка для малювання — учень бачить наживо">🖍 Дошка</button><button class="ghost link-btn" data-codeview="${esc(n)}" title="Що учень пише в «Додатках» — оновлюється наживо">💻 Код</button>` : ''}
           <button class="ghost link-btn" data-folio="${esc(n)}" title="Публічна сторінка з роботами, медалями й сертифікатами — для батьків">🌐 ${st.pid ? 'Портфоліо' : '+ Портфоліо'}</button>
         </div></div>
       </div>
@@ -2821,6 +2825,7 @@ function runCode(w, cont) {
   if (btn.dataset.busy) return runStop(w, '⏹ Зупинено');
   w.querySelector('.nb-ask')?.remove();
   if (!cont) { w._ans = []; w._seed = Math.random() * 4294967296 >>> 0; }
+  w._err = null;
   if (runBox) runStop(runBox, '⏹ Зупинено — запущено інший код');
   const box = w.querySelector('.nb-out');
   box.hidden = false; box.querySelector('pre').textContent = ''; box.querySelector('b').textContent = '';
@@ -2841,6 +2846,7 @@ function runCode(w, cont) {
       runSay(w, `💡 ${x.hint}\n`, 'nb-o-hint');
       if (x.trace) runSay(w, '\nПовний шлях помилки:\n' + x.trace + '\n', 'nb-o-info');
       w.querySelectorAll('.nb-code-b .ln')[x.line - 1]?.classList.add('err');
+      w._err = { line: x.line, t: `❌ ${x.type}${x.line ? ` у рядку ${x.line}` : ''}${x.text ? ': ' + x.text : ''}` }; // для «Показати викладачу»
     }
     else if (m.t === 'ask') {
       runReset(w);
@@ -2884,6 +2890,13 @@ function nbCodeEl(lang, code) {
 const nbLines = h => { let open = ''; return h.split('\n').map(l => { const t = open + l, tags = t.match(/<span class="[^"]*">|<\/span>/g), last = tags ? tags[tags.length - 1] : '';
   open = last && last !== '</span>' ? last : ''; return `<span class="ln">${t}${open ? '</span>' : ''}</span>`; }).join(''); };
 console.assert(nbLines('a<span class="t-s">"x\ny"</span>\nb') === '<span class="ln">a<span class="t-s">"x</span></span><span class="ln"><span class="t-s">y"</span></span><span class="ln">b</span>', 'nbLines()');
+// Блок коду лише для читання (чат, перегляд викладачем): ті самі рядки й підсвітка, рядок з помилкою — червоним
+function codeMsgHtml(c) {
+  let i = 0;
+  const lines = nbLines(nbHi(c.code, c.lang)).replace(/<span class="ln">/g, x => ++i === c.line ? '<span class="ln err">' : x);
+  return `<div class="nb-code mc" data-lang="${esc(c.lang)}"><div class="nb-code-h"><i></i><i></i><i></i><span class="mc-l">💻 ${esc(NB_LANGS[c.lang] || c.lang)}${c.line ? ` · ❌ рядок ${c.line}` : ''}</span><button type="button" class="mc-copy">Копіювати</button></div><div class="nb-code-b"><pre>${lines}</pre></div></div>${c.rest ? `<p class="mc-err">${linkify(c.rest)}</p>` : ''}`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('.mc-copy'); if (b) copyText([...b.closest('.mc').querySelectorAll('.ln')].map(x => x.textContent).join('\n'), 'Код скопійовано 📋'); });
 const nbCodeSync = w => {
   const code = w.querySelector('.nb-code-b textarea').value;
   w.querySelector('.nb-code-b pre').innerHTML = nbLines(nbHi(code, w.dataset.lang));
@@ -3102,6 +3115,30 @@ function openBoard(n) {
 }
 $('#boardDlg').addEventListener('close', () => { boardOff?.(); boardOff = null; $('#boardBox').innerHTML = ''; });
 document.addEventListener('click', e => { const b = e.target.closest('[data-board]'); if (b && isTeacher) openBoard(b.dataset.board); });
+// 👀 Викладач бачить код учня з «Додатків» наживо: apps/{id} оновлюється, поки учень пише
+let codeOff = null;
+function openCode(n) {
+  const tok = students[n]?.token;
+  if (!tok) return toast('У учня ще немає кабінету');
+  $('#codeTitle').textContent = `💻 Код · ${n}`;
+  codeOff?.(); $('#codeDlg').showModal();
+  const box = $('#codeBox');
+  let apps = null, cur = '';
+  const draw = () => {
+    const list = APPS.filter(a => a.start && apps[a.id]?.code).sort((a, b) => ms(apps[b.id].updated) - ms(apps[a.id].updated));
+    if (!list.length) { box.innerHTML = '<p class="empty">Учень ще нічого не писав у «Додатках»</p>'; return; }
+    if (!list.some(a => a.id === cur)) cur = list[0].id;
+    const a = list.find(x => x.id === cur), d = apps[cur], fresh = Date.now() - ms(d.updated) < 120000;
+    box.innerHTML = `<div class="cv-tabs">${list.map(x => `<button type="button" data-cv="${x.id}" class="${x.id === cur ? 'on' : ''}"><i style="background:${x.bg}">${x.ic}</i>${esc(x.name)}</button>`).join('')}</div>
+      <p class="cv-st${fresh ? ' live' : ''}">${fresh ? '● Пише зараз' : 'Востаннє змінено'} · ${atText(d.updated)}</p>
+      ${codeMsgHtml({ lang: a.lang || a.id, line: 0, code: d.code, rest: '' })}`;
+  };
+  box.innerHTML = '<p class="muted">Завантажую…</p>';
+  box.onclick = e => { const b = e.target.closest('[data-cv]'); if (b && apps) { cur = b.dataset.cv; draw(); } };
+  codeOff = F?.onSnapshot ? F.onSnapshot(F.collection(db, 'public', tok, 'apps'), s => { apps = {}; s.forEach(d => { apps[d.id] = d.data({ serverTimestamps: 'estimate' }); }); draw(); }, err => toast(errText(err))) : () => {};
+}
+$('#codeDlg').addEventListener('close', () => { codeOff?.(); codeOff = null; $('#codeBox').innerHTML = ''; });
+document.addEventListener('click', e => { const b = e.target.closest('[data-codeview]'); if (b && isTeacher) openCode(b.dataset.codeview); });
 // ---------- ✂️ Вирізка з дошки → у зошит: учень виділяє прямокутник, обирає тему (чи нову) — картинка вклеюється в кінець теми ----------
 function cutImage(cv, r) { // r — у CSS-пікселях полотна
   const k = cv.width / cv.clientWidth, w = Math.round(r.w * k), h = Math.round(r.h * k), s = Math.min(1, 900 / w);
@@ -3357,6 +3394,15 @@ function appLaunch(id) {
     setTimeout(() => { sp.hidden = true; sp.classList.remove('out'); }, 350);
   }, fast ? 150 : 1000);
 }
+// 🙋 Учень застряг: код (і остання помилка) летить викладачу в чат як блок коду з номерами рядків
+function appHelp(w) {
+  const code = w.querySelector('.nb-code-b textarea').value.trimEnd(), b = w.querySelector('.nb-help');
+  if (!code.trim()) return toast('Спершу напиши трохи коду');
+  if (!token || !F || b.disabled) return;
+  const e = w._err, text = '```' + w.dataset.lang + (e?.line ? ':' + e.line : '') + '\n' + code.slice(0, 15000) + '\n```\n' + (e ? e.t : '🙋 Допоможіть, будь ласка, з цим кодом');
+  b.disabled = true;
+  postMsg(token, 'student', text.slice(0, 20000)).then(() => toast('Код надіслано викладачу в чат 📨'), err => toast('Не надіслано: ' + errText(err))).finally(() => { b.disabled = false; });
+}
 function appHome() {
   const box = $('#meApps'); appOpen = '';
   box.querySelector('.apps-run').hidden = true; box.querySelector('.apps-home').hidden = false;
@@ -3370,7 +3416,8 @@ function appShow(id) {
   [...body.children].forEach(x => { x.hidden = x.dataset.app !== id; });
   let el = body.querySelector(`[data-app="${id}"]`);
   if (!el) {
-    if (code) { el = nbCodeEl(id, meApps[id]?.code ?? a.start); el.classList.add('app-code'); el.querySelector('.nb-code-h select').hidden = true; }
+    if (code) { el = nbCodeEl(a.lang || id, meApps[id]?.code ?? a.start); el.classList.add('app-code'); el.querySelector('.nb-code-h select').hidden = true;
+      el.querySelector('.nb-run').insertAdjacentHTML('beforebegin', '<button type="button" class="nb-help" title="Надіслати код (і помилку, якщо є) викладачу в чат">🙋 <span>Показати викладачу</span></button>'); }
     else { el = document.createElement('div'); el.innerHTML = id === 'pal' ? palHtml() : linksHtml(); if (id === 'pal') palDraw(el); }
     el.dataset.app = id; body.append(el);
   }
@@ -3403,6 +3450,8 @@ $('#meApps').addEventListener('click', e => {
   const ap = e.target.closest('.apps-tile');
   if (ap) return appLaunch(ap.dataset.app);
   if (e.target.closest('.apps-back')) return appHome();
+  const hb = e.target.closest('.nb-help');
+  if (hb) return appHelp(hb.closest('.app-code'));
   const t = e.target.closest('[data-ed]'), f = e.target.closest('[data-fs]');
   if (t || f) {
     const o = edPref();
