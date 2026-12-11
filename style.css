@@ -2254,3 +2254,7 @@ body.student[data-skin="gold"] .ov-next { background-size: 250% 100% !important;
   --k: #7CFF9E; --s: #B6FFC5; --n: #00FF88; --c: #1F7A33; --f: #5CFF7F; --b: #9DFFB0; --p: #00E676; text-shadow: 0 0 6px rgba(51, 255, 102, .35); }
 .app-code[data-ed="candy"] { --e-bg: #2A1530; --e-hd: #22102A; --e-ln: #43244D; --e-gut: #26122C; --e-tx: #FFE3F4; --e-num: #8C5A9C; --e-out: #1E0E24; --e-otx: #FFE3F4; --e-car: #FF8FC8;
   --k: #FF8FC8; --s: #B8F2A0; --n: #FFD166; --c: #9C7AAA; --f: #9CC8FF; --b: #FFB86B; --p: #C9A2FF; }
+
+.stu-ren { padding: 0 4px; border: 0; background: none; font-size: 13px; line-height: 1; opacity: .35; cursor: pointer; vertical-align: 1px; transition: opacity .15s; }
+.stu:hover .stu-ren, .stu-ren:focus-visible { opacity: 1; }
+@media (hover: none) { .stu-ren { opacity: .7; } }

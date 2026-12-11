@@ -1067,7 +1067,7 @@ function renderStudents(recs, rem) {
     return `<article class="stu${r <= 0 ? ' over' : r <= 3 ? ' low' : ''}">
       ${faceOf(n, g.lvl)}
       <div class="info">
-        <b>${esc(n)}</b> <span class="lvl-chip" title="${g.xp} XP">рів. ${g.lvl}</span>${onlineDot(n)}${pr.streak >= 3 ? ` <span class="streak-mini" title="Уроків поспіль без пропусків">🔥${pr.streak}</span>` : ''}
+        <b>${esc(n)}</b> <button class="stu-ren" data-rename="${esc(n)}" title="Змінити ім'я" aria-label="Змінити ім'я">✏️</button> <span class="lvl-chip" title="${g.xp} XP">рів. ${g.lvl}</span>${onlineDot(n)}${pr.streak >= 3 ? ` <span class="streak-mini" title="Уроків поспіль без пропусків">🔥${pr.streak}</span>` : ''}
         <small>${sched(n) || 'немає в розкладі'}</small>
         ${last.length ? `<div class="dots" aria-label="Останні уроки"><small>Уроки</small>${last.map(x => `<i class="${x.status}" title="${longDate(x.date)} · ${LABEL[x.status]}">${{ present: '✓', absent: '✕', excused: '↻' }[x.status] || ''}</i>`).join('')}</div>` : ''}
         <div class="medals">${g.medals.map(b => medalHtml(b, 'mini')).join('')}</div>
@@ -1145,6 +1145,25 @@ async function restoreStudent(n) {
   bt.set(F.doc(db, 'students', n), { archived: F.deleteField(), archivedSlots: F.deleteField() }, { merge: true });
   await bt.commit();
   toast(busy.length ? `${n} повернуто. Слоти, вже зайняті іншими, не відновлено: ${busy.map(slotName).join(', ')}` : `${n} повернуто до списку учнів`);
+}
+// ✏️ Перейменування: ім'я — це id учня, тож переносимо документ students і всі записи, що посилаються на ім'я.
+// Кабінет, батьки, портфоліо й відгуки прив'язані до коду (token) — їх ім'я оновить звичайна синхронізація.
+const nameErr = (nw, old) => !nw ? 'Ім’я не може бути порожнім' : nw.length > 60 ? 'Задовге ім’я (до 60 символів)' : /[\/]/.test(nw) ? 'Без символу /' : /^\.\.?$|^__.*__$/.test(nw) ? 'Недопустиме ім’я'
+  : nw !== old && Object.keys(students).some(k => k.toLowerCase() === nw.toLowerCase() && k !== old) ? 'Учень з таким ім’ям уже є' : '';
+console.assert(nameErr('', 'A') && nameErr('a/b', 'A') && !nameErr('Марина', 'A'), 'nameErr()');
+async function renameStudent(old, nw) {
+  const snap = await F.getDoc(F.doc(db, 'students', old)), ops = [];
+  ops.push(b => b.set(F.doc(db, 'students', nw), { ...(snap.exists() ? snap.data() : students[old]), name: nw }));
+  Object.entries(lessons).forEach(([k, v]) => v === old && ops.push(b => b.update(F.doc(db, 'lessons', k), { student: nw })));
+  for (const [coll, map] of [['attendance', attendance], ['payments', payments], ['changes', changes]])
+    Object.entries(map).forEach(([id, x]) => x.student === old && ops.push(b => b.update(F.doc(db, coll, id), { student: nw })));
+  // нотатки: id = «дата_ім'я» — створюємо під новим id і видаляємо старі
+  Object.entries(notes).forEach(([id, x]) => { if (x.student !== old) return; const { id: _, ...data } = x;
+    ops.push(b => b.set(F.doc(db, 'notes', id.startsWith(x.date + '_') ? `${x.date}_${nw}` : id), { ...data, student: nw }));
+    if (id.startsWith(x.date + '_')) ops.push(b => b.delete(F.doc(db, 'notes', id))); });
+  ops.push(b => b.delete(F.doc(db, 'students', old))); // старий документ — останнім, щоб при збої учень не зник
+  for (let i = 0; i < ops.length; i += 400) { const b = F.writeBatch(db); ops.slice(i, i + 400).forEach(f => f(b)); await b.commit(); }
+  for (const k of Object.keys(synced)) if (k.endsWith(old)) delete synced[k];
 }
 // Крок 2: повне видалення з бази — учень, відмітки, оплати, нотатки, розклад, кабінет з усім вмістом, портфоліо
 async function purgeStudent(n) {
@@ -1976,6 +1995,16 @@ $('#students').onclick = async e => {
   if (e.target.closest('[data-archtoggle]')) { archOpen = !archOpen; return render(); }
   const ar = e.target.closest('[data-archive]');
   if (ar) { const n = ar.dataset.archive; if (sure.arch !== n) return askSure('arch', n); sure.arch = null; return archiveStudent(n).catch(err => toast(errText(err))); }
+  const rn = e.target.closest('[data-rename]');
+  if (rn) {
+    const old = rn.dataset.rename, nw = (prompt(`Нове ім'я для «${old}»:
+(зміниться всюди: розклад, відмітки, оплати, нотатки, кабінет учня й батьків)`, old) || '').trim().replace(/\s+/g, ' ');
+    if (!nw || nw === old) return;
+    const er = nameErr(nw, old);
+    if (er) return toast(er);
+    toast(`Перейменовую ${old} → ${nw}…`);
+    return renameStudent(old, nw).then(() => toast(`✅ Тепер це «${nw}»`), err => toast(errText(err)));
+  }
   const rs = e.target.closest('[data-restore]');
   if (rs) return restoreStudent(rs.dataset.restore).catch(err => toast(errText(err)));
   const pu = e.target.closest('[data-purge]');
