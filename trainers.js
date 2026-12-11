@@ -156,7 +156,7 @@
       const onDown = e => {
         if (g.done || !e.isTrusted || e.button > 0) return; // лише справжні кліки, не скрипти
         e.preventDefault();
-        const r = field.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, t = e.target.closest('.ms-t');
+        const r = field.getBoundingClientRect(), k = zk(field), x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k, t = e.target.closest('.ms-t');
         const fx = document.createElement('i'); fx.className = 'ms-splat' + (t ? ' hit' : '') + ' fx-' + SEASON;
         fx.style.left = x + 'px'; fx.style.top = y + 'px'; field.appendChild(fx); setTimeout(() => fx.remove(), 450);
         if (t && !t.classList.contains('gone')) {
@@ -175,6 +175,9 @@
       g.run(g.end); spawn();
     },
   };
+
+  // html { zoom } на великих екранах: курсор у пікселях екрана, а left/translate — у CSS-пікселях
+  const zk = el => el.getBoundingClientRect().width / el.offsetWidth || 1;
 
   // ---------- 🖱 Перетягування (сезонна тема) ----------
   const tDrag = {
@@ -196,25 +199,25 @@
         const W = field.clientWidth;
         el.style.left = (40 + rnd(Math.max(1, W - 140))) + 'px'; el.style.top = (24 + rnd(Math.max(1, field.clientHeight * .35))) + 'px';
         field.appendChild(el);
-        let sx = 0, sy = 0, drag = false;
+        let sx = 0, sy = 0, k = 1, drag = false;
         el.addEventListener('pointerdown', ev => {
           if (g.done || !ev.isTrusted || ev.button > 0) return;
-          ev.preventDefault(); drag = true; sx = ev.clientX; sy = ev.clientY; el.setPointerCapture(ev.pointerId); el.classList.add('drag');
+          ev.preventDefault(); drag = true; k = zk(field); sx = ev.clientX; sy = ev.clientY; el.setPointerCapture(ev.pointerId); el.classList.add('drag');
         });
-        el.addEventListener('pointermove', ev => { if (drag) el.style.transform = `translate(${ev.clientX - sx}px, ${ev.clientY - sy}px) scale(1.15)`; });
+        el.addEventListener('pointermove', ev => { if (drag) el.style.transform = `translate(${(ev.clientX - sx) / k}px, ${(ev.clientY - sy) / k}px) scale(1.15)`; });
         el.addEventListener('pointerup', ev => {
           if (!drag) return; drag = false; el.classList.remove('drag');
           const bin = [...binsEl.children].find(b => { const r = b.getBoundingClientRect(); return ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom; });
           const fr = field.getBoundingClientRect();
           if (!bin) { el.style.transform = ''; return; }
           if (+bin.dataset.bin === el._bin) {
-            st.ok++; pop(field, ev.clientX - fr.left, ev.clientY - fr.top, '+1', 'up');
+            st.ok++; pop(field, (ev.clientX - fr.left) / k, (ev.clientY - fr.top) / k, '+1', 'up');
             bin.classList.add('yes'); setTimeout(() => bin.classList.remove('yes'), 300);
             el.remove();
             if (st.ok % 6 === 0) { order = shuffle(order); drawBins(); }
             item();
           } else {
-            st.bad++; pop(field, ev.clientX - fr.left, ev.clientY - fr.top, '−1', 'down'); shake(bin); el.style.transform = '';
+            st.bad++; pop(field, (ev.clientX - fr.left) / k, (ev.clientY - fr.top) / k, '−1', 'down'); shake(bin); el.style.transform = '';
           }
           g.set('s', st.ok - st.bad > 0 ? st.ok - st.bad : 0); g.set('a', acc() + '%');
         });
