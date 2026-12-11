@@ -3687,14 +3687,29 @@ $('#rateForm').onsubmit = e => {
   $('#rateDlg').close();
 };
 
+// Коментар можна дописати/змінити годину після оцінки (те саме перевіряють правила бази)
+const COMMENT_MS = 3600e3;
+const commentable = () => Object.entries(meRatings).map(([id, x]) => ({ ...x, id }))
+  .filter(x => Date.now() - ms(x.created) < COMMENT_MS).sort((a, b) => ms(b.created) - ms(a.created))[0];
 function renderRate() {
   const box = $('#rateBox'), x = rateCandidate();
   const must = meRatingsReady && !isTeacher ? mustRate() : null;
   if (must && !document.querySelector('dialog[open]')) askRating(must, true, true);
   else if (x && meRatingsReady && !isTeacher && !document.querySelector('dialog[open]')) askRating(x);
-  const key = x ? rkey(x) : '';
+  const cm = x || isTeacher ? null : commentable();
+  const key = x ? rkey(x) : cm ? 'c:' + cm.id : '';
   if (box.dataset.id === key) return;
   box.dataset.id = key;
+  clearTimeout(renderRate.t);
+  if (cm) { // зірки вже є — годину можна дописати чи змінити коментар
+    renderRate.t = setTimeout(renderRate, ms(cm.created) + COMMENT_MS - Date.now() + 1000);
+    box.hidden = false;
+    box.innerHTML = `<p class="label">✍️ Додай коментар до уроку ${longDate(cm.date)} <span class="rated">${'★'.repeat(cm.stars)}</span></p>
+      <p class="muted small">Можна до ${new Date(ms(cm.created) + COMMENT_MS).toLocaleTimeString('uk', { hour: '2-digit', minute: '2-digit' })}, потім коментар закриється</p>
+      <div class="rate-more"><p class="rate-xp"${cm.stars === 5 ? '' : ' hidden'}>${XP_TIP}</p><textarea id="cmText" maxlength="300" rows="2" placeholder="Що сподобалось або що покращити" aria-label="Коментар">${esc(cm.comment || '')}</textarea><button class="btn sm" id="cmSend" data-id="${esc(cm.id)}">Зберегти</button></div>`;
+    xpCount(box.querySelector('.rate-xp'), cm.comment || '');
+    return;
+  }
   box.dataset.d = x ? x.date : '';
   box.dataset.v = '';
   box.hidden = !x;
@@ -3709,9 +3724,17 @@ document.addEventListener('click', e => {
   const x = (me.history || []).find(h => rkey(h) === b.dataset.rate);
   if (x) askRating(x, true);
 });
-$('#rateBox').addEventListener('input', e => { if (e.target.id === 'rateText') xpCount($('#rateBox .rate-xp'), e.target.value); });
+$('#rateBox').addEventListener('input', e => { if (e.target.id === 'rateText' || e.target.id === 'cmText') xpCount($('#rateBox .rate-xp'), e.target.value); });
 $('#rateBox').onclick = e => {
-  const box = $('#rateBox'), st = e.target.closest('[data-star]');
+  const box = $('#rateBox'), st = e.target.closest('[data-star]'), cs = e.target.closest('#cmSend');
+  if (cs && token && F) {
+    const id = cs.dataset.id, comment = $('#cmText').value.trim().slice(0, 300), r = meRatings[id], xpNow = nextReviewXp(), was = r && revOk(r);
+    cs.disabled = true;
+    run(F.updateDoc(F.doc(db, 'public', token, 'ratings', id), { comment })
+      .then(() => toast(r && !was && revOk({ stars: r.stars, comment }) ? `🎉 +${xpNow} XP за відгук! Дякую 💙` : 'Коментар збережено 💙'))
+      .finally(() => { cs.disabled = false; }));
+    return;
+  }
   if (st) {
     box.dataset.v = st.dataset.star;
     box.querySelectorAll('[data-star]').forEach(b => b.classList.toggle('on', +b.dataset.star <= +st.dataset.star));

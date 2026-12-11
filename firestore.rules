@@ -162,6 +162,11 @@ service cloud.firestore {
           && request.resource.data.stars is int && request.resource.data.stars >= 1 && request.resource.data.stars <= 5
           && request.resource.data.comment is string && request.resource.data.comment.size() <= 300
           && request.resource.data.created == request.time;
+        // коментар можна дописати чи змінити лише впродовж години після оцінки
+        allow update: if exists(/databases/$(db)/documents/public/$(token))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comment'])
+          && request.resource.data.comment is string && request.resource.data.comment.size() <= 300
+          && request.time < resource.data.created + duration.value(1, 'h');
         allow delete: if isTeacher();
       }
       // Push-нагадування: браузер учня зберігає свій токен FCM; читає лише викладач (і Apps Script від його імені)
