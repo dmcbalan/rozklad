@@ -2067,3 +2067,8 @@ body.parent-mode {
 @keyframes msPop { to { transform: translate(-50%, -190%); opacity: 0; } }
 .ms-arena.oops { animation: msOops .3s; }
 @keyframes msOops { 25% { box-shadow: inset 0 0 0 4px #E5364F; } 50% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+/* 🖥 Тренажери на телефоні: пропонуємо компʼютер */
+.tr-pc { text-align: center; padding: 28px 20px; border-radius: 22px; border: 1px dashed var(--line); background: linear-gradient(160deg, color-mix(in srgb, var(--acc) 10%, var(--surf)), var(--surf)); }
+.tr-pc > span { display: inline-grid; place-items: center; width: 72px; height: 72px; border-radius: 22px; font-size: 40px; background: var(--surf2); }
+.tr-pc h3 { margin: 12px 0 8px; } .tr-pc p { margin: 0 auto 10px; max-width: 34em; }

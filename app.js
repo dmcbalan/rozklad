@@ -877,7 +877,7 @@ function renderTyTeaser() {
   const b = $('#tyTeaser'), d = typDay(), ty = !!meTyp[d], ms = !!meMs[d], done = ty && ms;
   if (!b) return;
   b.classList.toggle('done', done);
-  b.innerHTML = `<span>🎯</span><span><b>${done ? 'Тренажери: сьогоднішні призи отримано ✅' : `Тренажери — щодня XP`}</b><small>${ty ? '✅' : '⌨️'} друк ${TYP_MIN}+ зн/хв +${TYP_XP} XP · ${ms ? '✅' : '❄️'} сніжки ${MS_MIN}+ очок +${MS_XP} XP</small></span><i>›</i>`;
+  b.innerHTML = `<span>🎯</span><span><b>${done ? 'Тренажери: сьогоднішні призи отримано ✅' : `Тренажери — щодня XP`}</b><small>${ty ? '✅' : '⌨️'} друк ${TYP_MIN}+ зн/хв +${TYP_XP} XP · ${ms ? '✅' : '❄️'} сніжки ${MS_MIN}+ очок +${MS_XP} XP${window.trOnPc === false && !done ? ' · 💻 на компʼютері' : ''}</small></span><i>›</i>`;
 }
 function renderEgg() {
   const day = tzParts(BASE_TZ, Date.now()).date, old = $('#eggToday');

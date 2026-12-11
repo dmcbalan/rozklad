@@ -198,5 +198,19 @@
     setup();
   }
   window.typRefresh = []; // кабінет підвантажився — оновити екран призу
+  // Тренажери вчать клавіатуру й мишку — на телефоні без мишки це інша навичка (і легкий XP), тож учню пропонуємо ПК
+  window.trOnPc = matchMedia('(any-pointer: fine)').matches;
+  const meTab = document.querySelector('#tab-me-typing');
+  if (meTab && !window.trOnPc) {
+    meTab.innerHTML = `<div class="tr-pc"><span>💻</span><h3>Тренажери — на компʼютері</h3>
+      <p>Тут ми тренуємо справжню клавіатуру й мишку: друк наосліп і точні кліки. На телефоні це зовсім інша навичка, тому тренажери й призи (+XP) доступні на компʼютері чи ноутбуці.</p>
+      <p class="muted small">Відкрий своє посилання на кабінет на компʼютері — і вперед! ⌨️ ❄️</p>
+      <button type="button" class="btn" id="trCopy">📋 Скопіювати посилання на кабінет</button></div>`;
+    meTab.querySelector('#trCopy').onclick = e => {
+      const tok = typeof token !== 'undefined' && token, url = location.origin + location.pathname + (tok ? '?s=' + tok : '');
+      const done = () => { e.target.textContent = '✅ Скопійовано — надішли собі на компʼютер'; };
+      navigator.clipboard?.writeText(url).then(done, () => prompt('Скопіюй посилання:', url)) ?? prompt('Скопіюй посилання:', url);
+    };
+  }
   document.querySelectorAll('[data-typing]').forEach(mount);
 })();
