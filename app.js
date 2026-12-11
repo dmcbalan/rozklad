@@ -2560,7 +2560,9 @@ const clean = m => { const L = String(m).split('\\n'), o = []; for (let i = 0; i
 self.onmessage = async ({ data: { lang, code, input } }) => {
   const lines = String(input || '').split('\\n'); let li = 0;
   const out = s => postMessage({ t: 'out', s }), err = s => postMessage({ t: 'err', s });
-  const next = () => li < lines.length && !(li === lines.length - 1 && lines[li] === '') ? lines[li++] : null;
+  // поле «Ввід» закінчилось — відповідаємо простим Enter (порожній рядок); після 50 таких — EOFError, щоб не крутитись вічно
+  let auto = 0;
+  const next = () => li < lines.length && !(li === lines.length - 1 && lines[li] === '') ? lines[li++] : auto++ < 50 ? '' : null;
   try {
     if (lang === 'js') {
       const fmt = a => a.map(x => typeof x === 'string' ? x : (() => { try { return JSON.stringify(x); } catch (e) { return String(x); } })()).join(' ');
@@ -2609,7 +2611,7 @@ const ERR_HINT = {
   ReferenceError: 'Такої змінної чи функції немає. Перевір назву (великі й малі літери різні!) і чи оголошено її через let / const.',
   RangeError: 'Значення поза допустимими межами — часто це нескінченна рекурсія або неправильна довжина масиву.',
 };
-const ERR_MORE = [[/was never closed/, 'Не закрито дужку — додай закриваючу ) ] або }.'], [/unterminated string|EOL while scanning/, 'Не закрито лапки — текст має починатися й закінчуватися однаковими лапками.'],
+const ERR_MORE = [[/invalid literal for int\(\) with base 10: ''|could not convert string to float: ''/, 'Програма чекає число, а поле «⌨️ Ввід» порожнє — впиши туди значення (кожне з нового рядка).'], [/was never closed/, 'Не закрито дужку — додай закриваючу ) ] або }.'], [/unterminated string|EOL while scanning/, 'Не закрито лапки — текст має починатися й закінчуватися однаковими лапками.'],
   [/expected ':'/, 'Після if / for / while / def / else / elif потрібна двокрапка :'], [/unexpected indent/, 'Зайвий відступ на початку рядка — прибери пробіли.'],
   [/expected an indented block/, 'Після рядка з двокрапкою наступний рядок має бути зсунутий на 4 пробіли.'], [/can only concatenate str|unsupported operand/, 'Не можна додавати текст і число. Зроби str(число) або int(текст).'],
   [/is not a function/, 'Ти викликаєш як функцію те, що не є функцією — перевір назву й дужки.'], [/Cannot read propert/, 'Звертаєшся до властивості значення undefined або null — перевір, що змінна має значення.'],
@@ -2685,7 +2687,7 @@ function nbCodeEl(lang, code) {
   w.className = 'nb-code'; w.contentEditable = 'false'; w.dataset.lang = lang;
   w.innerHTML = `<div class="nb-code-h"><i></i><i></i><i></i><select aria-label="Мова коду">${Object.entries(NB_LANGS).map(([k, v]) => `<option value="${k}"${k === lang ? ' selected' : ''}>${v}</option>`).join('')}</select><button type="button" class="nb-run" title="Запустити код (Ctrl+Enter)">▶ Запустити</button><button type="button" class="nb-code-x" title="Видалити блок коду">✕</button></div>
     <div class="nb-code-b"><pre aria-hidden="true"></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Код" placeholder="Пиши код тут…"></textarea></div>
-    <div class="nb-io" hidden><span>⌨️ Ввід</span><textarea class="nb-in" rows="2" spellcheck="false" placeholder="Що вводиш у програму — кожне значення з нового рядка"></textarea></div>
+    <div class="nb-io" hidden><span>⌨️ Ввід</span><textarea class="nb-in" rows="2" spellcheck="false" placeholder="Що вводиш у програму — кожне значення з нового рядка. Порожньо = просто Enter"></textarea></div>
     <div class="nb-out" hidden><div class="nb-out-h"><span>Результат</span><b></b></div><pre></pre></div>`;
   w.querySelector('textarea').value = code;
   nbCodeSync(w);
