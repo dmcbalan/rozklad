@@ -2624,7 +2624,9 @@ const LUA_JS = 'https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.
 const RUN_WORKER = `
 let py = null;
 const clean = m => { const L = String(m).split('\\n'), o = []; for (let i = 0; i < L.length; i++) { if (/^\\s*File "\\/lib\\//.test(L[i])) { i++; continue; } if (/^\\s*[\\^~]+\\s*$/.test(L[i])) continue; o.push(L[i]); } return o.join('\\n').replace('Traceback (most recent call last):', 'Помилка:').trim(); };
-self.onmessage = async ({ data: { lang, code, input, answers, seed } }) => {
+self.onmessage = async ({ data: { lang, code, input, answers, seed, tur } }) => {
+  // 🐢 малюнок черепашки (команди записав наш turtle.py) — сторінці, навіть якщо програма впала чи чекає на input()
+  const turOut = () => { if (!tur || !py) return; try { const j = py.runPython("(lambda m: m._dump() if m is not None and hasattr(m, '_dump') else '')(__import__('sys').modules.get('turtle'))"); if (j) postMessage({ t: 'tur', d: j }); } catch (e) {} };
   const lines = String(input || '').split('\\n'), ans = answers || []; let li = 0, ai = 0, asked = false;
   const out = s => postMessage({ t: 'out', s }), err = s => postMessage({ t: 'err', s });
   // відповіді: спершу з поля «Ввід», далі введені під час роботи; закінчились — зупиняємось і питаємо учня (сторінка перезапустить з відповіддю)
@@ -2677,12 +2679,15 @@ self.onmessage = async ({ data: { lang, code, input, answers, seed } }) => {
       py.setStderr({ write: b => { err(dec.decode(b)); return b.length; } });
       py.setStdin({ stdin: () => { const v = next(); if (v != null) out(v + '\\n'); return v; } });
       postMessage({ t: 'ready' });
+      if (tur) { py.FS.mkdirTree('/tur'); py.FS.writeFile('/tur/turtle.py', tur); py.runPython("__import__('sys').path.insert(0, '/tur') if '/tur' not in __import__('sys').path else None; __import__('sys').modules.pop('turtle', None)"); }
       await py.loadPackagesFromImports(code);
       py.runPython('import random as _r\\n_r.seed(' + (seed >>> 0) + ')\\ndel _r');
       await py.runPythonAsync(code);
     }
+    turOut();
     postMessage(asked ? { t: 'ask' } : { t: 'done' });
   } catch (e) {
+    turOut();
     if (asked) return postMessage({ t: 'ask' });
     // деталі помилки розбирає сторінка (nbExplain): тип, рядок, пояснення
     postMessage({ t: 'exc', lang, name: String(e && e.name || ''), msg: lang === 'py' ? clean(e && e.message || e) : String(e && e.message || e), stack: String(e && e.stack || '') });
@@ -2804,6 +2809,227 @@ async function cppRun({ code, input, answers, seed }, emit) {
   if (r.errOut.trim()) emit({ t: 'err', s: r.errOut + '\n' });
   emit({ t: 'done' });
 }
+// 🐢 Черепашка: модуль turtle у воркері лише записує команди (лінії, заливки, точки, текст), а сторінка малює їх
+// анімовано — черепашка «бігає» по малюнку; якщо малюнок більший за вікно 800×600 — зменшуємо, центр (0, 0) лишається посередині
+function turDraw(w, json) {
+  let d;
+  try { d = JSON.parse(json); } catch { return; }
+  if (!d.ops.length && !d.ts.some(t => t[5])) return;
+  const box = w.querySelector('.nb-out');
+  let wrap = box.querySelector('.tur');
+  if (!wrap) { wrap = document.createElement('div'); wrap.className = 'tur'; wrap.innerHTML = '<canvas width="800" height="600" aria-label="Малюнок черепашки"></canvas>'; box.querySelector('.nb-out-h').after(wrap); }
+  w._turDrawn = true;
+  const cv = wrap.querySelector('canvas'), g = cv.getContext('2d'), W = 800, H = 600;
+  let mx = 0, my = 0;
+  const grow = (x, y) => { mx = Math.max(mx, Math.abs(x)); my = Math.max(my, Math.abs(y)); };
+  d.ops.forEach(o => { if (o[0] === 'l') { grow(o[1], o[2]); grow(o[3], o[4]); } else if (o[0] === 'd' || o[0] === 'w') grow(o[1], o[2]); else if (o[0] === 'f' && o[1]) for (let i = 0; i < o[1].length; i += 2) grow(o[1][i], o[1][i + 1]); });
+  const k = Math.min(1, (W / 2 - 12) / (mx || 1), (H / 2 - 12) / (my || 1));
+  const X = x => W / 2 + x * k, Y = y => H / 2 - y * k, col = c => String(c || 'black').replace(/\s+/g, '');
+  const layer = document.createElement('canvas'); layer.width = W; layer.height = H;
+  const L = layer.getContext('2d'), bg = d.ops.filter(o => o[0] === 'bg').pop();
+  L.fillStyle = '#FFFFFF'; L.fillRect(0, 0, W, H);
+  if (bg) { L.fillStyle = col(bg[1]); L.fillRect(0, 0, W, H); }
+  L.lineCap = L.lineJoin = 'round';
+  const op = o => {
+    if (o[0] === 'l') { L.strokeStyle = col(o[5]); L.lineWidth = Math.max(1, o[6] * k); L.beginPath(); L.moveTo(X(o[1]), Y(o[2])); L.lineTo(X(o[3]), Y(o[4])); L.stroke(); }
+    else if (o[0] === 'f' && o[1]) { L.fillStyle = col(o[2]); L.beginPath(); for (let i = 0; i < o[1].length; i += 2) L[i ? 'lineTo' : 'moveTo'](X(o[1][i]), Y(o[1][i + 1])); L.closePath(); L.fill(); }
+    else if (o[0] === 'd') { L.fillStyle = col(o[4]); L.beginPath(); L.arc(X(o[1]), Y(o[2]), Math.max(1, o[3] * k / 2), 0, Math.PI * 2); L.fill(); }
+    else if (o[0] === 'w') { L.fillStyle = col(o[4]); L.font = `${/bold/.test(o[8]) ? 'bold ' : ''}${/italic/.test(o[8]) ? 'italic ' : ''}${Math.max(6, (+o[5] || 8) * 1.33 * k)}px ${o[7] || 'Arial'}, sans-serif`; L.textAlign = ['left', 'center', 'right'].includes(o[6]) ? o[6] : 'left'; L.textBaseline = 'bottom'; L.fillText(o[3], X(o[1]), Y(o[2])); }
+  };
+  // черепашка — стрілка; ang у градусах «по-черепашачому» (0 — праворуч, проти годинникової)
+  const arrow = (x, y, ang, stroke, fill) => {
+    g.save(); g.translate(X(x), Y(y)); g.rotate(-ang * Math.PI / 180);
+    g.beginPath(); g.moveTo(11, 0); g.lineTo(-7, 7); g.lineTo(-3, 0); g.lineTo(-7, -7); g.closePath();
+    g.fillStyle = fill; g.fill(); g.lineWidth = 1.5; g.strokeStyle = stroke; g.stroke(); g.restore();
+  };
+  const ops = d.ops.filter(o => o[0] !== 'bg' && !(o[0] === 'f' && !o[1]));
+  const per = matchMedia('(prefers-reduced-motion: reduce)').matches ? ops.length || 1 : Math.max(1, Math.ceil(ops.length / 100));
+  let i = 0;
+  cancelAnimationFrame(w._turRaf);
+  const frame = () => {
+    for (let n = 0; n < per && i < ops.length; n++) op(ops[i++]);
+    g.clearRect(0, 0, W, H); g.drawImage(layer, 0, 0);
+    if (i < ops.length) {
+      const o = ops[i - 1];
+      if (o && o[0] === 'l') arrow(o[3], o[4], Math.atan2(o[4] - o[2], o[3] - o[1]) * 180 / Math.PI, '#333', col(o[5]));
+      w._turRaf = requestAnimationFrame(frame);
+    } else d.ts.forEach(t => { if (t[5]) arrow(t[0], t[1], t[2], col(t[3]), col(t[4])); });
+  };
+  frame();
+}
+// модуль turtle для Python у браузері: малює не сам, а записує команди для turDraw
+const TURTLE_PY = `import math, json
+_ops = []
+_turtles = []
+_default = None
+_mode = [1.0]
+
+def _col(c):
+    if isinstance(c, (tuple, list)) and len(c) == 3:
+        k = 255.0 if _mode[0] == 1.0 else 1.0
+        return '#%02x%02x%02x' % tuple(max(0, min(255, int(round(v * k)))) for v in c)
+    return str(c)
+
+def _args_col(a):
+    return _col(a[0]) if len(a) == 1 else _col(a)
+
+class Turtle:
+    def __init__(self, shape='classic', visible=True):
+        self._x = 0.0; self._y = 0.0; self._h = 0.0
+        self._down = True; self._pc = 'black'; self._fc = 'black'; self._w = 1
+        self._vis = visible; self._fill = None; self._fi = -1
+        _turtles.append(self)
+    def _move(self, nx, ny):
+        if self._down and len(_ops) < 200000:
+            _ops.append(['l', self._x, self._y, nx, ny, self._pc, self._w])
+        if self._fill is not None:
+            self._fill.append((nx, ny))
+        self._x, self._y = nx, ny
+    def forward(self, d):
+        a = math.radians(self._h)
+        self._move(self._x + d * math.cos(a), self._y + d * math.sin(a))
+    fd = forward
+    def back(self, d): self.forward(-d)
+    bk = backward = back
+    def left(self, a): self._h = (self._h + a) % 360
+    lt = left
+    def right(self, a): self._h = (self._h - a) % 360
+    rt = right
+    def goto(self, x, y=None):
+        if y is None: x, y = x
+        self._move(float(x), float(y))
+    setpos = setposition = goto
+    def setx(self, x): self.goto(x, self._y)
+    def sety(self, y): self.goto(self._x, y)
+    def setheading(self, a): self._h = a % 360
+    seth = setheading
+    def home(self): self.goto(0, 0); self._h = 0.0
+    def circle(self, radius, extent=None, steps=None):
+        if extent is None: extent = 360
+        if steps is None: steps = 1 + int(min(11 + abs(radius) / 6.0, 59.0) * abs(extent) / 360.0)
+        w = 1.0 * extent / steps; w2 = 0.5 * w
+        l = 2.0 * radius * math.sin(math.radians(w2))
+        if radius < 0: l, w, w2 = -l, -w, -w2
+        self.left(w2)
+        for _ in range(steps):
+            self.forward(l); self.left(w)
+        self.left(-w2)
+    def dot(self, size=None, *color):
+        if size is None: size = max(self._w + 4, 2 * self._w)
+        _ops.append(['d', self._x, self._y, size, _args_col(color) if color else self._pc])
+    def penup(self): self._down = False
+    pu = up = penup
+    def pendown(self): self._down = True
+    pd = down = pendown
+    def isdown(self): return self._down
+    def pensize(self, w=None):
+        if w is None: return self._w
+        self._w = w
+    width = pensize
+    def color(self, *a):
+        if not a: return (self._pc, self._fc)
+        if len(a) == 2: self._pc, self._fc = _col(a[0]), _col(a[1])
+        else: self._pc = self._fc = _args_col(a)
+    def pencolor(self, *a):
+        if not a: return self._pc
+        self._pc = _args_col(a)
+    def fillcolor(self, *a):
+        if not a: return self._fc
+        self._fc = _args_col(a)
+    def begin_fill(self):
+        self._fill = [(self._x, self._y)]
+        _ops.append(['f', None, self._fc]); self._fi = len(_ops) - 1
+    def end_fill(self):
+        if self._fill is not None and self._fi >= 0 and len(self._fill) > 2:
+            _ops[self._fi] = ['f', [v for p in self._fill for v in p], self._fc]
+        self._fill = None; self._fi = -1
+    def filling(self): return self._fill is not None
+    def write(self, arg, move=False, align='left', font=('Arial', 8, 'normal')):
+        f = list(font) + ['Arial', 8, 'normal'][len(font):]
+        _ops.append(['w', self._x, self._y, str(arg), self._pc, f[1], align, f[0], f[2]])
+    def position(self): return (self._x, self._y)
+    pos = position
+    def xcor(self): return self._x
+    def ycor(self): return self._y
+    def heading(self): return self._h
+    def distance(self, x, y=None):
+        if y is None: x, y = x
+        return math.hypot(x - self._x, y - self._y)
+    def towards(self, x, y=None):
+        if y is None: x, y = x
+        return math.degrees(math.atan2(y - self._y, x - self._x)) % 360
+    def hideturtle(self): self._vis = False
+    ht = hideturtle
+    def showturtle(self): self._vis = True
+    st = showturtle
+    def isvisible(self): return self._vis
+    def reset(self):
+        self._x = self._y = self._h = 0.0; self._down = True; self._pc = self._fc = 'black'; self._w = 1
+    def clear(self): pass
+    def speed(self, s=None): return 0
+    def shape(self, name=None): return 'classic'
+    def shapesize(self, *a, **k): pass
+    turtlesize = shapesize
+    def stamp(self): return 0
+    def tracer(self, *a, **k): pass
+    def getscreen(self): return _screen
+    def onclick(self, *a, **k): pass
+    def ondrag(self, *a, **k): pass
+
+Pen = RawTurtle = Turtle
+
+class _Screen:
+    def bgcolor(self, *a):
+        if a: _ops.append(['bg', _args_col(a)])
+    def colormode(self, m=None):
+        if m is None: return _mode[0]
+        _mode[0] = 255 if m == 255 else 1.0
+    def title(self, *a): pass
+    def setup(self, *a, **k): pass
+    def screensize(self, *a, **k): pass
+    def tracer(self, *a, **k): pass
+    def update(self): pass
+    def delay(self, *a): pass
+    def listen(self, *a): pass
+    def onkey(self, *a, **k): pass
+    onkeypress = onkeyrelease = onclick = onscreenclick = ontimer = onkey
+    def mainloop(self): pass
+    done = exitonclick = bye = mainloop
+    def clear(self): del _ops[:]
+    reset = clear
+    def turtles(self): return list(_turtles)
+    def window_width(self): return 800
+    def window_height(self): return 600
+
+_screen = _Screen()
+def Screen(): return _screen
+
+def _pen():
+    global _default
+    if _default is None: _default = Turtle()
+    return _default
+
+def _mk(n):
+    def f(*a, **k): return getattr(_pen(), n)(*a, **k)
+    f.__name__ = n
+    return f
+
+for _n in ['forward', 'fd', 'back', 'bk', 'backward', 'left', 'lt', 'right', 'rt', 'goto', 'setpos', 'setposition', 'setx', 'sety',
+           'setheading', 'seth', 'home', 'circle', 'dot', 'penup', 'pu', 'up', 'pendown', 'pd', 'down', 'isdown', 'pensize', 'width',
+           'color', 'pencolor', 'fillcolor', 'begin_fill', 'end_fill', 'filling', 'write', 'position', 'pos', 'xcor', 'ycor', 'heading',
+           'distance', 'towards', 'hideturtle', 'ht', 'showturtle', 'st', 'isvisible', 'reset', 'speed', 'shape', 'shapesize',
+           'turtlesize', 'stamp']:
+    globals()[_n] = _mk(_n)
+
+for _n in ['bgcolor', 'colormode', 'title', 'setup', 'screensize', 'tracer', 'update', 'delay', 'listen', 'onkey', 'onkeypress',
+           'onkeyrelease', 'onscreenclick', 'ontimer', 'mainloop', 'done', 'exitonclick', 'bye']:
+    globals()[_n] = getattr(_screen, _n)
+
+def clear(): _screen.clear()
+
+def _dump():
+    return json.dumps({'ops': _ops, 'ts': [[t._x, t._y, t._h, t._pc, t._fc, t._vis] for t in _turtles]})
+`;
 let runW = null, runBox = null, runT = 0;
 const RUN_LIMIT = 10000, RUN_MAX_OUT = 20000;
 function runSay(w, s, cls) {
@@ -2829,6 +3055,7 @@ function runCode(w, cont) {
   if (runBox) runStop(runBox, '⏹ Зупинено — запущено інший код');
   const box = w.querySelector('.nb-out');
   box.hidden = false; box.querySelector('pre').textContent = ''; box.querySelector('b').textContent = '';
+  box.querySelector('.tur')?.remove(); cancelAnimationFrame(w._turRaf); w._turDrawn = false;
   runBox = w; btn.dataset.busy = 1; btn.textContent = '⏹ Стоп';
   const limit = slow => { clearTimeout(runT); runT = setTimeout(() => runStop(w, slow ? '⏱ Компілятор не відповідає понад 25 с — спробуй ще раз' : '⏱ Програма працює понад 10 с — можливо, нескінченний цикл? Зупинено'), slow ? 25000 : RUN_LIMIT); };
   const t0 = performance.now();
@@ -2838,6 +3065,7 @@ function runCode(w, cont) {
     if (m.t === 'load') runSay(w, m.what === 'Lua' ? '⏳ Завантажую Lua (лише перший раз)…\n' : '⏳ Завантажую Python (лише перший раз, ~10 МБ)…\n', 'nb-o-info');
     else if (m.t === 'ready') { w.querySelector('.nb-o-info')?.remove(); limit(m.slow); if (m.slow) runSay(w, '⏳ Компілюю…\n', 'nb-o-info nb-o-comp'); }
     else if (m.t === 'out') runSay(w, m.s);
+    else if (m.t === 'tur') turDraw(w, m.d);
     else if (m.t === 'err') runSay(w, m.s, 'nb-o-err');
     else if (m.t === 'exc') {
       const x = nbExplain(m, w.querySelector('.nb-code-b textarea').value);
@@ -2861,13 +3089,14 @@ function runCode(w, cont) {
       a.scrollIntoView({ block: 'nearest' });
     }
     else if (m.t === 'done') {
-      if (!box.querySelector('pre').textContent.trim()) runSay(w, `(програма нічого не вивела — додай ${{ js: 'console.log()', cpp: 'cout <<' }[lang] || 'print()'})`, 'nb-o-info');
+      if (!box.querySelector('pre').textContent.trim() && !w._turDrawn) runSay(w, `(програма нічого не вивела — додай ${{ js: 'console.log()', cpp: 'cout <<' }[lang] || 'print()'})`, 'nb-o-info');
       box.querySelector('b').textContent = m.bad ? '✕ з помилкою' : `✓ готово · ${((performance.now() - t0) / 1000).toFixed(1)} с`;
       box.classList.toggle('bad', !!m.bad);
       runReset(w);
     }
   };
   const job = { lang, code: w.querySelector('.nb-code-b textarea').value, input: w.querySelector('.nb-in').value, answers: w._ans || [], seed: w._seed >>> 0 };
+  if (lang === 'py' && /\bturtle\b/.test(job.code)) job.tur = TURTLE_PY;
   if (lang === 'cpp') return cppRun(job, handle);
   if (!runW) runW = new Worker(URL.createObjectURL(new Blob([RUN_WORKER], { type: 'text/javascript' })));
   runW.onmessage = ({ data }) => handle(data);
@@ -3353,7 +3582,7 @@ $('#nbText').addEventListener('keydown', e => { // Ctrl+B / I / U — як у Wo
 // ---------- 🧩 Додатки: редактори коду (той самий блок, що в зошиті; код у public/{код}/apps/{мова}), палітра, посилання ----------
 let meApps = {}, meAppsReady = false;
 const APPS = [
-  { id: 'py', ic: '🐍', name: 'Python', bg: 'radial-gradient(circle at 100% 100%, #FFD43B, transparent 50%), linear-gradient(135deg, #234E7A, #3776AB 60%, #4B8BBE)', sub: 'Пиши й запускай код прямо тут — зберігається автоматично. Ctrl+Enter — запустити.',
+  { id: 'py', ic: '🐍', name: 'Python', bg: 'radial-gradient(circle at 100% 100%, #FFD43B, transparent 50%), linear-gradient(135deg, #234E7A, #3776AB 60%, #4B8BBE)', sub: 'Пиши й запускай код прямо тут — зберігається автоматично. Ctrl+Enter — запустити. Можна малювати черепашкою: import turtle 🐢',
     start: 'name = input("Як тебе звати? ")\nprint("Привіт,", name, "👋")\n\nfor i in range(1, 6):\n    print(i, "×", i, "=", i * i)\n' },
   { id: 'lua', ic: '🟦', name: 'Lua (Roblox)', bg: 'linear-gradient(135deg, #00A2FF, #0B1C3D)', sub: 'Мова Roblox: змінні, цикли, функції, таблиці. Працює x += 1, wait(), warn(). Об’єкти Roblox (game, workspace) — лише в самій Studio.',
     start: '-- Збираємо монети 🪙\nlocal coins = 0\nfor i = 1, 5 do\n    coins += 10\n    print("Монет:", coins)\nend\n\nlocal function greet(player)\n    return "Вітаю, " .. player .. "!"\nend\nprint(greet("Builder"))\n' },

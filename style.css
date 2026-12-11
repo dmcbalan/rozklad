@@ -2406,3 +2406,6 @@ body.student[data-skin="gold"] .ov-next { background-size: 250% 100% !important;
   background: repeating-conic-gradient(#E9ECF3 0 25%, #FFFFFF 0 50%) 0 0 / calc(200% / var(--n, 16)) calc(200% / var(--n, 16)); box-shadow: 0 0 0 1px var(--line), 0 18px 36px -24px rgba(0, 0, 0, .5); }
 .pix-act { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
 @media (max-width: 560px) { .pix-grp button { min-width: 36px; height: 36px; font-size: 16px; } .pix-cols { gap: 6px; } .pix-cols button, .pix-own { width: 28px; height: 28px; } }
+/* 🐢 Малюнок черепашки над текстовим виводом */
+.tur { padding: 10px 14px 6px; }
+.tur canvas { display: block; width: 100%; max-width: 640px; height: auto; aspect-ratio: 4 / 3; margin: 0 auto; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 14px 30px -22px rgba(0, 0, 0, .7); }
