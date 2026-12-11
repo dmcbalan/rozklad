@@ -3287,35 +3287,54 @@ $('#nbText').addEventListener('keydown', e => { // Ctrl+B / I / U — як у Wo
 // ---------- 🧩 Додатки: редактори коду (той самий блок, що в зошиті; код у public/{код}/apps/{мова}), палітра, посилання ----------
 let meApps = {}, meAppsReady = false;
 const APPS = [
-  { id: 'py', ic: '🐍', name: 'Python', bg: 'linear-gradient(135deg, #3776AB, #FFD43B)', sub: 'Пиши й запускай код прямо тут — зберігається автоматично. Ctrl+Enter — запустити.',
+  { id: 'py', ic: '🐍', name: 'Python', bg: 'radial-gradient(circle at 100% 100%, #FFD43B, transparent 50%), linear-gradient(135deg, #234E7A, #3776AB 60%, #4B8BBE)', sub: 'Пиши й запускай код прямо тут — зберігається автоматично. Ctrl+Enter — запустити.',
     start: 'name = input("Як тебе звати? ")\nprint("Привіт,", name, "👋")\n\nfor i in range(1, 6):\n    print(i, "×", i, "=", i * i)\n' },
   { id: 'lua', ic: '🟦', name: 'Lua (Roblox)', bg: 'linear-gradient(135deg, #00A2FF, #0B1C3D)', sub: 'Мова Roblox: змінні, цикли, функції, таблиці. Працює x += 1, wait(), warn(). Об’єкти Roblox (game, workspace) — лише в самій Studio.',
     start: '-- Збираємо монети 🪙\nlocal coins = 0\nfor i = 1, 5 do\n    coins += 10\n    print("Монет:", coins)\nend\n\nlocal function greet(player)\n    return "Вітаю, " .. player .. "!"\nend\nprint(greet("Builder"))\n' },
   { id: 'cpp', ic: '➕', name: 'C++', bg: 'linear-gradient(135deg, #00599C, #659AD2)', sub: 'Справжній компілятор GCC: string, vector, функції, класи. Компілюється за 1–3 с через інтернет.',
     start: '#include <iostream>\n#include <string>\nusing namespace std;\n\nint main() {\n    string name;\n    cout << "Як тебе звати? ";\n    cin >> name;\n    cout << "Привіт, " << name << "!" << endl;\n    for (int i = 1; i <= 5; i++)\n        cout << i << " x " << i << " = " << i * i << endl;\n    return 0;\n}\n' },
   { id: 'pal', ic: '🎨', name: 'Палітра', bg: 'linear-gradient(135deg, #FF6B6B, #FFD93D, #6BCB77, #4D96FF)', sub: 'Гармонійні кольори для сайту чи дизайну й перевірка, чи читається текст на фоні.' },
-  { id: 'links', ic: '🔗', name: 'Посилання', bg: 'linear-gradient(135deg, #9B5CFF, #E0408A)', sub: 'Програми й сервіси, з якими працюємо на уроках.' },
+  { id: 'links', ic: '🔗', name: 'Посилання на ресурси', bg: 'linear-gradient(135deg, #9B5CFF, #E0408A)', sub: 'Програми й сервіси, з якими працюємо на уроках.' },
 ];
-const appCur = () => { let k = ''; try { k = localStorage.getItem('rozklad-app') || ''; } catch {} return APPS.some(a => a.id === k) ? k : 'py'; };
+const APP_TAG = { py: 'Мова програмування', lua: 'Скрипти для Roblox', cpp: 'Компілятор GCC', pal: 'Кольори й контраст', links: 'Scratch, Figma, ШІ та інші' };
+let appOpen = '';
 function renderApps() {
   const box = $('#meApps');
   if (!me || !meAppsReady) return;
   if (!box.firstChild) {
-    box.innerHTML = `<div class="apps-pick" role="tablist">${APPS.map(a => `<button role="tab" data-app="${a.id}"><i style="background:${a.bg}">${a.ic}</i>${a.name}</button>`).join('')}</div>
+    box.innerHTML = `<div class="apps-home"><div class="apps-hello"><h3>🧩 Додатки</h3><p class="muted small">Натисни на додаток, щоб відкрити</p></div>
+        <div class="apps-grid">${APPS.map(a => `<button class="apps-tile" data-app="${a.id}" style="--bg:${a.bg}"><i>${a.ic}</i>${a.start ? '<em>&lt;/&gt; код</em>' : ''}<b>${a.name}</b><small>${APP_TAG[a.id]}</small></button>`).join('')}</div></div>
+      <div class="apps-run" hidden><button class="apps-back">← Усі додатки</button>
       <div class="apps-h"><span class="apps-ic"></span><div><h3></h3><p class="muted small"></p></div><span class="apps-st" id="appSt"></span></div>
       <div class="ed-bar" hidden><span>🎨 Тема</span>${ED_THEMES.map(([k, n]) => `<button class="ed-t ed-${k}" data-ed="${k}" title="${n}"><i></i>${n}</button>`).join('')}
         <span class="ed-fs"><span>Шрифт</span><button data-fs="-1" aria-label="Менший шрифт">A−</button><b id="edFs"></b><button data-fs="1" aria-label="Більший шрифт">A+</button></span></div>
-      <div class="apps-body"></div>`;
-    appShow(appCur());
+      <div class="apps-body"></div></div>
+      <div class="apps-splash" hidden aria-hidden="true"><i></i><b></b><span><s></s></span></div>`;
   }
   // код, змінений з іншого пристрою (якщо тут не редагують)
   box.querySelectorAll('.app-code').forEach(w => { const d = meApps[w.dataset.app], ta = w.querySelector('.nb-code-b textarea');
     if (d && !w._dirty && ta.value !== d.code) { ta.value = d.code; nbCodeSync(w); } });
 }
+// Запуск як у справжньому додатку: заставка з іконкою й смужкою завантаження, поки під нею готується редактор
+function appLaunch(id) {
+  const a = APPS.find(x => x.id === id), sp = $('#meApps .apps-splash');
+  if (!a || !sp.hidden) return;
+  sp.style.setProperty('--bg', a.bg); sp.querySelector('i').textContent = a.ic; sp.querySelector('b').textContent = a.name;
+  sp.hidden = false;
+  const fast = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setTimeout(() => {
+    appShow(id); window.scrollTo(0, $('#meApps').getBoundingClientRect().top + scrollY - 90);
+    sp.classList.add('out');
+    setTimeout(() => { sp.hidden = true; sp.classList.remove('out'); }, 350);
+  }, fast ? 150 : 1000);
+}
+function appHome() {
+  const box = $('#meApps'); appOpen = '';
+  box.querySelector('.apps-run').hidden = true; box.querySelector('.apps-home').hidden = false;
+}
 function appShow(id) {
   const box = $('#meApps'), a = APPS.find(x => x.id === id), body = box.querySelector('.apps-body'), code = !!a.start;
-  try { localStorage.setItem('rozklad-app', id); } catch {}
-  box.querySelectorAll('[data-app]').forEach(b => { b.classList.toggle('on', b.dataset.app === id); b.setAttribute('aria-selected', b.dataset.app === id); });
+  appOpen = id; box.querySelector('.apps-home').hidden = true; box.querySelector('.apps-run').hidden = false;
   const ic = box.querySelector('.apps-ic'); ic.textContent = a.ic; ic.style.background = a.bg;
   box.querySelector('.apps-h h3').textContent = a.name; box.querySelector('.apps-h p').textContent = a.sub; $('#appSt').textContent = '';
   box.querySelector('.ed-bar').hidden = !code;
@@ -3337,7 +3356,7 @@ function appSave(w) {
   w._t = setTimeout(() => {
     const code = w.querySelector('.nb-code-b textarea').value.slice(0, 100000);
     F.setDoc(F.doc(db, 'public', token, 'apps', id), { code, updated: F.serverTimestamp() })
-      .then(() => { w._dirty = false; if (appCur() === id) $('#appSt').textContent = '✓ збережено'; }, e => { $('#appSt').textContent = ''; toast(errText(e)); });
+      .then(() => { w._dirty = false; if (appOpen === id) $('#appSt').textContent = '✓ збережено'; }, e => { $('#appSt').textContent = ''; toast(errText(e)); });
   }, 900);
 }
 codeEvents($('#meApps'), () => appSave(document.activeElement));
@@ -3352,8 +3371,9 @@ function edApply() {
   $('#edFs').textContent = o.fs;
 }
 $('#meApps').addEventListener('click', e => {
-  const ap = e.target.closest('.apps-pick [data-app]');
-  if (ap) return appShow(ap.dataset.app);
+  const ap = e.target.closest('.apps-tile');
+  if (ap) return appLaunch(ap.dataset.app);
+  if (e.target.closest('.apps-back')) return appHome();
   const t = e.target.closest('[data-ed]'), f = e.target.closest('[data-fs]');
   if (t || f) {
     const o = edPref();
