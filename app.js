@@ -869,6 +869,7 @@ window.typPrize = {
 };
 function renderTyTeaser() {
   const b = $('#tyTeaser'), done = !!meTyp[typDay()];
+  if (b) b.classList.toggle("done", done);
   if (b) b.innerHTML = `<span>⌨️</span><span><b>${done ? 'Приз за друк сьогодні отримано ✅' : `Друкуй ${TYP_MIN}+ знаків за хвилину — +${TYP_XP} XP`}</b><small>${done ? 'Завтра — нова спроба 💪' : 'Щодня! «Друк» → «🏆 На приз» · українська, англійська чи російська'}</small></span><i>›</i>`;
 }
 function renderEgg() {
