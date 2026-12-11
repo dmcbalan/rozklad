@@ -2373,3 +2373,36 @@ body.student[data-skin="gold"] .ov-next { background-size: 250% 100% !important;
 .cv-tabs button.on { box-shadow: inset 0 0 0 2px var(--acc); }
 .cv-st { margin: 0 0 6px; font-size: 13px; color: var(--mute); } .cv-st.live { color: var(--ok); font-weight: 700; }
 .code-dlg .mc .nb-code-b pre { max-height: 65vh; font-size: 14px; }
+/* Плитки додатків на компʼютері: 7 штук — Python великий, останні дві широкі, тож ряди повні */
+@media (min-width: 561px) { .apps-tile:nth-last-child(-n+2):not(:first-child) { grid-column: span 2; } }
+/* 🌐 HTML і CSS: код ліворуч, сторінка праворуч (на телефоні — одне під одним) */
+.app-code[data-app="web"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.app-code[data-app="web"] > :not(.nb-code-b):not(.web-pv) { grid-column: 1 / -1; }
+.web-pv { display: flex; flex-direction: column; min-width: 0; border-left: 1px solid var(--e-ln); background: #fff; }
+.web-pv-h { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; font: 600 12px Onest, system-ui, sans-serif; color: #5B6488; background: #F1F3F9; border-bottom: 1px solid #E1E5F0; }
+.web-full { padding: 2px 8px; border: 0; border-radius: 7px; font-size: 15px; color: #3B4466; background: #fff; box-shadow: inset 0 0 0 1px #E1E5F0; cursor: pointer; }
+.web-pv iframe { flex: 1; width: 100%; min-height: 300px; border: 0; background: #fff; }
+@media (max-width: 760px) {
+  .app-code[data-app="web"] { grid-template-columns: minmax(0, 1fr); }
+  .app-code[data-app="web"] .nb-code-b pre { min-height: 40vh; }
+  .web-pv { border-left: 0; border-top: 1px solid var(--e-ln); } .web-pv iframe { height: 55vh; flex: none; }
+}
+/* 👾 Піксель-арт */
+.pix { display: grid; justify-items: center; gap: 12px; }
+.pix-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.pix-grp { display: inline-flex; gap: 3px; padding: 4px; border-radius: 14px; background: var(--surf); box-shadow: inset 0 0 0 1px var(--line); }
+.pix-grp button { min-width: 40px; height: 40px; padding: 0 6px; border: 0; border-radius: 10px; font: 700 18px Onest, system-ui, sans-serif; color: var(--ink); background: none; cursor: pointer; }
+.pix-grp button:hover { background: var(--surf2); }
+.pix-grp button.on { color: #fff; background: var(--acc); }
+.pix-n button { font-size: 13px; padding: 0 10px; }
+.pix-cols { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; max-width: 700px; }
+.pix-cols button, .pix-own { width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); cursor: pointer; transition: transform .15s; }
+.pix-cols button:hover { transform: scale(1.12); }
+.pix-cols button.on { transform: scale(1.12); box-shadow: 0 0 0 3px var(--surf), 0 0 0 5px var(--c), inset 0 0 0 1px rgba(0, 0, 0, .18); }
+.pix-own { position: relative; display: grid; place-items: center; overflow: hidden; background: conic-gradient(#F44336, #FFEB3B, #4CAF50, #00BCD4, #3F51B5, #E91E63, #F44336); }
+.pix-own input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.pix-own span { width: 14px; height: 14px; border-radius: 50%; font-size: 0; background: var(--c); box-shadow: 0 0 0 2px #fff; }
+.pix-cv { width: min(100%, 560px); height: auto; aspect-ratio: 1; border-radius: 16px; touch-action: none; cursor: crosshair; image-rendering: pixelated;
+  background: repeating-conic-gradient(#E9ECF3 0 25%, #FFFFFF 0 50%) 0 0 / calc(200% / var(--n, 16)) calc(200% / var(--n, 16)); box-shadow: 0 0 0 1px var(--line), 0 18px 36px -24px rgba(0, 0, 0, .5); }
+.pix-act { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+@media (max-width: 560px) { .pix-grp button { min-width: 36px; height: 36px; font-size: 16px; } .pix-cols { gap: 6px; } .pix-cols button, .pix-own { width: 28px; height: 28px; } }
