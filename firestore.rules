@@ -213,6 +213,19 @@ service cloud.firestore {
           && request.time < timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10])) + duration.value(2, 'd');
         allow delete: if isTeacher();
       }
+      // ❄️ Приз за сніжки (тренажер мишки): документ = дата (один на день), ≥ 30 очок і точність ≥ 70%
+      match /mouse/{day} {
+        allow read: if true;
+        allow create: if exists(/databases/$(db)/documents/public/$(token))
+          && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && request.resource.data.keys().hasOnly(['score', 'acc', 'created'])
+          && request.resource.data.score is int && request.resource.data.score >= 30 && request.resource.data.score <= 600
+          && request.resource.data.acc is int && request.resource.data.acc >= 70 && request.resource.data.acc <= 100
+          && request.resource.data.created == request.time
+          && request.time > timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10])) - duration.value(1, 'd')
+          && request.time < timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10])) + duration.value(2, 'd');
+        allow delete: if isTeacher();
+      }
       // 💛 Похвала від батьків (кабінет батьків знає код дитини): лише номер фрази й час
       match /praise/{id} {
         allow read: if true;
@@ -296,6 +309,7 @@ service cloud.firestore {
     match /{path=**}/presence/{id} { allow read: if isTeacher(); }
     match /{path=**}/eggs/{id} { allow read: if isTeacher(); }
     match /{path=**}/typ/{id} { allow read: if isTeacher(); }
+    match /{path=**}/mouse/{id} { allow read: if isTeacher(); }
     // Портфоліо: відкривається за власним кодом (не кодом кабінету), пише лише викладач
     match /portfolio/{pid} {
       allow get: if true;

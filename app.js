@@ -86,8 +86,11 @@ console.assert(levelOf(xpForLevel(5)).lvl === 5 && levelOf(xpForLevel(5) - 1).lv
 const RANKS = ['Новачок', 'Учень', 'Дослідник', 'Винахідник', 'Майстер', 'Експерт', 'Гуру', 'Легенда'];
 const rank = lvl => RANKS[Math.min(RANKS.length - 1, Math.floor((lvl - 1) / 2))];
 // ⌨️ Приз за друк (вкладка «Друк» → «На приз»): ≥ TYP_MIN зн/хв за повну хвилину → +TYP_XP, раз на день (public/{код}/typ/{дата})
-const TYP_XP = 25, TYP_MIN = 100;
+const TYP_XP = 15, TYP_MIN = 100;
 let meTyp = {}, meTypReady = false, typs = {};
+// ❄️ Приз за сніжки (тренажер мишки): ≥ MS_MIN очок з точністю ≥ MS_ACC% за повну хвилину → +MS_XP, раз на день (public/{код}/mouse/{дата})
+const MS_XP = 10, MS_MIN = 30, MS_ACC = 70;
+let meMs = {}, meMsReady = false, mss = {};
 const XP = { lesson: 10, hw: 15, medal: 5, review: 50, reviewNext: 15, prac: 30, exam: 60 }; // review — за перший текстовий відгук, reviewNext — за кожен наступний
 const REVIEW_CUT = '2026-12-05'; // відгуки до цієї дати лишаються по +50 (вже нараховані), з неї — +50 лише за перший
 const reviewXp = dates => dates.slice().sort().reduce((a, d, i) => a + (d < REVIEW_CUT || i === 0 ? XP.review : XP.reviewNext), 0);
@@ -132,10 +135,10 @@ const giftXp = (id, g) => id.startsWith('nik-') ? NIK[g.prize]?.xp || 0 : id.sta
 const giftItem = (id, g) => id.startsWith('nik-') ? NIK[g.prize]?.item : id.startsWith('video-') ? VIDEO_ITEM : null;
 console.assert(giftXp('nik-2026', { prize: 3 }) === 200 && giftXp('video-x', {}) === VIDEO_XP && giftItem('nik-2026', { prize: 5 }) === 'giftbag' && !giftXp('x', {}), 'gifts');
 // Рівень і всі медалі учня: відвідування, зараховані ДЗ, медалі від викладача, бонуси колеса й подарунків
-function growth({ present = 0, best = 0, manual = [], subsList = [], spinsList = [], certs = [], reviews = [], gifts = [], eggList = [], typList = [] }) { // reviews — дати зарахованих текстових відгуків
+function growth({ present = 0, best = 0, manual = [], subsList = [], spinsList = [], certs = [], reviews = [], gifts = [], eggList = [], typList = [], msList = [] }) { // reviews — дати зарахованих текстових відгуків
   const okSubs = subsList.filter(x => x.status === 'ok'), hwOk = okSubs.length;
   const workXp = okSubs.reduce((a, x) => a + (isWork(x.hw) ? (x.hw[0] === 'e' ? XP.exam : XP.prac) - XP.hw : 0), 0);
-  const bonus = workXp + spinsList.reduce((a, x) => a + (PRIZES[x.prize]?.xp || 0), 0) + gifts.reduce((a, [id, g]) => a + giftXp(id, g), 0) + eggList.reduce((a, x) => a + eggXp(x.token, x.id), 0) + typList.length * TYP_XP;
+  const bonus = workXp + spinsList.reduce((a, x) => a + (PRIZES[x.prize]?.xp || 0), 0) + gifts.reduce((a, [id, g]) => a + giftXp(id, g), 0) + eggList.reduce((a, x) => a + eggXp(x.token, x.id), 0) + typList.length * TYP_XP + msList.length * MS_XP;
   const xp = present * XP.lesson + hwOk * XP.hw + manual.length * XP.medal + bonus + reviewXp(reviews);
   const lv = levelOf(xp);
   const auto = autoBadges({ present, best, hwOk, lucky: spinsList.some(x => PRIZES[x.prize]?.lucky), certs: certs.length, lvl: lv.lvl });
@@ -856,21 +859,25 @@ const eggSvg = gold => `<svg viewBox="0 0 30 38" aria-hidden="true"><defs><radia
   <path d="M15 1C7 1 1 14 1 23a14 14 0 0 0 28 0C29 14 23 1 15 1Z" fill="url(#eg${gold ? 'g' : 'n'})" stroke="${gold ? '#C77800' : '#8A9BD8'}" stroke-width="1.2"/>
   <circle cx="10" cy="17" r="1.6" fill="${gold ? '#E08A00' : '#FF8FB1'}"/><circle cx="19" cy="24" r="2" fill="${gold ? '#E08A00' : '#7BD3C0'}"/><circle cx="12" cy="29" r="1.3" fill="${gold ? '#E08A00' : '#FFB020'}"/><circle cx="20" cy="13" r="1.2" fill="${gold ? '#E08A00' : '#9B8CFF'}"/></svg>`;
 const typDay = () => tzParts(BASE_TZ, Date.now()).date;
-window.typPrize = {
-  min: TYP_MIN, xp: TYP_XP,
-  state: () => !me || !token || !F || !meTypReady ? 'off' : meTyp[typDay()] ? 'done' : 'ready',
+// Щоденний приз тренажера: документ public/{код}/{col}/{дата}; оптимістично показуємо, при помилці відкочуємо
+const dailyPrize = (col, get, set, ready, extra) => ({
+  ...extra,
+  state: () => !me || !token || !F || !ready() ? 'off' : get()[typDay()] ? 'done' : 'ready',
   claim: r => {
     const day = typDay();
-    if (meTyp[day]) return Promise.resolve(false);
-    meTyp = { ...meTyp, [day]: { cpm: r.cpm } }; render();
-    return F.setDoc(F.doc(db, 'public', token, 'typ', day), { cpm: r.cpm, acc: r.acc, lang: r.lang, created: F.serverTimestamp() })
-      .then(() => true, err => { const { [day]: _, ...rest } = meTyp; meTyp = rest; render(); toast('Не вдалося зарахувати приз: ' + errText(err)); return false; });
+    if (get()[day]) return Promise.resolve(false);
+    set({ ...get(), [day]: r }); render();
+    return F.setDoc(F.doc(db, 'public', token, col, day), { ...r, created: F.serverTimestamp() })
+      .then(() => true, err => { const { [day]: _, ...rest } = get(); set(rest); render(); toast('Не вдалося зарахувати приз: ' + errText(err)); return false; });
   },
-};
+});
+window.typPrize = dailyPrize('typ', () => meTyp, v => meTyp = v, () => meTypReady, { min: TYP_MIN, xp: TYP_XP });
+window.msPrize = dailyPrize('mouse', () => meMs, v => meMs = v, () => meMsReady, { min: MS_MIN, acc: MS_ACC, xp: MS_XP });
 function renderTyTeaser() {
-  const b = $('#tyTeaser'), done = !!meTyp[typDay()];
-  if (b) b.classList.toggle("done", done);
-  if (b) b.innerHTML = `<span>⌨️</span><span><b>${done ? 'Приз за друк сьогодні отримано ✅' : `Друкуй ${TYP_MIN}+ знаків за хвилину — +${TYP_XP} XP`}</b><small>${done ? 'Завтра — нова спроба 💪' : 'Щодня! «Друк» → «🏆 На приз» · українська, англійська чи російська'}</small></span><i>›</i>`;
+  const b = $('#tyTeaser'), d = typDay(), ty = !!meTyp[d], ms = !!meMs[d], done = ty && ms;
+  if (!b) return;
+  b.classList.toggle('done', done);
+  b.innerHTML = `<span>🎯</span><span><b>${done ? 'Тренажери: сьогоднішні призи отримано ✅' : `Тренажери — щодня XP`}</b><small>${ty ? '✅' : '⌨️'} друк ${TYP_MIN}+ зн/хв +${TYP_XP} XP · ${ms ? '✅' : '❄️'} сніжки ${MS_MIN}+ очок +${MS_XP} XP</small></span><i>›</i>`;
 }
 function renderEgg() {
   const day = tzParts(BASE_TZ, Date.now()).date, old = $('#eggToday');
@@ -2044,13 +2051,13 @@ setInterval(render, 30_000); // оновлює підсвітку поточно
 // Зараховані відгуки: 5★ з текстом від REVIEW_MIN символів, якщо викладач не сховав їх з сайту
 const goodReviews = list => list.filter(x => revOk(x) && !reviewsPub?.[revId(x)]?.hidden).map(x => x.date || ''); // дати — для reviewXp
 const myGrowth = () => growth({ present: me.present || 0, best: me.best || 0, manual: (me.badges || []).filter(isManual),
-  subsList: Object.values(meSubs), spinsList: Object.values(meSpins), certs: me.certs || [], gifts: Object.entries(meGifts), eggList: Object.keys(meEggs).map(id => ({ id, token })), typList: Object.keys(meTyp),
+  subsList: Object.values(meSubs), spinsList: Object.values(meSpins), certs: me.certs || [], gifts: Object.entries(meGifts), eggList: Object.keys(meEggs).map(id => ({ id, token })), typList: Object.keys(meTyp), msList: Object.keys(meMs),
   reviews: goodReviews(Object.entries(meRatings).map(([id, x]) => ({ ...x, id, token }))) });
 function growthOf(n, recs) {
   const st = students[n] || {}, tok = st.token, pr = progress(recs[n] || []);
   return growth({ present: pr.present, best: pr.best, manual: st.badges || [], certs: st.certs || [],
     subsList: tok ? Object.values(subs).filter(x => x.token === tok) : [], spinsList: tok ? Object.values(spins).filter(x => x.token === tok) : [],
-    gifts: tok ? Object.values(gifts).filter(x => x.token === tok).map(x => [x.id, x]) : [], eggList: tok ? Object.values(eggs).filter(x => x.token === tok) : [], typList: tok ? Object.values(typs).filter(x => x.token === tok) : [],
+    gifts: tok ? Object.values(gifts).filter(x => x.token === tok).map(x => [x.id, x]) : [], eggList: tok ? Object.values(eggs).filter(x => x.token === tok) : [], typList: tok ? Object.values(typs).filter(x => x.token === tok) : [], msList: tok ? Object.values(mss).filter(x => x.token === tok) : [],
     reviews: tok ? goodReviews(Object.values(ratings).filter(x => x.token === tok)) : [] });
 }
 const lvlHtml = g => `<div class="lvl"><b>${g.lvl}</b><div><span><b>${rank(g.lvl)}</b> · ${g.xp} XP</span>
@@ -2222,7 +2229,7 @@ function renderAwards(g) {
   $('#meLevel').innerHTML = `${me.pid ? `<div class="folio-link"><span>🌐</span><div><b>Моє портфоліо</b><small class="muted">Сторінка з твоїми роботами, медалями й сертифікатами — покажи рідним</small></div>
       <a class="ghost link-btn" href="${esc(folioUrl(me.pid))}" target="_blank" rel="noopener">Відкрити</a><button class="btn sm" data-sharefolio>Поділитися</button></div>` : ''}
     <div class="lvl-card"><span class="av-face">${avatarSvg(meAv(), g.lvl, 72)}</span>${lvlHtml(g)}</div>
-    <p class="muted small">XP: урок +${XP.lesson} · зараховане ДЗ +${XP.hw} · медаль від викладача +${XP.medal} · відгук про урок на 5★ +${XP.review} (перший), далі +${XP.reviewNext} · друк ${TYP_MIN}+ зн/хв +${TYP_XP} (раз на день) · бонуси колеса</p>
+    <p class="muted small">XP: урок +${XP.lesson} · зараховане ДЗ +${XP.hw} · медаль від викладача +${XP.medal} · відгук про урок на 5★ +${XP.review} (перший), далі +${XP.reviewNext} · тренажери: друк +${TYP_XP}, сніжки +${MS_XP} (раз на день) · бонуси колеса</p>
     ${certs.length ? `<p class="label lbl-gap">🎓 Сертифікати</p><div class="certs">${certs.map((c, i) => `<button class="cert-card" data-showcert="${i}"><b>«${esc(c.course)}»</b><small>${longDate(c.date)} · відкрити</small></button>`).join('')}</div>` : ''}`;
   const have = new Set(g.medals), cats = [...new Set(MEDALS.map(m => m[3]))];
   $('#meMedals').innerHTML = `<p class="label lbl-gap">🏅 Колекція медалей · ${MEDALS.filter(m => have.has(`${m[0]} ${m[1]}`)).length} з ${MEDALS.length}</p>
@@ -4638,6 +4645,7 @@ if (!configured) {
       mine('gifts', m => meGifts = m);
       mine('eggs', m => { meEggs = m; meEggsReady = true; });
       mine('typ', m => { meTyp = m; meTypReady = true; window.typRefresh?.forEach(f => f()); });
+      mine('mouse', m => { meMs = m; meMsReady = true; window.typRefresh?.forEach(f => f()); });
       mine('vids', m => meVids = m);
       mine('notebook', m => { meNotebook = m; meNotebookReady = true; });
       mine('praise', m => mePraise = m);
@@ -4689,7 +4697,7 @@ if (!configured) {
             F.onSnapshot(F.collectionGroup(db, 'photos'), s => {
               photos = {}; s.forEach(d => photos[d.id] = { ...d.data(), token: d.ref.parent.parent.id }); render();
             }, e => toast(e.message)),
-            ...['subs', 'spins', 'avatar', 'ratings', 'presence', 'gifts', 'vids', 'eggs', 'typ'].map(name => F.onSnapshot(F.collectionGroup(db, name), s => {
+            ...['subs', 'spins', 'avatar', 'ratings', 'presence', 'gifts', 'vids', 'eggs', 'typ', 'mouse'].map(name => F.onSnapshot(F.collectionGroup(db, name), s => {
               const m = {};
               s.forEach(d => m[d.id + '@' + d.ref.parent.parent.id] = { ...d.data({ serverTimestamps: 'estimate' }), id: d.id, token: d.ref.parent.parent.id, root: d.ref.parent.parent.parent.id });
               if (name === 'subs') subs = m;
@@ -4697,6 +4705,7 @@ if (!configured) {
               if (name === 'gifts') gifts = m;
               if (name === 'eggs') eggs = m;
               if (name === 'typ') typs = m;
+              if (name === 'mouse') mss = m;
               if (name === 'vids') vids = m;
               if (name === 'presence') presence = Object.fromEntries(Object.values(m).filter(x => x.id === 'me').map(x => [(x.root === 'parents' ? 'g:' : '') + x.token, ms(x.at)]));
               if (name === 'ratings') ratings = Object.fromEntries(Object.entries(m).map(([k, x]) => [k, { ...x, date: x.date || x.id }]));
