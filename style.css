@@ -2199,3 +2199,10 @@ body.student[data-skin="gold"] .ov-next { background-size: 250% 100% !important;
 @media (max-width: 760px) { .nb-code-b pre, .nb-code-b textarea { padding-left: calc(10px + 2.6em); } .nb-code-b pre { background: linear-gradient(90deg, #161A28 calc(2px + 2.6em), transparent 0); } .nb-code-b .ln::before { left: calc(-2.6em - 6px); } }
 .nb-o-src { display: block; margin: 2px 0; padding: 4px 8px; border-radius: 6px; color: #FFD9DE; background: rgba(255, 92, 115, .12); }
 .nb-o-hint { display: block; margin-top: 4px; padding: 6px 10px; border-radius: 8px; color: #FFE7A8; background: rgba(255, 203, 107, .1); font-family: Onest, system-ui, sans-serif; }
+/* Відповідь на input() прямо в результаті */
+.nb-ask { display: flex; gap: 6px; padding: 0 14px 12px; }
+.nb-ask input { flex: 1; min-width: 0; padding: 8px 12px; border: 0; border-radius: 10px; font: inherit; font-size: 14px; color: #FFE7A8; background: #1B2033; box-shadow: inset 0 0 0 2px #FFCB6B; caret-color: #FFCB6B; animation: askPulse 1.6s ease-in-out infinite; }
+.nb-ask input:focus { outline: 0; animation: none; }
+.nb-ask input::placeholder { color: #8A7A55; }
+.nb-ask-b { padding: 0 14px; border: 0; border-radius: 10px; font-weight: 700; color: #1B1F2E; background: #FFCB6B; cursor: pointer; }
+@keyframes askPulse { 50% { box-shadow: inset 0 0 0 2px #FFCB6B, 0 0 0 4px rgba(255, 203, 107, .25); } }

@@ -2557,17 +2557,19 @@ const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
 const RUN_WORKER = `
 let py = null;
 const clean = m => { const L = String(m).split('\\n'), o = []; for (let i = 0; i < L.length; i++) { if (/^\\s*File "\\/lib\\//.test(L[i])) { i++; continue; } if (/^\\s*[\\^~]+\\s*$/.test(L[i])) continue; o.push(L[i]); } return o.join('\\n').replace('Traceback (most recent call last):', 'Помилка:').trim(); };
-self.onmessage = async ({ data: { lang, code, input } }) => {
-  const lines = String(input || '').split('\\n'); let li = 0;
+self.onmessage = async ({ data: { lang, code, input, answers, seed } }) => {
+  const lines = String(input || '').split('\\n'), ans = answers || []; let li = 0, ai = 0, asked = false;
   const out = s => postMessage({ t: 'out', s }), err = s => postMessage({ t: 'err', s });
-  // поле «Ввід» закінчилось — відповідаємо простим Enter (порожній рядок); після 50 таких — EOFError, щоб не крутитись вічно
-  let auto = 0;
-  const next = () => li < lines.length && !(li === lines.length - 1 && lines[li] === '') ? lines[li++] : auto++ < 50 ? '' : null;
+  // відповіді: спершу з поля «Ввід», далі введені під час роботи; закінчились — зупиняємось і питаємо учня (сторінка перезапустить з відповіддю)
+  const next = () => { if (li < lines.length && !(li === lines.length - 1 && lines[li] === '')) return lines[li++]; if (ai < ans.length) return ans[ai++]; asked = true; return null; };
+  // однаковий seed → після перезапуску random дає ті самі числа
+  let sd = seed >>> 0;
+  Math.random = () => { sd = (sd + 0x6D2B79F5) >>> 0; let t = sd; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   try {
     if (lang === 'js') {
       const fmt = a => a.map(x => typeof x === 'string' ? x : (() => { try { return JSON.stringify(x); } catch (e) { return String(x); } })()).join(' ');
       const con = { log: (...a) => out(fmt(a) + '\\n'), info: (...a) => out(fmt(a) + '\\n'), warn: (...a) => out(fmt(a) + '\\n'), error: (...a) => err(fmt(a) + '\\n') };
-      const prompt = q => { if (q) out(String(q) + ' '); const v = next(); out((v == null ? '' : v) + '\\n'); return v; };
+      const prompt = q => { if (q) out(String(q) + ' '); const v = next(); if (v == null) throw new Error('ask'); out(v + '\\n'); return v; };
       postMessage({ t: 'ready' });
       await (new Function('console', 'prompt', 'alert', '"use strict"; return (async () => {\\n' + code + '\\n})()'))(con, prompt, x => out(String(x) + '\\n'));
     } else {
@@ -2582,10 +2584,12 @@ self.onmessage = async ({ data: { lang, code, input } }) => {
       py.setStdin({ stdin: () => { const v = next(); if (v != null) out(v + '\\n'); return v; } });
       postMessage({ t: 'ready' });
       await py.loadPackagesFromImports(code);
+      py.runPython('import random as _r\\n_r.seed(' + (seed >>> 0) + ')\\ndel _r');
       await py.runPythonAsync(code);
     }
-    postMessage({ t: 'done' });
+    postMessage(asked ? { t: 'ask' } : { t: 'done' });
   } catch (e) {
+    if (asked) return postMessage({ t: 'ask' });
     // деталі помилки розбирає сторінка (nbExplain): тип, рядок, пояснення
     postMessage({ t: 'exc', lang, name: String(e && e.name || ''), msg: lang === 'py' ? clean(e && e.message || e) : String(e && e.message || e), stack: String(e && e.stack || '') });
     postMessage({ t: 'done', bad: true });
@@ -2611,7 +2615,7 @@ const ERR_HINT = {
   ReferenceError: 'Такої змінної чи функції немає. Перевір назву (великі й малі літери різні!) і чи оголошено її через let / const.',
   RangeError: 'Значення поза допустимими межами — часто це нескінченна рекурсія або неправильна довжина масиву.',
 };
-const ERR_MORE = [[/invalid literal for int\(\) with base 10: ''|could not convert string to float: ''/, 'Програма чекає число, а поле «⌨️ Ввід» порожнє — впиши туди значення (кожне з нового рядка).'], [/was never closed/, 'Не закрито дужку — додай закриваючу ) ] або }.'], [/unterminated string|EOL while scanning/, 'Не закрито лапки — текст має починатися й закінчуватися однаковими лапками.'],
+const ERR_MORE = [[/invalid literal for int\(\) with base 10: ''|could not convert string to float: ''/, 'Програма чекала число, а відповідь порожня. Запусти ще раз і введи саме число.'], [/was never closed/, 'Не закрито дужку — додай закриваючу ) ] або }.'], [/unterminated string|EOL while scanning/, 'Не закрито лапки — текст має починатися й закінчуватися однаковими лапками.'],
   [/expected ':'/, 'Після if / for / while / def / else / elif потрібна двокрапка :'], [/unexpected indent/, 'Зайвий відступ на початку рядка — прибери пробіли.'],
   [/expected an indented block/, 'Після рядка з двокрапкою наступний рядок має бути зсунутий на 4 пробіли.'], [/can only concatenate str|unsupported operand/, 'Не можна додавати текст і число. Зроби str(число) або int(текст).'],
   [/is not a function/, 'Ти викликаєш як функцію те, що не є функцією — перевір назву й дужки.'], [/Cannot read propert/, 'Звертаєшся до властивості значення undefined або null — перевір, що змінна має значення.'],
@@ -2646,10 +2650,13 @@ function runSay(w, s, cls) {
 }
 function runReset(w, label = '▶ Запустити') { const b = w.querySelector('.nb-run'); b.textContent = label; delete b.dataset.busy; clearTimeout(runT); if (runBox === w) runBox = null; }
 function runStop(w, msg) { runW?.terminate(); runW = null; runSay(w, '\n' + msg + '\n', 'nb-o-err'); runReset(w); }
-function runCode(w) {
+// cont — перезапуск після відповіді на input(): ті самі відповіді й seed, тож вивід повторюється і програма йде далі
+function runCode(w, cont) {
   const lang = w.dataset.lang, btn = w.querySelector('.nb-run');
   if (!RUNNABLE[lang]) return;
   if (btn.dataset.busy) return runStop(w, '⏹ Зупинено');
+  w.querySelector('.nb-ask')?.remove();
+  if (!cont) { w._ans = []; w._seed = Math.random() * 4294967296 >>> 0; }
   if (runBox) runStop(runBox, '⏹ Зупинено — запущено інший код');
   const box = w.querySelector('.nb-out');
   box.hidden = false; box.querySelector('pre').textContent = ''; box.querySelector('b').textContent = '';
@@ -2671,6 +2678,18 @@ function runCode(w) {
       if (x.trace) runSay(w, '\nПовний шлях помилки:\n' + x.trace + '\n', 'nb-o-info');
       w.querySelectorAll('.nb-code-b .ln')[x.line - 1]?.classList.add('err');
     }
+    else if (m.t === 'ask') {
+      runReset(w);
+      box.querySelector('b').textContent = '⌨️ чекає відповіді';
+      box.classList.remove('bad');
+      const a = document.createElement('form');
+      a.className = 'nb-ask';
+      a.innerHTML = '<input aria-label="Відповідь програмі" placeholder="Введи відповідь і натисни Enter" autocomplete="off" spellcheck="false"><button class="nb-ask-b" title="Надіслати">↵</button>';
+      a.onsubmit = e => { e.preventDefault(); w._ans.push(a.firstChild.value); runCode(w, true); };
+      box.append(a);
+      a.firstChild.focus({ preventScroll: true });
+      a.scrollIntoView({ block: 'nearest' });
+    }
     else if (m.t === 'done') {
       if (!box.querySelector('pre').textContent.trim()) runSay(w, '(програма нічого не вивела — додай print())', 'nb-o-info');
       box.querySelector('b').textContent = m.bad ? '✕ з помилкою' : `✓ готово · ${((performance.now() - t0) / 1000).toFixed(1)} с`;
@@ -2678,7 +2697,7 @@ function runCode(w) {
       runReset(w);
     }
   };
-  runW.postMessage({ lang, code: w.querySelector('.nb-code-b textarea').value, input: w.querySelector('.nb-in').value });
+  runW.postMessage({ lang, code: w.querySelector('.nb-code-b textarea').value, input: w.querySelector('.nb-in').value, answers: w._ans || [], seed: w._seed >>> 0 });
 }
 // Блок коду в зошиті: острівець contenteditable=false з textarea поверх підсвіченого pre (pre задає висоту)
 const nbDefLang = () => { const c = me?.course || ''; return /c\+\+/i.test(c) ? 'cpp' : /c#|unity/i.test(c) ? 'cs' : /java(?!script)/i.test(c) ? 'java' : /javascript|\bjs\b/i.test(c) ? 'js' : /сайт|html|web|веб/i.test(c) ? 'html' : 'py'; };
@@ -2687,7 +2706,7 @@ function nbCodeEl(lang, code) {
   w.className = 'nb-code'; w.contentEditable = 'false'; w.dataset.lang = lang;
   w.innerHTML = `<div class="nb-code-h"><i></i><i></i><i></i><select aria-label="Мова коду">${Object.entries(NB_LANGS).map(([k, v]) => `<option value="${k}"${k === lang ? ' selected' : ''}>${v}</option>`).join('')}</select><button type="button" class="nb-run" title="Запустити код (Ctrl+Enter)">▶ Запустити</button><button type="button" class="nb-code-x" title="Видалити блок коду">✕</button></div>
     <div class="nb-code-b"><pre aria-hidden="true"></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Код" placeholder="Пиши код тут…"></textarea></div>
-    <div class="nb-io" hidden><span>⌨️ Ввід</span><textarea class="nb-in" rows="2" spellcheck="false" placeholder="Що вводиш у програму — кожне значення з нового рядка. Порожньо = просто Enter"></textarea></div>
+    <div class="nb-io" hidden><span>⌨️ Ввід</span><textarea class="nb-in" rows="2" spellcheck="false" placeholder="Необов'язково: відповіді наперед, кожна з нового рядка. Порожньо — програма спитає сама"></textarea></div>
     <div class="nb-out" hidden><div class="nb-out-h"><span>Результат</span><b></b></div><pre></pre></div>`;
   w.querySelector('textarea').value = code;
   nbCodeSync(w);
