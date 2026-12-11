@@ -2188,3 +2188,14 @@ body.student[data-skin="gold"] .ov-next { background-size: 250% 100% !important;
 .sk-neon { --a: #00A651; --b: #C000E0; --c: #5B1FE0; }
 .sk-aurora { --a: #10B48F; --b: #7044F0; --c: #E83FA8; }
 .sk-gold { --a: #8A5A00; --b: #D99A00; --c: #FFD23F; }
+
+/* Номери рядків у блоці коду: кожен рядок — .ln з лічильником; textarea має той самий відступ зліва, тож текст збігається */
+.nb-code-b pre, .nb-code-b textarea { padding-left: calc(16px + 2.6em); }
+.nb-code-b pre { counter-reset: ln; background: linear-gradient(90deg, #161A28 calc(6px + 2.6em), transparent 0); }
+.nb-code-b .ln { display: block; position: relative; min-height: 1.65em; }
+.nb-code-b .ln::before { counter-increment: ln; content: counter(ln); position: absolute; left: calc(-2.6em - 10px); width: 2.2em; text-align: right; color: #4E5679; font-weight: 400; }
+.nb-code-b .ln.err { background: rgba(255, 92, 115, .16); box-shadow: -3em 0 0 rgba(255, 92, 115, .16), inset 3px 0 0 #FF5C73; }
+.nb-code-b .ln.err::before { color: #FF8A98; font-weight: 700; }
+@media (max-width: 760px) { .nb-code-b pre, .nb-code-b textarea { padding-left: calc(10px + 2.6em); } .nb-code-b pre { background: linear-gradient(90deg, #161A28 calc(2px + 2.6em), transparent 0); } .nb-code-b .ln::before { left: calc(-2.6em - 6px); } }
+.nb-o-src { display: block; margin: 2px 0; padding: 4px 8px; border-radius: 6px; color: #FFD9DE; background: rgba(255, 92, 115, .12); }
+.nb-o-hint { display: block; margin-top: 4px; padding: 6px 10px; border-radius: 8px; color: #FFE7A8; background: rgba(255, 203, 107, .1); font-family: Onest, system-ui, sans-serif; }

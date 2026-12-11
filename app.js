@@ -2584,11 +2584,52 @@ self.onmessage = async ({ data: { lang, code, input } }) => {
     }
     postMessage({ t: 'done' });
   } catch (e) {
-    let m = clean(e && e.message || e);
-    if (/EOFError/.test(m)) m += '\\n💡 Програма чекає введення — допиши значення в поле «Ввід» (кожне з нового рядка)';
-    err(m + '\\n'); postMessage({ t: 'done', bad: true });
+    // деталі помилки розбирає сторінка (nbExplain): тип, рядок, пояснення
+    postMessage({ t: 'exc', lang, name: String(e && e.name || ''), msg: lang === 'py' ? clean(e && e.message || e) : String(e && e.message || e), stack: String(e && e.stack || '') });
+    postMessage({ t: 'done', bad: true });
   }
 };`;
+// Пояснення помилок українською: тип, рядок і підказка, як виправити
+const ERR_HINT = {
+  NameError: 'Python не знає такої назви. Перевір, чи немає помилки в слові (print, а не pirnt), чи створена змінна вище і чи текст узято в лапки.',
+  SyntaxError: 'Код записано не за правилами мови. Перевір дужки, лапки й коми; у Python — двокрапку після if / for / while / def / else.',
+  IndentationError: 'Неправильний відступ. Код усередині if / for / def зсувається на 4 пробіли, а рядки одного рівня — на однакову відстань.',
+  TabError: 'Змішано Tab і пробіли у відступах. Використовуй лише пробіли (по 4).',
+  TypeError: 'Дія з несумісними типами, наприклад число + текст. Перетвори тип: str(5) або int("5").',
+  ValueError: 'Значення не підходить, наприклад int("абв"). Перевір, що вводиш саме число.',
+  ZeroDivisionError: 'Ділення на нуль — так не можна. Перевір, чому дільник став 0.',
+  IndexError: 'Такого номера в списку немає. Нумерація починається з 0, тож останній елемент — len(список) - 1.',
+  KeyError: 'У словнику немає такого ключа. Перевір назву ключа або використай .get().',
+  AttributeError: 'У цього значення немає такого методу чи властивості — перевір назву після крапки.',
+  ModuleNotFoundError: 'Такої бібліотеки немає або назву написано з помилкою.',
+  ImportError: 'Не вдалося імпортувати — перевір назву бібліотеки та того, що імпортуєш.',
+  RecursionError: 'Функція викликає сама себе без кінця. Додай умову, коли зупинитися.',
+  UnboundLocalError: 'Змінну використано у функції раніше, ніж їй дали значення.',
+  EOFError: 'Програма чекає введення — допиши значення в поле «Ввід» (кожне з нового рядка).',
+  ReferenceError: 'Такої змінної чи функції немає. Перевір назву (великі й малі літери різні!) і чи оголошено її через let / const.',
+  RangeError: 'Значення поза допустимими межами — часто це нескінченна рекурсія або неправильна довжина масиву.',
+};
+const ERR_MORE = [[/was never closed/, 'Не закрито дужку — додай закриваючу ) ] або }.'], [/unterminated string|EOL while scanning/, 'Не закрито лапки — текст має починатися й закінчуватися однаковими лапками.'],
+  [/expected ':'/, 'Після if / for / while / def / else / elif потрібна двокрапка :'], [/unexpected indent/, 'Зайвий відступ на початку рядка — прибери пробіли.'],
+  [/expected an indented block/, 'Після рядка з двокрапкою наступний рядок має бути зсунутий на 4 пробіли.'], [/can only concatenate str|unsupported operand/, 'Не можна додавати текст і число. Зроби str(число) або int(текст).'],
+  [/is not a function/, 'Ти викликаєш як функцію те, що не є функцією — перевір назву й дужки.'], [/Cannot read propert/, 'Звертаєшся до властивості значення undefined або null — перевір, що змінна має значення.'],
+];
+function nbExplain(m, code) {
+  let type = m.name, text = m.msg, line = 0, trace = '';
+  if (m.lang === 'py') {
+    const L = m.msg.split('\n').filter(x => x.trim()), last = L.at(-1) || '', km = last.match(/^(\w+)(?::\s?(.*))?$/);
+    if (km) { type = km[1]; text = km[2] || ''; }
+    const lines = [...m.msg.matchAll(/File "<exec>", line (\d+)/g)];
+    if (lines.length) line = +lines.at(-1)[1];
+    if ([...m.msg.matchAll(/File "/g)].length > 1) trace = m.msg.replace(/^Помилка:\n/, ''); // виклики функцій — показуємо весь шлях
+  } else { const lm = m.stack.match(/<anonymous>:(\d+):\d+/); if (lm && +lm[1] > 3) line = +lm[1] - 3; }
+  const more = ERR_MORE.find(([re]) => re.test(text))?.[1];
+  const src = line ? (code.split('\n')[line - 1] || '').trim() : '';
+  const dym = text.match(/Did you mean:? '?([^'?]+)'?\??/);
+  return { type: type || 'Error', text, line, src, hint: (dym ? `Можливо, ти мав на увазі «${dym[1]}»? ` : '') + (more || ERR_HINT[type] || 'Прочитай повідомлення вище — там сказано, що саме не так.'), trace };
+}
+console.assert((x => x.type === 'NameError' && x.line === 2 && x.src === 'print(x)')(nbExplain({ lang: 'py', name: 'PythonError', msg: 'Помилка:\n  File "<exec>", line 2, in <module>\nNameError: name \'x\' is not defined', stack: '' }, 'a = 1\nprint(x)')), 'nbExplain(py)');
+console.assert((x => x.type === 'ReferenceError' && x.line === 3)(nbExplain({ lang: 'js', name: 'ReferenceError', msg: 'zz is not defined', stack: 'ReferenceError: zz is not defined\n    at eval (eval at <anonymous>:6:9)' }, '1\n2\nconsole.log(zz)')), 'nbExplain(js)');
 let runW = null, runBox = null, runT = 0;
 const RUN_LIMIT = 10000, RUN_MAX_OUT = 20000;
 function runSay(w, s, cls) {
@@ -2620,6 +2661,14 @@ function runCode(w) {
     else if (m.t === 'ready') { w.querySelector('.nb-o-info')?.remove(); limit(); }
     else if (m.t === 'out') runSay(w, m.s);
     else if (m.t === 'err') runSay(w, m.s, 'nb-o-err');
+    else if (m.t === 'exc') {
+      const x = nbExplain(m, w.querySelector('.nb-code-b textarea').value);
+      runSay(w, `${box.querySelector('pre').textContent.trim() ? '\n' : ''}❌ ${x.type}${x.line ? ` у рядку ${x.line}` : ''}${x.text ? ': ' + x.text : ''}\n`, 'nb-o-err');
+      if (x.src) runSay(w, `   ${x.line} │ ${x.src}\n`, 'nb-o-src');
+      runSay(w, `💡 ${x.hint}\n`, 'nb-o-hint');
+      if (x.trace) runSay(w, '\nПовний шлях помилки:\n' + x.trace + '\n', 'nb-o-info');
+      w.querySelectorAll('.nb-code-b .ln')[x.line - 1]?.classList.add('err');
+    }
     else if (m.t === 'done') {
       if (!box.querySelector('pre').textContent.trim()) runSay(w, '(програма нічого не вивела — додай print())', 'nb-o-info');
       box.querySelector('b').textContent = m.bad ? '✕ з помилкою' : `✓ готово · ${((performance.now() - t0) / 1000).toFixed(1)} с`;
@@ -2642,9 +2691,13 @@ function nbCodeEl(lang, code) {
   nbCodeSync(w);
   return w;
 }
+// Кожен рядок — окремий блок з номером (CSS counter); спан підсвітки, що переходить на інший рядок, закриваємо й відкриваємо знову
+const nbLines = h => { let open = ''; return h.split('\n').map(l => { const t = open + l, tags = t.match(/<span class="[^"]*">|<\/span>/g), last = tags ? tags[tags.length - 1] : '';
+  open = last && last !== '</span>' ? last : ''; return `<span class="ln">${t}${open ? '</span>' : ''}</span>`; }).join(''); };
+console.assert(nbLines('a<span class="t-s">"x\ny"</span>\nb') === '<span class="ln">a<span class="t-s">"x</span></span><span class="ln"><span class="t-s">y"</span></span><span class="ln">b</span>', 'nbLines()');
 const nbCodeSync = w => {
   const code = w.querySelector('.nb-code-b textarea').value;
-  w.querySelector('.nb-code-b pre').innerHTML = nbHi(code, w.dataset.lang) + '\n';
+  w.querySelector('.nb-code-b pre').innerHTML = nbLines(nbHi(code, w.dataset.lang));
   w.querySelector('.nb-run').hidden = !RUNNABLE[w.dataset.lang];
   w.querySelector('.nb-io').hidden = !RUNNABLE[w.dataset.lang] || !/\b(input|prompt)\s*\(/.test(code);
 };
