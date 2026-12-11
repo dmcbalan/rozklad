@@ -83,17 +83,19 @@
           ${langSeg}
           <label class="ty-time">Час: <b id="tyMinL">${mins} хв</b><input type="range" min="1" max="20" step="1" value="${mins}" id="tyMin" aria-label="Тривалість, хвилин"></label>
         </div>
-        <label class="ty-lbl">Текст для друку <small>— вставте свій або залиште порожнім, тоді буде готовий текст обраною мовою</small>
-          <textarea id="tyText" rows="5" maxlength="20000" placeholder="Вставте сюди текст (Ctrl+V)…">${escH(st.text || '')}</textarea></label>
-        <div class="ty-acts"><button type="button" class="btn" id="tyGo">▶ Почати</button><button type="button" class="ghost" id="tySample">🎲 Готовий текст</button></div>
+        ${prizeOk ? '<p class="muted small">🎲 Текст щоразу новий і випадковий — обраною мовою.</p>' : `<label class="ty-lbl">Текст для друку <small>— вставте свій або залиште порожнім, тоді буде готовий текст обраною мовою</small>
+          <textarea id="tyText" rows="5" maxlength="20000" placeholder="Вставте сюди текст (Ctrl+V)…">${escH(st.text || '')}</textarea></label>`}
+        <div class="ty-acts"><button type="button" class="btn" id="tyGo">▶ Почати</button>${prizeOk ? '' : '<button type="button" class="ghost" id="tySample">🎲 Готовий текст</button>'}</div>
         ${hist.length ? `<div class="ty-hist"><p class="label">Останні спроби</p>${hist.map(h => `<div class="ty-hrow"><span>${new Date(h.at).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short' })} · ${LANG[h.lang] || h.lang} · ${h.mins} хв</span><b>${h.cpm} зн/хв</b><span>${h.wpm} сл/хв</span><span class="${h.acc >= 95 ? 'ok' : h.acc >= 85 ? '' : 'bad'}">${h.acc}%</span></div>`).join('')}</div>` : ''}
       </div>`;
       const ta = host.querySelector('#tyText'), rng = host.querySelector('#tyMin');
-      ta.oninput = () => store({ text: ta.value });
+      if (ta) ta.oninput = () => store({ text: ta.value });
       rng.oninput = () => { mins = +rng.value; host.querySelector('#tyMinL').textContent = mins + ' хв'; store({ mins }); };
       bindCommon();
-      host.querySelector('#tySample').onclick = () => { const arr = SAMPLES[lang]; ta.value = arr[Math.floor(Math.random() * arr.length)]; store({ text: ta.value }); };
+      if (ta) host.querySelector('#tySample').onclick = () => { const arr = SAMPLES[lang]; ta.value = arr[Math.floor(Math.random() * arr.length)]; store({ text: ta.value }); };
       host.querySelector('#tyGo').onclick = () => {
+        // учень не вставляє свій текст (інакше «яяяя…» дає фальшиві рекорди) — лише випадковий
+        if (prizeOk) return start(genText(lang, 300), lang);
         const own = norm(ta.value), src = own || SAMPLES[lang].join(' ');
         if (src.length < 5) return;
         start(src, own ? guessLang(own) : lang);
@@ -102,7 +104,7 @@
 
     function start(src, tlang, prize = false) {
       const total = prize ? 60 : mins * 60;
-      run = { src, tlang, prize, total, text: src, pos: 0, typed: [], errs: 0, keys: 0, left: total, startAt: 0, tick: 0 };
+      run = { src, tlang, prize, locked: prize || prizeOk, total, text: src, pos: 0, typed: [], errs: 0, keys: 0, left: total, startAt: 0, tick: 0 };
       host.innerHTML = `<div class="ty ty-run">
         <div class="ty-stats"><div><b id="tyT">${fmtT(total)}</b><small>залишилось</small></div><div><b id="tyCpm">0</b><small>зн/хв</small></div><div><b id="tyWpm">0</b><small>сл/хв</small></div><div><b id="tyAcc">100%</b><small>точність</small></div></div>
         <div class="ty-bar"><i id="tyBar"></i></div>
@@ -167,7 +169,7 @@
       const say = (ch) => ch === ' ' ? 'пробіл' : `«${escH(ch)}»`;
       inp.addEventListener('input', e => {
         if (run.done) return reset();
-        if (run.prize && /^insertFrom(Paste|Drop)/.test(e.inputType || '')) { reset(); host.querySelector('#tyHint').textContent = '🚫 Вставка в режимі «На приз» не працює — лише друк'; return; }
+        if (run.locked && /^insertFrom(Paste|Drop)/.test(e.inputType || '')) { reset(); host.querySelector('#tyHint').textContent = '🚫 Вставка не працює — лише друк'; return; }
         const v = inp.value;
         if (e.inputType?.startsWith('delete') || !v.includes(MARK)) { reset(); return back(); }
         reset();
@@ -186,7 +188,7 @@
         if (e.key === 'Escape') { e.preventDefault(); finish(); }
         if (e.key === 'Backspace') { e.preventDefault(); back(); }
       });
-      if (prize) ['paste', 'drop'].forEach(t => inp.addEventListener(t, e => e.preventDefault()));
+      if (run.locked) ['paste', 'drop'].forEach(t => inp.addEventListener(t, e => e.preventDefault()));
       box.onclick = () => inp.focus();
       reset();
       host.querySelector('#tyStop').onclick = () => finish();
