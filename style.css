@@ -1982,3 +1982,18 @@ body.parent-mode {
 .ty-txt .cur.miss { color: #fff; background: var(--bad); box-shadow: none; animation: none; }
 .ty-box.shake { animation: tyShake .25s; border-color: var(--bad); }
 @keyframes tyShake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+/* ⌨️ Друк: перемикач «Тренування / На приз» і екран призу */
+.ty-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; margin-bottom: 14px; background: var(--surf2); border: 1px solid var(--line); border-radius: 16px; }
+.ty-modes button { border: 0; background: none; color: var(--mute); padding: 11px 10px; border-radius: 12px; font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; }
+.ty-modes button small { font-weight: 700; font-size: 12px; opacity: .85; }
+.ty-modes button.on { background: var(--acc); color: #fff; box-shadow: 0 6px 16px -8px var(--acc); }
+.ty-modes [data-tymode="prize"].on { background: linear-gradient(120deg, #FFB020, #FF6A3D); box-shadow: 0 6px 16px -8px #FF6A3D; }
+.ty-prize { padding: 16px 18px; margin-bottom: 14px; border-radius: 18px; border: 1px solid rgba(255, 140, 40, .35); background: linear-gradient(140deg, rgba(255, 176, 32, .14), rgba(255, 106, 61, .08)); }
+.ty-prize-h { margin: 0 0 10px; font-size: 17px; line-height: 1.35; }
+.ty-rules { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 5px; font-size: 14px; color: var(--mute); }
+.ty-prize-st { margin: 0; font-weight: 700; font-size: 14px; }
+.ty-prize-st.done { color: #1F9D63; }
+.ty-prize-res { margin: 6px 0 10px; padding: 10px 14px; border-radius: 14px; background: var(--surf2); font-weight: 700; }
+.ty-prize-res.won { background: linear-gradient(120deg, #FFB020, #FF6A3D); color: #fff; }
+.ty-teaser { background: linear-gradient(120deg, #2F80ED, #7A4DFF 55%, #FF6A3D); }

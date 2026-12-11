@@ -18,6 +18,23 @@
     ],
   };
   const LANG = { uk: 'Українська', en: 'English', ru: 'Русский' };
+  // 🏆 Режим «На приз»: великий випадковий текст із частих слів — щоразу новий, наперед не вивчиш і не вставиш
+  const WORDS = {
+    uk: 'і в на що це як не та до за від але так він вона вони ми ви день ранок вечір місто школа друг мама тато книга урок море сонце дощ сніг вітер ліс річка гора дорога дім вікно двері стіл кава чай хліб яблуко кіт пес птах квітка дерево небо зірка мрія гра пісня музика слово речення текст клавіша палець швидко повільно тихо весело разом завжди сьогодні завтра вчора добре гарно нове старе велике мале тепле холодне світле яскраве читати писати друкувати думати бачити чути знати робити любити грати бігти йти жити вчитися малювати співати'.split(' '),
+    en: 'the and for with this that from have will your about time day night morning city school friend mother father book lesson sea sun rain snow wind forest river mountain road house window door table coffee tea bread apple cat dog bird flower tree sky star dream game song music word sentence text key finger fast slow quiet happy together always today tomorrow yesterday good nice new old big small warm cold bright clever read write type think see hear know make love play run walk live learn draw sing build open close'.split(' '),
+    ru: 'и в на что это как не да до за от но так он она они мы вы день утро вечер город школа друг мама папа книга урок море солнце дождь снег ветер лес река гора дорога дом окно дверь стол кофе чай хлеб яблоко кот пёс птица цветок дерево небо звезда мечта игра песня музыка слово текст клавиша палец быстро медленно тихо весело вместе всегда сегодня завтра вчера хорошо красиво новое старое большое маленькое тёплое холодное светлое читать писать печатать думать видеть слышать знать делать любить играть бежать идти жить учиться рисовать петь'.split(' '),
+  };
+  const genText = (lang, n = 260) => {
+    const W = WORDS[lang] || WORDS.uk, pick = () => W[Math.floor(Math.random() * W.length)], out = [];
+    while (out.length < n) {
+      const len = 5 + Math.floor(Math.random() * 7), s = Array.from({ length: len }, pick);
+      if (len > 7 && Math.random() < .5) s[2 + Math.floor(Math.random() * (len - 4))] += ',';
+      s[0] = s[0][0].toUpperCase() + s[0].slice(1); s[len - 1] += Math.random() < .85 ? '.' : Math.random() < .5 ? '!' : '?';
+      out.push(...s);
+    }
+    return out.join(' ');
+  };
+  console.assert(genText('en', 30).split(' ').length >= 30 && /^[A-Z]/.test(genText('en')) && /[.!?]$/.test(genText('uk')), 'genText');
   const KEY = 'rozklad-typing';
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
   const store = o => { try { localStorage.setItem(KEY, JSON.stringify({ ...load(), ...o })); } catch {} };
@@ -31,14 +48,39 @@
 
   function mount(host) {
     let st = load(), lang = st.lang || 'uk', mins = st.mins || 1, run = null;
+    const prizeOk = !!(window.typPrize && host.closest('#tab-me-typing')); // приз — лише в кабінеті учня
+    let mode = prizeOk && st.mode === 'prize' ? 'prize' : 'train';
+    if (prizeOk) window.typRefresh.push(() => { if (!run && mode === 'prize') setup(); });
     const setup = () => {
       clearInterval(run?.tick); run = null;
       const hist = (load().hist || []).slice(0, 8);
       const best = hist.reduce((b, h) => (h.cpm > (b?.cpm || 0) ? h : b), null);
-      host.innerHTML = `<div class="ty">
+      const modes = prizeOk ? `<div class="ty-modes" role="tablist"><button type="button" role="tab" data-tymode="train" class="${mode === 'train' ? 'on' : ''}">🏋️ Тренування</button><button type="button" role="tab" data-tymode="prize" class="${mode === 'prize' ? 'on' : ''}">🏆 На приз <small>+${window.typPrize.xp} XP</small></button></div>` : '';
+      const langSeg = `<div class="ty-seg" role="radiogroup" aria-label="Мова">${Object.entries(LANG).map(([k, v]) => `<button type="button" data-tylang="${k}" class="${k === lang ? 'on' : ''}">${v}</button>`).join('')}</div>`;
+      const bindCommon = () => {
+        host.querySelectorAll('[data-tymode]').forEach(b => b.onclick = () => { mode = b.dataset.tymode; store({ mode }); setup(); });
+        host.querySelectorAll('[data-tylang]').forEach(b => b.onclick = () => { lang = b.dataset.tylang; store({ lang }); host.querySelectorAll('[data-tylang]').forEach(x => x.classList.toggle('on', x === b)); });
+      };
+      if (mode === 'prize') {
+        const P = window.typPrize, s = P.state();
+        host.innerHTML = `<div class="ty">${modes}
+          <div class="ty-prize">
+            <p class="ty-prize-h">🏆 Надрукуй <b>${P.min}+ знаків за хвилину</b> — отримай <b>+${P.xp} XP</b></p>
+            <ul class="ty-rules"><li>⏱ Рівно 1 хвилина, достроково — не зараховується</li><li>🎲 Щоразу новий випадковий текст — вставити чи вивчити наперед не вийде</li><li>✋ Помилку треба виправити, рахуються лише правильні знаки</li><li>📅 Приз — раз на день, завтра можна знову</li></ul>
+            <p class="ty-prize-st ${s}">${s === 'done' ? '✅ Сьогоднішній приз уже отримано — тренуйся далі, завтра нова спроба!' : s === 'ready' ? '🎯 Сьогоднішній приз ще чекає на тебе' : '⏳ Завантаження кабінету…'}</p>
+          </div>
+          <div class="ty-set">${langSeg}</div>
+          <div class="ty-acts"><button type="button" class="btn" id="tyGo">▶ Почати спробу</button></div>
+          ${best ? `<p class="muted small">🏆 Твій рекорд: <b>${best.cpm}</b> зн/хв</p>` : ''}
+        </div>`;
+        bindCommon();
+        host.querySelector('#tyGo').onclick = () => start(genText(lang), lang, true);
+        return;
+      }
+      host.innerHTML = `<div class="ty">${modes}
         <div class="ty-head"><h3>⌨️ Тренажер друку</h3>${best ? `<span class="ty-best">🏆 Рекорд: <b>${best.cpm}</b> зн/хв · ${best.acc}%</span>` : ''}</div>
         <div class="ty-set">
-          <div class="ty-seg" role="radiogroup" aria-label="Мова">${Object.entries(LANG).map(([k, v]) => `<button type="button" data-tylang="${k}" class="${k === lang ? 'on' : ''}">${v}</button>`).join('')}</div>
+          ${langSeg}
           <label class="ty-time">Час: <b id="tyMinL">${mins} хв</b><input type="range" min="1" max="20" step="1" value="${mins}" id="tyMin" aria-label="Тривалість, хвилин"></label>
         </div>
         <label class="ty-lbl">Текст для друку <small>— вставте свій або залиште порожнім, тоді буде готовий текст обраною мовою</small>
@@ -49,7 +91,7 @@
       const ta = host.querySelector('#tyText'), rng = host.querySelector('#tyMin');
       ta.oninput = () => store({ text: ta.value });
       rng.oninput = () => { mins = +rng.value; host.querySelector('#tyMinL').textContent = mins + ' хв'; store({ mins }); };
-      host.querySelectorAll('[data-tylang]').forEach(b => b.onclick = () => { lang = b.dataset.tylang; store({ lang }); host.querySelectorAll('[data-tylang]').forEach(x => x.classList.toggle('on', x === b)); });
+      bindCommon();
       host.querySelector('#tySample').onclick = () => { const arr = SAMPLES[lang]; ta.value = arr[Math.floor(Math.random() * arr.length)]; store({ text: ta.value }); };
       host.querySelector('#tyGo').onclick = () => {
         const own = norm(ta.value), src = own || SAMPLES[lang].join(' ');
@@ -58,9 +100,9 @@
       };
     };
 
-    function start(src, tlang) {
-      const total = mins * 60;
-      run = { src, tlang, text: src, pos: 0, typed: [], errs: 0, keys: 0, left: total, startAt: 0, tick: 0 };
+    function start(src, tlang, prize = false) {
+      const total = prize ? 60 : mins * 60;
+      run = { src, tlang, prize, total, text: src, pos: 0, typed: [], errs: 0, keys: 0, left: total, startAt: 0, tick: 0 };
       host.innerHTML = `<div class="ty ty-run">
         <div class="ty-stats"><div><b id="tyT">${fmtT(total)}</b><small>залишилось</small></div><div><b id="tyCpm">0</b><small>зн/хв</small></div><div><b id="tyWpm">0</b><small>сл/хв</small></div><div><b id="tyAcc">100%</b><small>точність</small></div></div>
         <div class="ty-bar"><i id="tyBar"></i></div>
@@ -86,25 +128,35 @@
         return { cpm, wpm, acc, good };
       };
       const upd = () => { const s = stats(); host.querySelector('#tyCpm').textContent = s.cpm; host.querySelector('#tyWpm').textContent = s.wpm; host.querySelector('#tyAcc').textContent = s.acc + '%'; };
-      const finish = () => {
+      const finish = (full = false) => {
         if (!run || run.done) return; run.done = true; clearInterval(run.tick);
-        const s = stats(), usedMin = run.startAt ? Math.max(1, Math.round((Date.now() - run.startAt) / 60000)) : mins;
+        const s = stats(), usedMin = run.startAt ? Math.max(1, Math.round((Date.now() - run.startAt) / 60000)) : run.total / 60;
         if (run.keys > 10) { const hist = [{ at: Date.now(), lang: run.tlang, mins: usedMin, cpm: s.cpm, wpm: s.wpm, acc: s.acc }, ...(load().hist || [])].slice(0, 30); store({ hist }); }
         const prevBest = (load().hist || []).slice(1).reduce((m, h) => Math.max(m, h.cpm), 0);
         host.querySelector('.ty-run').innerHTML = `<div class="ty-res">
           <p class="ty-res-big">${s.cpm} <small>зн/хв</small></p>
           ${run.keys > 10 && s.cpm > prevBest && prevBest ? '<p class="ty-rec">🏆 Новий рекорд!</p>' : ''}
           <div class="ty-stats"><div><b>${s.wpm}</b><small>слів/хв</small></div><div><b>${s.acc}%</b><small>точність</small></div><div><b>${run.errs}</b><small>помилок</small></div><div><b>${s.good}</b><small>знаків</small></div></div>
+          ${run.prize ? `<p class="ty-prize-res" id="tyPrizeRes">${!full ? '⏹ Спробу завершено достроково — на приз рахується лише повна хвилина.'
+            : s.cpm < window.typPrize.min ? `Майже! Треба ${window.typPrize.min} зн/хв, у тебе ${s.cpm}. Ще одна спроба? 💪`
+            : window.typPrize.state() === 'done' ? `🔥 ${s.cpm} зн/хв! Сьогоднішній приз уже отримано — завтра можна знову.` : '⏳ Зараховую приз…'}</p>` : ''}
           <p class="muted small">${s.acc < 90 ? 'Порада: сповільнись трохи — менше помилок дасть більшу швидкість.' : s.cpm < 150 ? 'Гарний старт! Тренуйся щодня по кілька хвилин.' : 'Чудовий результат! 🔥'}</p>
           <div class="ty-acts"><button type="button" class="btn" id="tyAgain2">↺ Ще раз</button><button type="button" class="ghost" id="tyBack">⚙️ Інший текст чи час</button></div></div>`;
-        host.querySelector('#tyAgain2').onclick = () => start(run.src, run.tlang);
+        host.querySelector('#tyAgain2').onclick = () => run.prize ? start(genText(run.tlang), run.tlang, true) : start(run.src, run.tlang);
         host.querySelector('#tyBack').onclick = setup;
+        if (run.prize) host.querySelector('#tyBack').textContent = '‹ Назад';
+        if (run.prize && full && s.cpm >= window.typPrize.min && window.typPrize.state() === 'ready')
+          window.typPrize.claim({ cpm: s.cpm, acc: s.acc, lang: run.tlang }).then(ok => {
+            const el = host.querySelector('#tyPrizeRes'); if (!el) return;
+            el.innerHTML = ok ? `🎉 Приз! <b>+${window.typPrize.xp} XP</b> зараховано. Завтра — нова спроба.` : 'Не вдалося зарахувати — перевір інтернет і спробуй ще раз.';
+            if (ok) el.classList.add('won');
+          });
       };
       const tickF = () => {
-        run.left = Math.max(0, mins * 60 - Math.floor((Date.now() - run.startAt) / 1000));
+        run.left = Math.max(0, run.total - Math.floor((Date.now() - run.startAt) / 1000));
         host.querySelector('#tyT').textContent = fmtT(run.left);
-        host.querySelector('#tyBar').style.width = (100 - run.left / (mins * 60) * 100) + '%';
-        upd(); if (!run.left) finish();
+        host.querySelector('#tyBar').style.width = (100 - run.left / run.total * 100) + '%';
+        upd(); if (!run.left) finish(true);
       };
       const wrongLayout = ch => run.tlang !== 'en' ? /[a-z]/i.test(ch) && /[а-яёіїєґ]/i.test(run.text[run.pos] || '') : /[а-яёіїєґ]/i.test(ch);
       // input-подія працює і з фізичною клавіатурою, і з екранною на телефоні. У полі завжди лежить невидимий маркер:
@@ -115,6 +167,7 @@
       const say = (ch) => ch === ' ' ? 'пробіл' : `«${escH(ch)}»`;
       inp.addEventListener('input', e => {
         if (run.done) return reset();
+        if (run.prize && /^insertFrom(Paste|Drop)/.test(e.inputType || '')) { reset(); host.querySelector('#tyHint').textContent = '🚫 Вставка в режимі «На приз» не працює — лише друк'; return; }
         const v = inp.value;
         if (e.inputType?.startsWith('delete') || !v.includes(MARK)) { reset(); return back(); }
         reset();
@@ -133,13 +186,15 @@
         if (e.key === 'Escape') { e.preventDefault(); finish(); }
         if (e.key === 'Backspace') { e.preventDefault(); back(); }
       });
+      if (prize) ['paste', 'drop'].forEach(t => inp.addEventListener(t, e => e.preventDefault()));
       box.onclick = () => inp.focus();
       reset();
-      host.querySelector('#tyStop').onclick = finish;
-      host.querySelector('#tyAgain').onclick = () => start(src, tlang);
+      host.querySelector('#tyStop').onclick = () => finish();
+      host.querySelector('#tyAgain').onclick = () => prize ? start(genText(tlang), tlang, true) : start(src, tlang);
       paint(); setTimeout(() => inp.focus(), 30);
     }
     setup();
   }
+  window.typRefresh = []; // кабінет підвантажився — оновити екран призу
   document.querySelectorAll('[data-typing]').forEach(mount);
 })();
