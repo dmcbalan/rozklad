@@ -4494,7 +4494,8 @@ function snow() {
   cv.hidden = !on;
   if (!on) { cancelAnimationFrame(snow.raf); snow.raf = 0; return; }
   if (snow.raf) return;
-  const g = cv.getContext('2d');
+  let g = null; try { g = cv.getContext('2d'); } catch {}
+  if (!g) { cv.hidden = true; return; } // старі відеодрайвери (Windows 7) — без снігу, але сайт працює
   let w, h;
   const size = () => { w = cv.width = innerWidth; h = cv.height = innerHeight; };
   size();
@@ -4514,7 +4515,7 @@ function snow() {
 }
 const toggleSnow = () => { try { localStorage.setItem('rozklad-snow', snowOn() ? '0' : '1'); } catch {} snow(); render(); };
 $('#snowBtn').onclick = toggleSnow;
-snow();
+try { snow(); } catch (e) { console.error(e); }
 
 $('#tab-stats').addEventListener('click', e => {
   const b = e.target.closest('[data-revhide]');
