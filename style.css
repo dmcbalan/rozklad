@@ -2022,3 +2022,9 @@ body.parent-mode {
 }
 @media (min-width: 761px) { .ov-events:has(> .contest-me[hidden]) .vid-teaser { grid-column: 1 / -1; } }
 @media (max-width: 760px) { .ov-events { grid-auto-rows: auto; } .ov-events > :not([hidden]) { min-height: 0; } }
+
+/* 🖥 Великі монітори й ТВ: збільшуємо весь сайт пропорційно (верстка в px, тож zoom — найпростіше й без зламів) */
+@media (min-width: 1800px) { html { zoom: 1.2; } }
+@media (min-width: 2200px) { html { zoom: 1.4; } }
+@media (min-width: 2800px) { html { zoom: 1.7; } }
+@media (min-width: 3400px) { html { zoom: 2; } }
