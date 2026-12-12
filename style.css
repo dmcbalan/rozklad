@@ -2419,3 +2419,53 @@ body.student[data-skin="gold"] .ov-next { background-size: 250% 100% !important;
 .to-top:hover { transform: translateY(-2px); }
 @media (max-width: 760px) { .to-top { right: 14px; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); width: 44px; height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .to-top { transition: none; } }
+/* 🎅 Новорічна шапка на логотипі (з 1 грудня до 14 січня — клас xmas на <html>) */
+.lm-w { position: relative; display: inline-flex; flex: none; }
+.xhat { display: none; position: absolute; left: -.5rem; top: -1.05rem; width: 2.35rem; height: auto; transform: rotate(-16deg); transform-origin: 70% 80%; pointer-events: none;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .3)); transition: transform .45s cubic-bezier(.3, 1.6, .5, 1); }
+html.xmas .xhat { display: block; }
+.logo:hover .xhat { transform: rotate(-26deg) translateY(-2px); }
+/* 📊 Моя статистика */
+.st { margin-top: 22px; }
+.st-h { margin: 0 0 12px; font-size: 20px; }
+.st-grid { display: grid; grid-template-columns: 1.15fr 1fr 1fr; grid-template-areas: "main att att" "main chart chart" "hw fun fun"; gap: 14px; }
+.st-grid > div { padding: 18px; border-radius: 22px; background: var(--surf2); box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
+.st-main { grid-area: main; display: flex; flex-direction: column; justify-content: center; gap: 16px;
+  background: radial-gradient(circle at 100% 0, color-mix(in srgb, var(--acc) 22%, transparent), transparent 60%), radial-gradient(circle at 0 100%, color-mix(in srgb, var(--mint, #20C997) 18%, transparent), transparent 55%), var(--surf2) !important; }
+.st-ring { width: 128px; height: 128px; } .st-ring strong { font-size: 28px; } .st-ring small { font-size: 11px; }
+.st-big { margin: 0; font: 700 44px/1 Unbounded, sans-serif; letter-spacing: -.02em; }
+.st-big span { font: 600 16px Onest, system-ui, sans-serif; letter-spacing: 0; color: var(--mute); }
+.st-sub { margin: 8px 0 0; color: var(--mute); font-size: 14px; line-height: 1.5; }
+.st-goal { display: inline-block; margin: 12px 0 0; padding: 6px 12px; border-radius: 999px; font-size: 13px; background: var(--surf); box-shadow: inset 0 0 0 1px var(--line); }
+.st-att { grid-area: att; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.st-att > span { flex: 1 1 110px; display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 16px; font-size: 13px; font-weight: 600; color: var(--mute); background: var(--surf); border-left: 4px solid var(--c, var(--line)); }
+.st-att > span b { font: 700 28px/1.1 Unbounded, sans-serif; color: var(--ink); }
+.st-att .ok { --c: var(--ok); } .st-att .bad { --c: var(--bad); } .st-att .ex { --c: var(--warn); }
+.st-fire { flex-basis: 100%; margin: 2px 0 0; font-size: 14px; }
+.st-k { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin: 0 0 10px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.st-k span { font-size: 12px; letter-spacing: 0; text-transform: none; font-weight: 600; color: var(--acc); }
+.st-chart { grid-area: chart; }
+.st-bars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; align-items: end; height: 130px; }
+.st-bars > div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; }
+.st-bars i { position: relative; display: block; width: 100%; max-width: 46px; height: calc(var(--v) * 92px + 6px); border-radius: 10px 10px 4px 4px; background: color-mix(in srgb, var(--acc) 35%, var(--surf)); }
+.st-bars .cur i { background: linear-gradient(180deg, var(--acc2, var(--acc)), var(--acc)); box-shadow: 0 8px 18px -10px var(--acc); }
+.st-bars em { position: absolute; top: -18px; left: 0; right: 0; text-align: center; font-style: normal; font-size: 12px; font-weight: 700; }
+.st-bars small { font-size: 12px; color: var(--mute); }
+.st-hw { grid-area: hw; }
+.st-hwn { margin: 0 0 10px; font-size: 15px; } .st-hwn b { font: 700 30px/1 Unbounded, sans-serif; }
+.st-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.st-chips span { padding: 5px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; background: var(--surf); box-shadow: inset 0 0 0 1px var(--line); }
+.st-chips .ok { color: var(--ok); } .st-chips .warn { color: var(--warn); }
+.st-avg { margin: 12px 0 0; font-size: 14px; }
+.st-fun { grid-area: fun; display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.st-fun span { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 14px; background: var(--surf); }
+.st-fun b { font-size: 17px; } .st-fun small { font-size: 12px; color: var(--mute); }
+@media (max-width: 760px) {
+  .st-grid { grid-template-columns: 1fr; grid-template-areas: "main" "att" "chart" "hw" "fun"; gap: 10px; }
+  .st-grid > div { padding: 14px; border-radius: 18px; }
+  .st-main { flex-direction: row; align-items: center; }
+  .st-ring { width: 96px; height: 96px; flex: none; } .st-ring strong { font-size: 21px; } .st-ring small { font-size: 9.5px; }
+  .st-big { font-size: 34px; }
+  .st-fun { grid-template-columns: repeat(2, 1fr); }
+  .st-att > span { flex: 1 1 0; padding: 10px; font-size: 12px; } .st-att > span b { font-size: 22px; }
+}
