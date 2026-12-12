@@ -454,7 +454,7 @@ function renderMe() {
           ${ratingFor(x) ? `<em>${'★'.repeat(ratingFor(x).stars)}</em>` : x.status === 'present' ? `<button class="tl-rate" data-rate="${esc(rkey(x))}">☆ Оцінити</button>` : `<span>${LABEL[x.status] || ''}</span>`}</li>`).join('')}</ol>`
           : '<p class="muted small">Ще немає відміток</p>'}
       </section>
-    </div>${meStatsHtml(g)}`;
+    </div>${meStatsHtml()}`;
   const ni = up.findIndex(x => !x.cancelled), wk = Date.now() + 7 * 864e5, hs = me.history || [];
   const soon = up.filter((x, i) => i !== ni && x.t < wk), later = up.filter((x, i) => i !== ni && x.t >= wk);
   $('#meLessons').innerHTML = `<div class="me-hist">
@@ -2133,51 +2133,59 @@ const goodReviews = list => list.filter(x => revOk(x) && !reviewsPub?.[revId(x)]
 const myGrowth = () => growth({ present: me.present || 0, best: me.best || 0, manual: (me.badges || []).filter(isManual),
   subsList: Object.values(meSubs), spinsList: Object.values(meSpins), certs: me.certs || [], gifts: Object.entries(meGifts), eggList: Object.keys(meEggs).map(id => ({ id, token })), typList: Object.keys(meTyp), msList: Object.keys(meMs), trainList: Object.values(meTrain),
   reviews: goodReviews(Object.entries(meRatings).map(([id, x]) => ({ ...x, id, token }))) });
-// 📊 Моя статистика в «Огляді»: відвідування за весь час (me.tot рахує панель викладача з усіх відміток;
-// поки її немає — з останніх 30 у history), ДЗ, роботи, тренажери, зошит — усе, що вже є в кабінеті
+// 📊 «Мій шлях» в «Огляді»: відвідування за весь час (me.tot рахує панель викладача з усіх відміток;
+// поки її немає — з останніх 30 у history), дорога значків, місяці, факти. Кільце/рівень/медалі вже є в картках вище — не дублюємо
 const ST_GOALS = [[1, 'Перший урок 🎉'], [10, '10 уроків 💪'], [25, '25 уроків 🏅'], [50, '50 уроків 🏆'], [100, '100 уроків 👑'], [150, '150 уроків 🚀'], [200, '200 уроків 🌟']];
-function meStatsHtml(g) {
-  const t = me.tot || attTotals(me.history || []), all = t.p + t.a;
-  if (!t.p && !t.a && !t.e) return '';
-  const pct = all ? Math.round(t.p / all * 100) : 0, days = t.first ? Math.max(1, Math.round((Date.now() - parseIso(t.first)) / 864e5)) : 0;
+// позиція на дорозі значків (вузли через рівні проміжки, тому шкала нелінійна), %
+function stRoadPos(p) {
+  const ms = [0, ...ST_GOALS.map(x => x[0])], n = ms.length - 1;
+  let i = 0; while (i < n && ms[i + 1] <= p) i++;
+  return i === n ? 100 : (i + (p - ms[i]) / (ms[i + 1] - ms[i])) / n * 100;
+}
+console.assert(stRoadPos(0) === 0 && Math.abs(stRoadPos(1) - 100 / 7) < 1e-9 && stRoadPos(200) === 100 && stRoadPos(999) === 100 && Math.abs(stRoadPos(30) - 3.2 / 7 * 100) < 1e-9, 'stRoadPos');
+function meStatsHtml() {
+  const t = me.tot || attTotals(me.history || []), all = t.p + t.a + t.e;
+  if (!all) return '';
+  const pct = t.p + t.a ? Math.round(t.p / (t.p + t.a) * 100) : 100, days = t.first ? Math.max(1, Math.round((Date.now() - parseIso(t.first)) / 864e5)) : 0;
   const now = new Date(), mon = [];
-  for (let i = 5; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1), k = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; mon.push([k, d.toLocaleDateString('uk', { month: 'short' }).replace('.', ''), t.m[k] || 0]); }
-  const mx = Math.max(1, ...mon.map(x => x[2])), wdMax = Math.max(...t.wd), wdBest = wdMax ? DAYS[t.wd.indexOf(wdMax)] : '';
+  for (let i = 5; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1), k = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; mon.push([d.toLocaleDateString('uk', { month: 'short' }).replace('.', ''), t.m[k] || 0]); }
+  const mx = Math.max(1, ...mon.map(x => x[1])), wdMax = Math.max(...t.wd), monTot = mon.reduce((a, x) => a + x[1], 0);
   // ДЗ і роботи: остання здача кожного завдання
   const last = {};
   Object.values(meSubs).sort((a, b) => ms(a.created) - ms(b.created)).forEach(x => { last[x.hw] = x; });
-  const L = Object.values(last), cnt = s => L.filter(x => x.status === s).length;
+  const L = Object.values(last), ok = L.filter(x => x.status === 'ok').length;
   const wmax = Object.fromEntries((me.works || []).map(w => [w.id, w.max || 12]));
   const sc = L.filter(x => x.score != null && wmax[x.hw]).map(x => x.score / wmax[x.hw] * 12), avg = sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : 0;
-  const typBest = Math.max(0, ...Object.values(meTyp).map(x => +x.cpm || 0));
+  const typBest = Math.max(0, ...Object.values(meTyp).map(x => +x.cpm || 0)), tr = Object.keys(meTrain).length, nb = Object.keys(meNotebook).length;
   const goal = ST_GOALS.find(([n]) => n > t.p);
-  const fun = [[`⭐ ${g.lvl} рівень`, `${g.xp} XP`], [`🏅 ${g.medals.length}`, plural(g.medals.length, 'медаль', 'медалі', 'медалей')],
-    [`🎯 ${Object.keys(meTrain).length}`, 'днів у тренажерах'], typBest ? [`⌨️ ${typBest}`, 'зн/хв — рекорд друку'] : null,
-    [`📓 ${Object.keys(meNotebook).length}`, plural(Object.keys(meNotebook).length, 'запис', 'записи', 'записів') + ' у зошиті'], [`🖼 ${Object.keys(mePhotos).length}`, plural(Object.keys(mePhotos).length, 'робота', 'роботи', 'робіт')]].filter(Boolean);
-  return `<section class="st" aria-label="Моя статистика">
-    <h3 class="st-h">📊 Моя статистика</h3>
-    <div class="st-grid">
-      <div class="st-main">
-        <div class="ring st-ring" style="--p:${pct}"><strong>${pct}%</strong><small>відвідуваність</small></div>
-        <div><p class="st-big">${t.p} <span>${plural(t.p, 'урок', 'уроки', 'уроків')}</span></p>
-          <p class="st-sub">≈ ${t.p} ${plural(t.p, 'година', 'години', 'годин')} навчання${t.first ? `<br>разом з ${longDate(t.first)} · ${days} ${plural(days, 'день', 'дні', 'днів')}` : ''}</p>
-          ${goal ? `<p class="st-goal">Ще <b>${goal[0] - t.p}</b> до значка «${goal[1]}»</p>` : '<p class="st-goal">Усі значки за уроки зібрано 👑</p>'}</div>
-      </div>
-      <div class="st-att">
-        <span class="ok"><b>${t.p}</b>✅ був(ла)</span><span class="bad"><b>${t.a}</b>❌ пропущено</span><span class="ex"><b>${t.e}</b>↻ перенесено</span>
-        <p class="st-fire">🔥 Найдовша серія — <b>${me.best || 0}</b> ${plural(me.best || 0, 'урок', 'уроки', 'уроків')} поспіль${me.streak ? ` · зараз <b>${me.streak}</b>` : ''}</p>
-      </div>
-      <div class="st-chart">
-        <p class="st-k">Уроки за місяцями${wdBest ? `<span>улюблений день — ${wdBest.toLowerCase()}</span>` : ''}</p>
-        <div class="st-bars">${mon.map(([k, n, v], i) => `<div class="${i === 5 ? 'cur' : ''}" title="${n}: ${v}"><i style="--v:${v / mx}"><em>${v || ''}</em></i><small>${n}</small></div>`).join('')}</div>
-      </div>
-      <div class="st-hw">
-        <p class="st-k">Домашні й роботи</p>
-        <p class="st-hwn"><b>${L.length}</b> ${plural(L.length, 'здане завдання', 'здані завдання', 'зданих завдань')}</p>
-        <div class="st-chips"><span class="ok">✔ ${cnt('ok')} зараховано</span>${cnt('new') ? `<span>⏳ ${cnt('new')} на перевірці</span>` : ''}${cnt('redo') ? `<span class="warn">🔁 ${cnt('redo')} доопрацювати</span>` : ''}</div>
-        ${sc.length ? `<p class="st-avg">Середній бал за роботи: <b>${avg.toFixed(1)}</b> / 12</p>` : ''}
-      </div>
-      <div class="st-fun">${fun.map(([a, b]) => `<span><b>${a}</b><small>${b}</small></span>`).join('')}</div>
+  const facts = [
+    wdMax && ['📅', `Найчастіше займаєшся <b>${['в понеділок', 'у вівторок', 'в середу', 'в четвер', "у п'ятницю", 'в суботу', 'в неділю'][t.wd.indexOf(wdMax)]}</b>`],
+    me.best && ['🔥', `Рекорд — <b>${me.best}</b> ${plural(me.best, 'урок', 'уроки', 'уроків')} поспіль без пропусків`],
+    L.length && ['📚', `Здано <b>${L.length}</b> ${plural(L.length, 'завдання', 'завдання', 'завдань')}, зараховано <b>${ok}</b>`],
+    sc.length && ['🎓', `Середній бал за роботи — <b>${avg.toFixed(1)}</b> з 12`],
+    typBest && ['⌨️', `Рекорд друку — <b>${typBest}</b> зн/хв`],
+    tr && ['🎯', `<b>${tr}</b> ${plural(tr, 'день', 'дні', 'днів')} у тренажерах`],
+    nb && ['📓', `<b>${nb}</b> ${plural(nb, 'запис', 'записи', 'записів')} у зошиті`],
+  ].filter(Boolean);
+  const seg = (n, c) => n ? `<i class="${c}" style="flex:${n}"></i>` : '';
+  return `<section class="st" aria-label="Мій шлях">
+    <div class="st-top">
+      <p class="st-big"><b>${t.p}</b> ${plural(t.p, 'урок', 'уроки', 'уроків')} <span>≈ ${t.p} ${plural(t.p, 'година', 'години', 'годин')} коду</span></p>
+      ${t.first ? `<p class="st-since">Разом з ${longDate(t.first)}<br><b>${days}</b> ${plural(days, 'день', 'дні', 'днів')} навчання</p>` : ''}
+    </div>
+    <div class="st-road" style="--x:${stRoadPos(t.p)}%">
+      <div class="st-track"><i></i><span class="st-me"></span></div>
+      <ol>${[0, ...ST_GOALS.map(x => x[0])].map(n => `<li class="${t.p >= n ? 'on' : ''}">${n || 'старт'}</li>`).join('')}</ol>
+      <p class="st-next">${goal ? `Ще <b>${goal[0] - t.p}</b> до значка «${goal[1]}»` : 'Усі значки за уроки зібрано 👑'}</p>
+    </div>
+    <div class="st-att">
+      <div class="st-seg">${seg(t.p, 'ok')}${seg(t.a, 'bad')}${seg(t.e, 'ex')}</div>
+      <p><span class="ok">✅ був <b>${t.p}</b></span><span class="bad">❌ пропустив <b>${t.a}</b></span><span class="ex">↻ переніс <b>${t.e}</b></span><span class="pc">відвідуваність <b>${pct}%</b></span></p>
+    </div>
+    <div class="st-low">
+      <div class="st-mon"><p class="st-k">За пів року — ${monTot} ${plural(monTot, 'урок', 'уроки', 'уроків')}</p>
+        <div class="st-bars">${mon.map(([n, v], i) => `<div class="${i === 5 ? 'cur' : ''}" title="${n}: ${v}"><em>${v || ''}</em><i style="--v:${v / mx}"></i><small>${n}</small></div>`).join('')}</div></div>
+      ${facts.length ? `<ul class="st-facts">${facts.map(([e, s]) => `<li><span>${e}</span><p>${s}</p></li>`).join('')}</ul>` : ''}
     </div>
   </section>`;
 }
