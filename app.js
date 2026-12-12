@@ -954,7 +954,7 @@ function render() {
   $('#trialBtn').hidden = !!me;
   $('#refHi').hidden = !myRef() || !!me || isTeacher;
   const cm = contest[monthKey()];
-  $('#contestHi').hidden = !cm || !!me;
+  $('#contestHi').hidden = !cm || !!me || isTeacher; // викладачу банер не потрібен — челендж у вкладці «Челендж»
   if (cm) $('#contestHi').innerHTML = `<span>🏆</span><span><b>Челендж місяця: «${esc(cm.title)}»</b><small>${cm.winner ? `Переможець — ${esc(cm.winnerName || '')} 👑` : 'Подивись роботи учнів і проголосуй ⭐'}</small></span><i>›</i>`;
   $('#refGift').textContent = giftText();
   const q = $('#search').value.trim().toLowerCase(), v = viewWeek(), memo = {}, on = d => memo[d] ||= slotsOn(d);
