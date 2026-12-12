@@ -1944,6 +1944,10 @@ $('#noteForm').onsubmit = e => {
   run((topic || homework ? F.setDoc(ref, { student: n, date, topic, homework }) : F.deleteDoc(ref)).then(() => toast('Нотатку збережено')));
 };
 document.querySelectorAll('dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
+// ↑ Наверх: лише викладачу, коли сторінку прокручено далі першого екрана
+const toTopSync = () => $('#toTop').classList.toggle('show', isTeacher && scrollY > 600);
+addEventListener('scroll', toTopSync, { passive: true });
+$('#toTop').onclick = () => scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 
 $('#photoDlg').onclick = async e => {
   const pb = e.target.closest('[data-pub]');
