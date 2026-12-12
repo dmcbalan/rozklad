@@ -7,6 +7,7 @@
  *  💬 нові повідомлення в чаті від учнів і батьків;
  *  📬 здані ДЗ, практичні й екзаменаційні роботи;
  *  ⏰ за 5 хв до уроку: хто, з котрої до котрої (кілька годин поспіль — одним повідомленням), тип заняття.
+ *  📚 напередодні уроку (з HW_HOUR) — учню нагадування про нездане ДЗ (кабінет + push), викладачу — підсумок.
  *
  * Як підключити — див. README розкладу, розділ «Сповіщення в Telegram».
  */
@@ -18,6 +19,7 @@ const SITE = 'https://balanstudy.com.ua/rozklad/';
 const MEET = 'https://meet.google.com/fyx-nwim-wno';
 const REMIND_MIN = 5; // за скільки хвилин до уроку нагадувати викладачу (Telegram)
 const PUSH_MIN = 15;  // за скільки хвилин до уроку нагадувати учню (push на телефон)
+const HW_HOUR = 18;   // о котрій (за Києвом) напередодні уроку нагадувати учню про нездане ДЗ; щоб вимкнути — 24
 const KIND = { regular: 'за розкладом', makeup: 'відпрацювання', extra: 'додаткове', moved: 'перенос', trial: '🎁 пробний урок' };
 
 /** 1) Запустіть один раз після того, як написали боту /start. */
@@ -48,7 +50,7 @@ function check() {
   try {
     const lines = [];
     // кожна частина окремо: якщо, наприклад, ще будується індекс для ДЗ, чат і нагадування про уроки однаково працюють
-    [() => events_(lines, 'messages'), () => events_(lines, 'subs'), () => reminders_(lines), () => pushes_()].forEach(part => { try { part(); } catch (e) { notifyError_(e); } });
+    [() => events_(lines, 'messages'), () => events_(lines, 'subs'), () => reminders_(lines), () => pushes_(), () => hwReminders_(lines)].forEach(part => { try { part(); } catch (e) { notifyError_(e); } });
     if (lines.length) send_(lines.join('\n\n'));
   } finally { lock.releaseLock(); }
 }
@@ -134,6 +136,47 @@ function reminders_(lines) {
       '\n🏷 ' + (KIND[s.kind] || s.kind) + '\n<a href="' + MEET + '">🎥 Meet</a> · <a href="' + SITE + '#tab:marks">Відмітки</a>');
   });
   props.setProperty('SENT', JSON.stringify(sent));
+}
+
+// ---------- 📚 нагадування учню про нездане ДЗ: напередодні уроку, з HW_HOUR, раз на день ----------
+// «Нездане» = до останнього ДЗ (за 30 днів) немає здачі або останню здачу повернуто на доопрацювання.
+// Учню: сповіщення в кабінеті (дзвіночок) + push на телефон, якщо він увімкнув «🔔 Нагадувати». Викладачу — один підсумок у Telegram.
+function hwReminders_(lines) {
+  const now = new Date();
+  if (+Utilities.formatDate(now, TZ, 'H') < HW_HOUR) return;
+  const tmr = new Date(now.getTime() + 864e5), date = Utilities.formatDate(tmr, TZ, 'yyyy-MM-dd');
+  const oldest = Utilities.formatDate(new Date(now.getTime() - 30 * 864e5), TZ, 'yyyy-MM-dd');
+  const props = PropertiesService.getScriptProperties(), sent = JSON.parse(props.getProperty('SENT_HW') || '{}');
+  Object.keys(sent).forEach(k => { if (!k.startsWith(date)) delete sent[k]; });
+  const slots = daySlots_(date, +Utilities.formatDate(tmr, TZ, 'u') - 1), first = {};
+  Object.keys(slots).map(Number).sort((a, b) => a - b).forEach(h => { const s = slots[h]; if (s.kind !== 'trial' && !(s.student in first)) first[s.student] = h; });
+  const names = Object.keys(first).filter(n => !sent[date + '|' + n]);
+  if (!names.length) return props.setProperty('SENT_HW', JSON.stringify(sent));
+  const tokOf = Object.fromEntries(Object.entries(students_().byToken).map(([t, n]) => [n, t])), done = [];
+  names.forEach(name => {
+    sent[date + '|' + name] = 1; // перевіряємо раз на день, навіть якщо ДЗ здане чи кабінету немає
+    props.setProperty('SENT_HW', JSON.stringify(sent)); // одразу — щоб збій на іншому учні не повторив нагадування цьому
+    const tok = tokOf[name];
+    if (!tok) return;
+    const hw = fs_('POST', ':runQuery', { structuredQuery: { from: [{ collectionId: 'notes' }], where: { fieldFilter: { field: { fieldPath: 'student' }, op: 'EQUAL', value: { stringValue: name } } } } })
+      .filter(r => r.document).map(r => fields_(r.document.fields))
+      .filter(x => String(x.homework || '').trim() && x.date < date && x.date >= oldest)
+      .sort((a, b) => a.date < b.date ? 1 : -1)[0];
+    if (!hw) return;
+    const mine = (fs_('GET', '/public/' + tok + '/subs?pageSize=300').documents || []).map(d => fields_(d.fields))
+      .filter(x => x.hw === hw.date).sort((a, b) => String(a.created) < String(b.created) ? -1 : 1), last = mine[mine.length - 1];
+    if (last && last.status !== 'redo') return; // здане (на перевірці чи зараховане)
+    const redo = !!last, at = pad_(first[name]) + ':00';
+    const text = redo ? '🔁 ДЗ від ' + dmy_(hw.date) + ' повернуто на доопрацювання. Завтра урок о ' + at + ' — встигни виправити й надіслати ще раз 💪'
+      : '📚 Завтра урок о ' + at + ', а ДЗ від ' + dmy_(hw.date) + ' ще не здане: «' + cut_(hw.homework, 90) + '». Встигни здати — вкладка «Домашні» 📤';
+    fs_('POST', '/public/' + tok + '/notifs', { fields: { type: { stringValue: 'hw' }, text: { stringValue: text.slice(0, 300) }, created: { timestampValue: new Date().toISOString() } } });
+    (fs_('GET', '/public/' + tok + '/push?pageSize=20').documents || []).forEach(d => {
+      const code = fcm_(fields_(d.fields).t, { title: redo ? '🔁 ДЗ на доопрацюванні' : '📚 Не забудь про ДЗ', body: 'Завтра урок о ' + at + ' — ' + (redo ? 'виправ і надішли ще раз' : 'встигни здати домашнє завдання') + ' 💪', url: SITE + '?s=' + tok, tag: 'hw-' + date });
+      if (code === 404 || code === 400) fs_('DELETE', '/' + d.name.split('/documents/')[1]);
+    });
+    done.push(name + (redo ? ' — доопрацювання' : ''));
+  });
+  if (done.length) lines.push('📚 <b>Нагадав про нездане ДЗ</b> (урок завтра):\n' + done.map(esc_).join('\n'));
 }
 
 // ---------- push-нагадування учню (його телефон/компʼютер, якщо він натиснув «🔔 Нагадувати» в кабінеті) ----------
