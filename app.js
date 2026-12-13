@@ -1249,8 +1249,20 @@ function renderStats() {
     .reduce((a, x) => (a[x.student] = (a[x.student] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1]).slice(0, 3);
   // Зарахування на абонемент за місяць: коли, хто, скільки уроків і грошей
   const pays = Object.entries(payments).map(([id, x]) => ({ id, ...x })).filter(x => x.date.startsWith(statMonth) && !isTest(x.student)).sort((a, b) => b.date.localeCompare(a.date));
-  const payLog = !pays.length ? '' : `<h4 class="sep">Зарахування на абонемент · ${pays.length}</h4>
-    <ul class="pz">${pays.map(x => `<li><time>${shortDate(x.date)}</time><b>${esc(x.student)}</b><span class="pz-n">${x.lessons > 0 ? '+' : ''}${x.lessons || 0} ${plural(Math.abs(x.lessons || 0), 'урок', 'уроки', 'уроків')}</span><button class="pz-sum" data-payfix="${esc(x.id)}" title="Виправити суму">${money(x.amount || 0)}${x.disc != null ? ` <small>−${x.disc}%</small>` : ''} <i>✏️</i></button></li>`).join('')}</ul>`;
+  const pzKind = n => n === 20 ? 'k20' : n === 10 ? 'k10' : n === 1 ? 'k1' : 'kx';
+  const pzSum = pays.reduce((a, x) => a + (x.amount || 0), 0), pzLes = pays.reduce((a, x) => a + Math.max(0, x.lessons || 0), 0);
+  const pzMix = ['k20', 'k10', 'k1', 'kx'].map(k => [k, pays.filter(x => pzKind(x.lessons) === k).reduce((a, x) => a + (x.amount || 0), 0)]).filter(([, v]) => v > 0);
+  const PZ_LBL = { k20: 'по 20', k10: 'по 10', k1: 'разові', kx: 'інші' };
+  const payLog = !pays.length ? '' : `<section class="pz">
+    <header class="pz-hd"><div><h4>💳 Зарахування на абонемент</h4><small>${pays.length} ${plural(pays.length, 'оплата', 'оплати', 'оплат')} · ${pzLes} ${plural(pzLes, 'урок', 'уроки', 'уроків')}</small></div><strong>${money(pzSum)}</strong></header>
+    ${pzSum > 0 ? `<div class="pz-mix" role="img" aria-label="Звідки дохід">${pzMix.map(([k, v]) => `<i class="${k}" style="flex:${v}"></i>`).join('')}</div>
+    <p class="pz-leg">${pzMix.map(([k, v]) => `<span class="${k}"><i></i>${PZ_LBL[k]} · ${money(v)}</span>`).join('')}</p>` : ''}
+    <ul>${pays.map(x => { const d = parseIso(x.date); return `<li class="${pzKind(x.lessons)}">
+      <time datetime="${esc(x.date)}"><b>${d.getDate()}</b>${d.toLocaleDateString('uk', { month: 'short' })}</time>
+      ${faceOf(x.student)}
+      <div class="pz-who"><b>${esc(x.student)}</b><span class="pz-pk">${x.lessons > 0 ? '+' : ''}${x.lessons || 0} ${plural(Math.abs(x.lessons || 0), 'урок', 'уроки', 'уроків')}</span>${x.disc != null ? `<span class="pz-disc">−${x.disc}%</span>` : ''}</div>
+      <button class="pz-sum" data-payfix="${esc(x.id)}" title="Виправити суму">${money(x.amount || 0)}<i>✏️</i></button></li>`; }).join('')}</ul>
+  </section>`;
   $('#statsBody').innerHTML = `
     <div class="st-top">
       <div class="hero-num"><small>Дохід за місяць</small><strong>${money(s.income)}</strong>

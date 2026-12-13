@@ -2479,14 +2479,31 @@ html.xmas .xhat { display: block; }
 .test-new .test-k { margin: 0; flex: 1 1 260px; }
 
 /* 💳 Статистика: зарахування на абонемент за місяць */
-.pz { max-width: 620px; list-style: none; margin: 8px 0 0; padding: 0; font-variant-numeric: tabular-nums; }
-.pz li { display: flex; align-items: baseline; gap: 12px; padding: 9px 4px; border-top: 1px solid var(--line); font-size: 14px; }
+.pz { max-width: 680px; margin: 26px 0 8px; padding: 18px; border-radius: 22px; background: var(--surf); box-shadow: inset 0 0 0 1px var(--line); font-variant-numeric: tabular-nums; }
+.pz .k20 { --pk: var(--acc2, #8A5CF6); } .pz .k10 { --pk: var(--mint); } .pz .k1 { --pk: var(--warn); } .pz .kx { --pk: var(--mute); }
+.pz-hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.pz-hd h4 { margin: 0; font-size: 16px; font-weight: 800; }
+.pz-hd small { color: var(--mute); font-size: 13px; }
+.pz-hd strong { font-size: 26px; font-weight: 800; line-height: 1; white-space: nowrap; }
+.pz-mix { display: flex; gap: 3px; height: 10px; margin: 14px 0 8px; }
+.pz-mix i { min-width: 6px; border-radius: 99px; background: var(--pk); }
+.pz-leg { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 6px; font-size: 12px; color: var(--mute); }
+.pz-leg i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--pk); }
+.pz ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.pz li { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 0; border-top: 1px dashed var(--line); }
 .pz li:first-child { border-top: 0; }
-.pz time { flex: 0 0 64px; color: var(--mute); font-size: 13px; }
-.pz b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pz-n { color: var(--mute); font-size: 13px; white-space: nowrap; }
-.pz-sum { flex: 0 0 auto; min-width: 84px; text-align: right; font: inherit; font-weight: 700; white-space: nowrap; color: inherit; background: none; border: 0; padding: 2px 4px; border-radius: 8px; cursor: pointer; }
-.pz-sum i { font-style: normal; font-size: 11px; opacity: .35; }
-.pz-sum:hover, .pz-sum:focus-visible { background: var(--surf); }
-.pz-sum:hover i { opacity: 1; }
-.pz-sum small { color: var(--mute); font-weight: 600; }
+.pz time { flex: none; width: 44px; padding: 4px 0 5px; border-radius: 10px; text-align: center; font-size: 10px; line-height: 1.1; text-transform: uppercase; letter-spacing: .04em; color: var(--mute);
+  background: var(--surf2); box-shadow: inset 0 3px 0 var(--pk); }
+.pz time b { display: block; font-size: 18px; color: var(--ink); letter-spacing: 0; }
+.pz li > .avatar, .pz li > .av-face { width: 36px; height: 36px; border-radius: 50%; font-size: 15px; }
+.pz li > .av-face svg { width: 32px; height: 32px; }
+.pz-who { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.pz-who b { flex: 1 0 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.pz-pk { padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 700; color: var(--pk); box-shadow: inset 0 0 0 1.5px var(--pk); }
+.pz-disc { padding: 1px 7px; border-radius: 99px; font-size: 12px; font-weight: 700; color: #fff; background: var(--pink); }
+.pz-sum { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: var(--ink);
+  font: inherit; font-size: 16px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+.pz-sum i { font-style: normal; font-size: 12px; opacity: .3; transition: opacity .15s; }
+.pz-sum:hover, .pz-sum:focus-visible { background: var(--surf2); }
+.pz-sum:hover i, .pz-sum:focus-visible i { opacity: 1; }
+@media (max-width: 520px) { .pz { padding: 14px 12px; border-radius: 18px; } .pz-hd strong { font-size: 22px; } .pz li { gap: 9px; } .pz li > .avatar, .pz li > .av-face { display: none; } }
