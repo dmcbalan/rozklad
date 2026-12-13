@@ -2182,24 +2182,24 @@ function meStatsHtml() {
     nb && ['📓', `<b>${nb}</b> ${plural(nb, 'запис', 'записи', 'записів')} у зошиті`],
   ].filter(Boolean);
   const seg = (n, c) => n ? `<i class="${c}" style="flex:${n}"></i>` : '';
-  return `<section class="st" aria-label="Мій шлях">
-    <div class="st-top">
-      <p class="st-big"><b>${t.p}</b> ${plural(t.p, 'урок', 'уроки', 'уроків')} <span>≈ ${t.p} ${plural(t.p, 'година', 'години', 'годин')} коду</span></p>
-      ${t.first ? `<p class="st-since">Разом з ${longDate(t.first)}<br><b>${days}</b> ${plural(days, 'день', 'дні', 'днів')} навчання</p>` : ''}
+  return `<section class="mp" aria-label="Мій шлях">
+    <div class="mp-top">
+      <p class="mp-big"><b>${t.p}</b> ${plural(t.p, 'урок', 'уроки', 'уроків')} <span>≈ ${t.p} ${plural(t.p, 'година', 'години', 'годин')} коду</span></p>
+      ${t.first ? `<p class="mp-since">Разом з ${longDate(t.first)}<br><b>${days}</b> ${plural(days, 'день', 'дні', 'днів')} навчання</p>` : ''}
     </div>
-    <div class="st-road" style="--x:${stRoadPos(t.p)}%">
-      <div class="st-track"><i></i><span class="st-me"></span></div>
+    <div class="mp-road" style="--x:${stRoadPos(t.p)}%">
+      <div class="mp-track"><i></i><span class="mp-me"></span></div>
       <ol>${[0, ...ST_GOALS.map(x => x[0])].map(n => `<li class="${t.p >= n ? 'on' : ''}">${n || 'старт'}</li>`).join('')}</ol>
-      <p class="st-next">${goal ? `Ще <b>${goal[0] - t.p}</b> до значка «${goal[1]}»` : 'Усі значки за уроки зібрано 👑'}</p>
+      <p class="mp-next">${goal ? `Ще <b>${goal[0] - t.p}</b> до значка «${goal[1]}»` : 'Усі значки за уроки зібрано 👑'}</p>
     </div>
-    <div class="st-att">
-      <div class="st-seg">${seg(t.p, 'ok')}${seg(t.a, 'bad')}${seg(t.e, 'ex')}</div>
+    <div class="mp-att">
+      <div class="mp-seg">${seg(t.p, 'ok')}${seg(t.a, 'bad')}${seg(t.e, 'ex')}</div>
       <p><span class="ok">✅ був <b>${t.p}</b></span><span class="bad">❌ пропустив <b>${t.a}</b></span><span class="ex">↻ переніс <b>${t.e}</b></span><span class="pc">відвідуваність <b>${pct}%</b></span></p>
     </div>
-    <div class="st-low">
-      <div class="st-mon"><p class="st-k">За пів року — ${monTot} ${plural(monTot, 'урок', 'уроки', 'уроків')}</p>
-        <div class="st-bars">${mon.map(([n, v], i) => `<div class="${i === 5 ? 'cur' : ''}" title="${n}: ${v}"><em>${v || ''}</em><i style="--v:${v / mx}"></i><small>${n}</small></div>`).join('')}</div></div>
-      ${facts.length ? `<ul class="st-facts">${facts.map(([e, s]) => `<li><span>${e}</span><p>${s}</p></li>`).join('')}</ul>` : ''}
+    <div class="mp-low">
+      <div class="mp-mon"><p class="mp-k">За пів року — ${monTot} ${plural(monTot, 'урок', 'уроки', 'уроків')}</p>
+        <div class="mp-bars">${mon.map(([n, v], i) => `<div class="${i === 5 ? 'cur' : ''}" title="${n}: ${v}"><em>${v || ''}</em><i style="--v:${v / mx}"></i><small>${n}</small></div>`).join('')}</div></div>
+      ${facts.length ? `<ul class="mp-facts">${facts.map(([e, s]) => `<li><span>${e}</span><p>${s}</p></li>`).join('')}</ul>` : ''}
     </div>
   </section>`;
 }
