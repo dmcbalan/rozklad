@@ -527,7 +527,7 @@ const byTime = list => list.sort((a, b) => ms(a.created) - ms(b.created));
 const chatRoot = tok => tok.startsWith('g:') ? ['parents', tok.slice(2)] : ['public', tok];
 const chatTok = k => k?.startsWith('g:') ? (students[k.slice(2)]?.ptok ? 'g:' + students[k.slice(2)].ptok : undefined) : students[k]?.token;
 // Код з «Додатків» у чаті: ```мова:рядок_помилки, код, ```, далі пояснення помилки (мови — лише відомі, щоб не підсвічувати сміттям)
-const codeMsg = t => { const m = /^```(py|lua|cpp|html|css|js)(?::(\d+))?\n/.exec(t || ''), end = m ? t.lastIndexOf('\n```') : -1;
+const codeMsg = t => { const m = /^```(py|lua|cpp|c|html|css|js)(?::(\d+))?\n/.exec(t || ''), end = m ? t.lastIndexOf('\n```') : -1;
   return m && end >= m[0].length - 1 ? { lang: m[1], line: +m[2] || 0, code: t.slice(m[0].length, end), rest: t.slice(end + 4).trim() } : null; };
 console.assert((c => c.lang === 'py' && c.line === 2 && c.code === 'a\nb' && c.rest === '❌ x')(codeMsg('```py:2\na\nb\n```\n❌ x')) && !codeMsg('```evil\nx\n```') && !codeMsg('привіт'), 'codeMsg');
 const msgText = m => m.kind === 'sticker' ? '🎨 ' + (STK[m.text]?.[0] || 'Стікер') : (c => c && '💻 Код · ' + (NB_LANGS[c.lang] || c.lang))(codeMsg(m.text)) || m.text || { image: '📷 Фото', file: '📎 ' + (m.name || 'Файл'), voice: '🎤 Голосове' }[m.kind] || '';
@@ -982,6 +982,11 @@ function render() {
 // ---------- Кабінет викладача ----------
 // Учні, що «Завершили навчання», не показуються у відмітках, підказках і основному списку
 const isArchived = n => !!students[n]?.archived;
+// 🧪 Тестовий учень: справжній кабінет, щоб перевіряти все очима учня. Не йде в статистику, дохід, нагадування про оплату й відгуки на сайті
+const TEST_NAME = 'Тестовий учень';
+const isTest = n => !!students[n]?.test;
+const isTestTok = t => !!t && Object.values(students).some(st => st.test && st.token === t);
+const realRatings = () => Object.values(ratings).filter(x => !isTestTok(x.token));
 function allNames() {
   return [...new Set([...Object.keys(students), ...Object.values(lessons)])].filter(n => !isArchived(n)).sort((a, b) => a.localeCompare(b, 'uk'));
 }
@@ -1062,7 +1067,7 @@ function renderStudents(recs, rem) {
     .map(([k]) => k.split('-').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1])
     .map(([dd, h]) => `${SHORT[dd]} ${pad(h)}:00`).join(' · ');
   // Нагадування про оплату: коли в абонементі лишилось 3 уроки чи менше
-  const due = allNames().filter(n => (students[n]?.paid || 0) > 0 && rem(n) <= 3).sort((a, b) => rem(a) - rem(b));
+  const due = allNames().filter(n => !isTest(n) && (students[n]?.paid || 0) > 0 && rem(n) <= 3).sort((a, b) => rem(a) - rem(b));
   const dueBox = due.length ? `<div class="due"><p><b>⏰ Час нагадати про оплату</b> <span class="muted small">натисни, щоб скопіювати готове повідомлення</span></p>
     <div class="due-list">${due.map(n => `<button class="pack" data-msg="remind" data-name="${esc(n)}">💬 ${esc(n)} · <b>${rem(n)}</b></button>`).join('')}</div></div>` : '';
   // пошук і фільтри: ім'я, «закінчується абонемент», «заморожені», «не здали ДЗ» (останнє ДЗ без жодної здачі)
@@ -1071,10 +1076,10 @@ function renderStudents(recs, rem) {
   const noHw = n => { const tok = students[n]?.token, last = notesOf(n).find(x => x.homework); return !!(tok && last && !Object.values(subs).some(x => x.token === tok && x.hw === last.date)); };
   const FILT = { all: ['Усі', () => true], low: ['💰 Закінчується абонемент', n => (students[n]?.paid || 0) > 0 && rem(n) <= 3], frozen: ['❄️ Заморожені', frozen], nohw: ['📝 Не здали ДЗ', noHw] };
   if (!FILT[stuFilter]) stuFilter = 'all';
-  const names = allNames();
+  const names = allNames().filter(n => !isTest(n)), testN = allNames().find(isTest);
   $('#stuFilt').innerHTML = Object.entries(FILT).map(([k, [t, f]]) => `<button type="button" data-filt="${k}"${k === stuFilter ? ' class="on"' : ''}>${t}<b>${names.filter(f).length}</b></button>`).join('');
   const shown = names.filter(n => FILT[stuFilter][1](n) && (!q || n.toLowerCase().includes(q)));
-  $('#students').innerHTML = (stuFilter === 'all' && !q ? dueBox : '') + (shown.length ? '' : '<p class="empty">Нікого не знайдено</p>') + shown.sort((a, b) => rem(a) - rem(b)).map(n => {
+  const card = n => {
     const r = rem(n), st = students[n] || {};
     const last = (recs[n] || []).slice(0, 10).reverse();
     const pr = progress(recs[n] || []);
@@ -1131,7 +1136,11 @@ function renderStudents(recs, rem) {
         </div></div>
       </div>
     </article>`;
-  }).join('') + archivedHtml();
+  };
+  const top = stuFilter === 'all' && !q;
+  const testBox = !top ? '' : testN ? `<section class="test-stu"><p class="test-k">🧪 Тестовий учень <small>твій кабінет для перевірки: роби тут усе, що й учні. Не потрапляє в статистику, дохід, нагадування про оплату й відгуки на сайті</small></p>${card(testN)}</section>`
+    : `<section class="test-stu test-new"><p class="test-k">🧪 Тестовий учень <small>окремий кабінет, щоб перевіряти все очима учня, — без впливу на статистику й дохід</small></p><button class="ghost" id="mkTest">+ Створити тестового учня</button></section>`;
+  $('#students').innerHTML = testBox + (top ? dueBox : '') + (shown.length ? '' : '<p class="empty">Нікого не знайдено</p>') + shown.sort((a, b) => rem(a) - rem(b)).map(card).join('') + archivedHtml();
 }
 // Підтвердження видалення: друге натискання протягом 8 с (стан живе поза розміткою, бо список перемальовується)
 const sure = {};
@@ -1205,12 +1214,12 @@ async function purgeStudent(n) {
 
 // ----- Статистика -----
 function monthStats(m) {
-  const at = Object.values(attendance).filter(x => x.date.startsWith(m));
-  const ch = Object.values(changes).filter(x => x.date.startsWith(m));
+  const at = Object.values(attendance).filter(x => x.date.startsWith(m) && !isTest(x.student));
+  const ch = Object.values(changes).filter(x => x.date.startsWith(m) && !isTest(x.student));
   const held = at.filter(x => x.status === 'present');
   const charged = at.filter(x => CHARGED.includes(x.status)).length;
   return {
-    income: Object.values(payments).filter(p => p.date.startsWith(m)).reduce((s, p) => s + (p.amount || 0), 0),
+    income: Object.values(payments).filter(p => p.date.startsWith(m) && !isTest(p.student)).reduce((s, p) => s + (p.amount || 0), 0),
     held: held.length,
     makeup: held.filter(x => x.kind === 'makeup').length,
     extra: held.filter(x => x.kind === 'extra').length,
@@ -1220,7 +1229,7 @@ function monthStats(m) {
     byStudent: ch.filter(x => x.kind === 'moved').length,
     cancelled: ch.filter(x => x.kind === 'cancel' && !x.to).length,
     extraPlanned: ch.filter(x => x.kind === 'extra').length,
-    ...avgRating(Object.values(ratings).filter(x => x.date.startsWith(m))),
+    ...avgRating(realRatings().filter(x => x.date.startsWith(m))),
   };
 }
 const monthName = m => new Date(m + '-15T12:00').toLocaleDateString('uk', { month: 'long', year: 'numeric' });
@@ -1233,7 +1242,7 @@ function renderStats() {
   const rows = months.map(m => ({ m, ...monthStats(m) }));
   const max = Math.max(1, ...rows.map(r => r.income));
   const absentTop = Object.entries(Object.values(attendance)
-    .filter(x => x.status === 'absent' && x.date >= shiftMonth(statMonth, -2) && x.date.slice(0, 7) <= statMonth)
+    .filter(x => x.status === 'absent' && !isTest(x.student) && x.date >= shiftMonth(statMonth, -2) && x.date.slice(0, 7) <= statMonth)
     .reduce((a, x) => (a[x.student] = (a[x.student] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1]).slice(0, 3);
   $('#statsBody').innerHTML = `
     <div class="st-top">
@@ -2108,6 +2117,11 @@ $('#students').onclick = async e => {
   catch { toast(url); }
 };
 
+document.addEventListener('click', e => {
+  if (!e.target.closest('#mkTest') || !isTeacher) return;
+  if (students[TEST_NAME] && !students[TEST_NAME].test) return toast(`Учень «${TEST_NAME}» уже є — перейменуй його`);
+  run(F.setDoc(F.doc(db, 'students', TEST_NAME), { name: TEST_NAME, test: true, token: newCode(8), paid: 8, course: COURSES[0] || '' }, { merge: true }).then(() => toast('🧪 Тестового учня створено — відкривай «Кабінет ↗»')));
+});
 $('#addStudent').onsubmit = e => {
   e.preventDefault();
   const name = cleanName(e.target.elements['name'].value);
@@ -2613,7 +2627,7 @@ $('#backupBtn').onclick = downloadBackup;
 // Вставляти й копіювати не можна: учень записує сам — так краще запам'ятовується.
 let meNotebook = {}, meNotebookReady = false, nbCur = null, nbSaveT = 0;
 const NB_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'BR', 'DIV', 'P', 'SPAN', 'FONT', 'UL', 'OL', 'LI', 'BLOCKQUOTE']);
-const NB_LANGS = { py: 'Python', cpp: 'C++', lua: 'Lua (Roblox)', cs: 'C#', java: 'Java', js: 'JavaScript', html: 'HTML', css: 'CSS', txt: 'Текст' };
+const NB_LANGS = { py: 'Python', c: 'C', cpp: 'C++', lua: 'Lua (Roblox)', cs: 'C#', java: 'Java', js: 'JavaScript', html: 'HTML', css: 'CSS', txt: 'Текст' };
 const nbColorOk = c => /^(#[0-9a-f]{3,6}|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\))$/i.test(String(c || '').trim());
 // лишаємо тільки дозволені теги й колір — решту (скрипти, посилання, картинки, стилі) відкидаємо, текст зберігаємо
 function nbClean(html) {
@@ -2659,6 +2673,8 @@ const NB_HI = (() => {
       bi: nbW('print input len range int str float bool list dict set tuple open abs min max sum sorted reversed enumerate zip map filter round type isinstance super self random math') },
     cpp: cLike('auto bool break case catch char class const constexpr continue default delete do double else enum explicit false float for friend if inline int long namespace new nullptr operator private protected public return short signed sizeof static struct switch template this throw true try typedef typename union unsigned using virtual void volatile while',
       'std cout cin endl string vector map set pair printf scanf main size push_back begin end getline sort swap', [['p', '#\\s*\\w+(?:\\s*<[^>\\n]*>)?']]),
+    c: cLike('auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while bool true false NULL',
+      'printf scanf puts gets fgets getchar putchar malloc calloc realloc free strlen strcpy strcat strcmp memset memcpy rand srand time abs sqrt pow main size_t FILE stdin stdout EOF', [['p', '#\\s*\\w+(?:\\s*<[^>\\n]*>)?']]),
     lua: { re: rx([['c', '--\\[\\[[\\s\\S]*?\\]\\]|--.*'], ['s', `\\[\\[[\\s\\S]*?\\]\\]|${S}`], ['n', N], ['w', W]]),
       kw: nbW('and break do else elseif end false for function goto if in local nil not or repeat return then true until while continue'),
       bi: nbW('print io read write string math table pairs ipairs tostring tonumber type pcall error select game workspace script wait task warn Instance Vector3 Color3 CFrame Players') },
@@ -2688,7 +2704,7 @@ function nbHi(src, lang) {
 console.assert(nbHi('def f(x): # hi\n  return "a" + 1', 'py') === `<span class="t-k">def</span> <span class="t-f">f</span>(x): <span class="t-c"># hi</span>\n  <span class="t-k">return</span> <span class="t-s">${esc('"a"')}</span> + <span class="t-n">1</span>`, 'nbHi(py)');
 console.assert(nbHi('#include <iostream>\nint main() { cout << "x"; } // c', 'cpp').includes(`<span class="t-p">${esc('#include <iostream>')}</span>`), 'nbHi(cpp)');
 // ---------- ▶ Запуск коду в зошиті: Python (Pyodide) і JavaScript у Web Worker — нескінченний цикл не вішає сторінку, «Стоп» просто вбиває воркер ----------
-const RUNNABLE = { py: 'Python', js: 'JavaScript', lua: 'Lua', cpp: 'C++' };
+const RUNNABLE = { py: 'Python', js: 'JavaScript', lua: 'Lua', c: 'C', cpp: 'C++' };
 const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
 const LUA_JS = 'https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.js';
 const RUN_WORKER = `
@@ -2825,7 +2841,7 @@ function nbExplain(m, code) {
     const lines = [...m.msg.matchAll(/File "<exec>", line (\d+)/g)];
     if (lines.length) line = +lines.at(-1)[1];
     if ([...m.msg.matchAll(/File "/g)].length > 1) trace = m.msg.replace(/^Помилка:\n/, ''); // виклики функцій — показуємо весь шлях
-  } else if (m.lang === 'cpp' || m.lang === 'lua') { line = m.line || 0; trace = m.trace || ''; }
+  } else if (m.lang === 'cpp' || m.lang === 'c' || m.lang === 'lua') { line = m.line || 0; trace = m.trace || ''; }
   else { const lm = m.stack.match(/<anonymous>:(\d+):\d+/); if (lm && +lm[1] > 3) line = +lm[1] - 3; }
   const more = ERR_MORE.find(([re]) => re.test(text))?.[1];
   const src = line ? (code.split('\n')[line - 1] || '').trim() : '';
@@ -2834,36 +2850,42 @@ function nbExplain(m, code) {
 }
 console.assert((x => x.type === 'NameError' && x.line === 2 && x.src === 'print(x)')(nbExplain({ lang: 'py', name: 'PythonError', msg: 'Помилка:\n  File "<exec>", line 2, in <module>\nNameError: name \'x\' is not defined', stack: '' }, 'a = 1\nprint(x)')), 'nbExplain(py)');
 console.assert((x => x.type === 'ReferenceError' && x.line === 3)(nbExplain({ lang: 'js', name: 'ReferenceError', msg: 'zz is not defined', stack: 'ReferenceError: zz is not defined\n    at eval (eval at <anonymous>:6:9)' }, '1\n2\nconsole.log(zz)')), 'nbExplain(js)');
-// C++: справжній GCC на godbolt.org (запасний — wandbox.org); запит зі сторінки — з воркера він у Chrome зависає.
+// C++ і C: справжній GCC на godbolt.org (запасний — wandbox.org); запит зі сторінки — з воркера він у Chrome зависає.
 // Службові рядки на початку: cin на кінці вводу друкує @@ASK@@ і завершує програму (сторінка спитає й перезапустить),
 // кожен прочитаний символ відлунює у вивід, time() повертає seed — тож після перезапуску rand() дає ті самі числа
-async function cppRun({ code, input, answers, seed }, emit) {
+// У C stdin підміняємо власним потоком (fopencookie) — так само працюють scanf, getchar і fgets.
+const C_PRE = seed => ['#define _GNU_SOURCE', '#include <stdio.h>', '#include <stdlib.h>', '#include <time.h>', '#include <unistd.h>',
+  'static ssize_t askrd_(void *c, char *b, size_t n) { (void)c; (void)n; char x; if (read(0, &x, 1) != 1) { fflush(stdout); fputs("@@ASK@@", stdout); fflush(stdout); _Exit(0); } fputc(x, stdout); b[0] = x; return 1; }',
+  '__attribute__((constructor)) static void askinit_(void) { cookie_io_functions_t f = { askrd_, 0, 0, 0 }; stdin = fopencookie(0, "r", f); setvbuf(stdin, 0, _IONBF, 0); }',
+  'static time_t seedtime_(time_t *t) { time_t v = ' + (seed >>> 0) + '; if (t) *t = v; return v; }', '#define time seedtime_', ''].join('\n');
+async function cppRun({ code, input, answers, seed }, emit, lang = 'cpp') {
+  const isC = lang === 'c', NAME = isC ? 'C' : 'C++';
   const L = String(input || '').split('\n'); if (L[L.length - 1] === '') L.pop();
   const all = [...L, ...(answers || [])];
   const PRE = ['#include <iostream>', '#include <cstdio>', '#include <cstdlib>', '#include <ctime>',
     'struct AskBuf_ : std::streambuf { char c_; int_type underflow() override { int x = std::getchar(); if (x == EOF) { std::cout.flush(); std::fputs("@@ASK@@", stdout); std::fflush(stdout); std::_Exit(0); } std::fputc(x, stdout); c_ = (char)x; setg(&c_, &c_, &c_ + 1); return traits_type::to_int_type(c_); } };',
     'static AskBuf_ askbuf_; static struct AskInit_ { AskInit_() { std::cin.rdbuf(&askbuf_); } } askinit_;',
     'namespace std { inline time_t seedtime_(time_t*) { return ' + (seed >>> 0) + '; } } using std::seedtime_;', '#define time seedtime_', ''].join('\n');
-  const OFF = PRE.split('\n').length - 1, source = PRE + code, stdin = all.length ? all.join('\n') + '\n' : '';
+  const pre = isC ? C_PRE(seed) : PRE, OFF = pre.split('\n').length - 1, source = pre + code, stdin = all.length ? all.join('\n') + '\n' : '';
   emit({ t: 'ready', slow: true });
   const txt = a => (a || []).map(x => x.text).join('\n');
   let r;
   try {
-    const res = await fetch('https://godbolt.org/api/compiler/g132/compile', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ source, options: { userArguments: '-std=c++17 -O0 -w -fdiagnostics-color=never', executeParameters: { stdin }, compilerOptions: { executorRequest: true }, filters: { execute: true } } }) });
+    const res = await fetch(`https://godbolt.org/api/compiler/${isC ? 'cg132' : 'g132'}/compile`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ source, options: { userArguments: `-std=${isC ? 'c11' : 'c++17'} -O0 -w -fdiagnostics-color=never`, executeParameters: { stdin }, compilerOptions: { executorRequest: true }, filters: { execute: true } } }) });
     if (!res.ok) throw new Error(res.status);
     const j = await res.json();
     r = j.buildResult && j.buildResult.code !== 0 ? { build: txt(j.buildResult.stderr) } : { out: txt(j.stdout), errOut: txt(j.stderr), code: j.code, timedOut: j.timedOut };
   } catch {
     try {
       const j = await (await fetch('https://wandbox.org/api/compile.json', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code: source, compiler: 'gcc-13.2.0', 'compiler-option-raw': '-std=c++17\n-O0\n-w', stdin }) })).json();
+        body: JSON.stringify({ code: source, compiler: isC ? 'gcc-13.2.0-c' : 'gcc-13.2.0', 'compiler-option-raw': `-std=${isC ? 'c11' : 'c++17'}\n-O0\n-w`, stdin }) })).json();
       r = j.status !== '0' && j.compiler_error && !j.program_output ? { build: j.compiler_error.replace(/prog\.cc:/g, '<source>:') } : { out: j.program_output || '', errOut: (j.program_error || '') + (j.signal ? ' ' + j.signal : ''), code: +j.status || 0 };
-    } catch { emit({ t: 'err', s: 'Не вдалося зв’язатися з компілятором C++ — перевір інтернет і спробуй ще раз\n' }); return emit({ t: 'done', bad: true }); }
+    } catch { emit({ t: 'err', s: `Не вдалося зв’язатися з компілятором ${NAME} — перевір інтернет і спробуй ще раз\n` }); return emit({ t: 'done', bad: true }); }
   }
   if (r.build != null) {
     const E = r.build.split('\n'), em = E.map(x => x.match(/:(\d+):\d+: (?:fatal )?error: (.*)$/)).find(Boolean);
-    emit({ t: 'exc', lang: 'cpp', name: 'Помилка компіляції', msg: em ? em[2] : (E.find(x => x.trim()) || 'не вдалося скомпілювати'), line: em ? Math.max(0, em[1] - OFF) : 0,
+    emit({ t: 'exc', lang, name: 'Помилка компіляції', msg: em ? em[2] : (E.find(x => x.trim()) || 'не вдалося скомпілювати'), line: em ? Math.max(0, em[1] - OFF) : 0,
       trace: E.filter(x => /<source>:\d+/.test(x) && !/In function/.test(x)).slice(0, 8).map(x => x.replace(/^<source>:(\d+):(\d+):/, (m, l) => `рядок ${Math.max(1, l - OFF)}:`)).join('\n') });
     return emit({ t: 'done', bad: true });
   }
@@ -2872,7 +2894,7 @@ async function cppRun({ code, input, answers, seed }, emit) {
   if (k >= 0) return emit({ t: 'ask' });
   const sig = (r.errOut.match(/SIG[A-Z]+/) || [])[0];
   if (r.timedOut || sig || r.code) {
-    emit({ t: 'exc', lang: 'cpp', name: 'Помилка під час роботи', line: 0, trace: sig || r.timedOut ? '' : r.errOut.trim().slice(0, 1500),
+    emit({ t: 'exc', lang, name: 'Помилка під час роботи', line: 0, trace: sig || r.timedOut ? '' : r.errOut.trim().slice(0, 1500),
       msg: r.timedOut ? 'програма працювала надто довго (можливо, нескінченний цикл)' : sig === 'SIGSEGV' ? 'SIGSEGV — звернення поза межі пам’яті' : sig === 'SIGFPE' ? 'SIGFPE — ділення на нуль' : sig || 'програма завершилась з кодом ' + r.code });
     return emit({ t: 'done', bad: true });
   }
@@ -3159,7 +3181,7 @@ function runCode(w, cont) {
       a.scrollIntoView({ block: 'nearest' });
     }
     else if (m.t === 'done') {
-      if (!box.querySelector('pre').textContent.trim() && !w._turDrawn) runSay(w, `(програма нічого не вивела — додай ${{ js: 'console.log()', cpp: 'cout <<' }[lang] || 'print()'})`, 'nb-o-info');
+      if (!box.querySelector('pre').textContent.trim() && !w._turDrawn) runSay(w, `(програма нічого не вивела — додай ${{ js: 'console.log()', cpp: 'cout <<', c: 'printf()' }[lang] || 'print()'})`, 'nb-o-info');
       box.querySelector('b').textContent = m.bad ? '✕ з помилкою' : `✓ готово · ${((performance.now() - t0) / 1000).toFixed(1)} с`;
       box.classList.toggle('bad', !!m.bad);
       runReset(w);
@@ -3167,7 +3189,7 @@ function runCode(w, cont) {
   };
   const job = { lang, code: w.querySelector('.nb-code-b textarea').value, input: w.querySelector('.nb-in').value, answers: w._ans || [], seed: w._seed >>> 0 };
   if (lang === 'py' && /\bturtle\b/.test(job.code)) job.tur = TURTLE_PY;
-  if (lang === 'cpp') return cppRun(job, handle);
+  if (lang === 'cpp' || lang === 'c') return cppRun(job, handle, lang);
   if (!runW) runW = new Worker(URL.createObjectURL(new Blob([RUN_WORKER], { type: 'text/javascript' })));
   runW.onmessage = ({ data }) => handle(data);
   runW.postMessage(job);
@@ -3656,6 +3678,8 @@ const APPS = [
     start: 'name = input("Як тебе звати? ")\nprint("Привіт,", name, "👋")\n\nfor i in range(1, 6):\n    print(i, "×", i, "=", i * i)\n' },
   { id: 'lua', ic: '🟦', name: 'Lua (Roblox)', bg: 'linear-gradient(135deg, #00A2FF, #0B1C3D)', sub: 'Мова Roblox: змінні, цикли, функції, таблиці. Працює x += 1, wait(), warn(). Об’єкти Roblox (game, workspace) — лише в самій Studio.',
     start: '-- Збираємо монети 🪙\nlocal coins = 0\nfor i = 1, 5 do\n    coins += 10\n    print("Монет:", coins)\nend\n\nlocal function greet(player)\n    return "Вітаю, " .. player .. "!"\nend\nprint(greet("Builder"))\n' },
+  { id: 'c', ic: '🅲', name: 'C', bg: 'linear-gradient(135deg, #283593, #5C6BC0 55%, #A8B9CC)', sub: 'Справжній компілятор GCC для мови C: printf, scanf, масиви, функції, вказівники. Компілюється за 1–3 с через інтернет.',
+    start: '#include <stdio.h>\n\nint main(void) {\n    char name[50];\n    printf("Як тебе звати? ");\n    scanf("%49s", name);\n    printf("Привіт, %s!\\n", name);\n\n    for (int i = 1; i <= 5; i++)\n        printf("%d x %d = %d\\n", i, i, i * i);\n    return 0;\n}\n' },
   { id: 'cpp', ic: '➕', name: 'C++', bg: 'linear-gradient(135deg, #00599C, #659AD2)', sub: 'Справжній компілятор GCC: string, vector, функції, класи. Компілюється за 1–3 с через інтернет.',
     start: '#include <iostream>\n#include <string>\nusing namespace std;\n\nint main() {\n    string name;\n    cout << "Як тебе звати? ";\n    cin >> name;\n    cout << "Привіт, " << name << "!" << endl;\n    for (int i = 1; i <= 5; i++)\n        cout << i << " x " << i << " = " << i * i << endl;\n    return 0;\n}\n' },
   { id: 'web', lang: 'html', ic: '🌐', name: 'HTML і CSS', bg: 'linear-gradient(135deg, #E34F26, #F06529 45%, #264DE4)', sub: 'Пиши сторінку — поруч одразу видно результат. Працює й JavaScript у <script>.',
@@ -3664,7 +3688,7 @@ const APPS = [
   { id: 'pal', ic: '🎨', name: 'Палітра', bg: 'linear-gradient(135deg, #FF6B6B, #FFD93D, #6BCB77, #4D96FF)', sub: 'Гармонійні кольори для сайту чи дизайну й перевірка, чи читається текст на фоні.' },
   { id: 'links', ic: '🔗', name: 'Посилання на ресурси', bg: 'linear-gradient(135deg, #9B5CFF, #E0408A)', sub: 'Програми й сервіси, з якими працюємо на уроках.' },
 ];
-const APP_TAG = { py: 'Мова програмування', lua: 'Скрипти для Roblox', cpp: 'Компілятор GCC', web: 'Сайт наживо', pix: 'Малюнок по клітинках', pal: 'Кольори й контраст', links: 'Scratch, Figma, ШІ та інші' };
+const APP_TAG = { py: 'Мова програмування', lua: 'Скрипти для Roblox', c: 'Мова C · GCC', cpp: 'Компілятор GCC', web: 'Сайт наживо', pix: 'Малюнок по клітинках', pal: 'Кольори й контраст', links: 'Scratch, Figma, ШІ та інші' };
 let appOpen = '';
 function renderApps() {
   const box = $('#meApps');
@@ -4410,7 +4434,7 @@ function feed() {
     else if (m.by === 'parent') { const n = nameByPtok(m.token.slice(2)); out.push({ id, t: ms(m.created), icon: '👪', text: `Батьки ${n}: ${msgText(m)}`, go: 'tab:chats', chat: 'g:' + n }); }
     for (const x of Object.values(subs)) out.push({ id: x.id, t: ms(x.created), icon: '📬', text: `${nameByToken(x.token)} здав(ла) ДЗ`, go: 'tab:hw' });
     for (const [id, r] of Object.entries(requests)) out.push({ id, t: ms(r.created), icon: '📝', text: `Заявка: ${r.name}, ${shortSlot(`${r.date} ${r.hour}`)}`, go: 'tab:requests' });
-    for (const x of Object.values(ratings)) out.push({ id: 'r' + x.id + x.token, t: ms(x.created), icon: '⭐', text: `${nameByToken(x.token)} оцінив(ла) урок ${shortDay(x.date)}: ${'★'.repeat(x.stars)}${x.comment ? ' · ' + x.comment : ''}`, go: 'tab:stats' });
+    for (const x of realRatings()) out.push({ id: 'r' + x.id + x.token, t: ms(x.created), icon: '⭐', text: `${nameByToken(x.token)} оцінив(ла) урок ${shortDay(x.date)}: ${'★'.repeat(x.stars)}${x.comment ? ' · ' + x.comment : ''}`, go: 'tab:stats' });
     for (const x of Object.values(spins)) out.push({ id: x.id + x.token, t: ms(x.created), icon: '🎡', text: `${nameByToken(x.token)} виграв(ла): ${PRIZES[x.prize]?.t || ''}`, go: 'tab:students' });
   }
   return out.sort((a, b) => b.t - a.t).slice(0, 60);
@@ -4487,7 +4511,7 @@ const rateOf = (n, date) => Object.values(ratings).filter(x => x.token === stude
 const starsHtml = n => `<span class="rev-stars" aria-label="${n} з 5">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
 const revSeen = () => { try { return +localStorage.getItem('rozklad-rev-seen') || 0; } catch { return 0; } };
 function renderNewRevs() {
-  const list = Object.values(ratings).filter(x => ms(x.created) > revSeen()).sort((a, b) => ms(b.created) - ms(a.created));
+  const list = realRatings().filter(x => ms(x.created) > revSeen()).sort((a, b) => ms(b.created) - ms(a.created));
   const box = $('#newRevs');
   box.hidden = !list.length;
   if (!list.length) return;
@@ -4507,7 +4531,7 @@ const revId = x => refCode(x.token) + '_' + x.id; // без коду кабін�
 const revOk = x => x.stars === 5 && (x.comment || '').trim().length >= REVIEW_MIN;
 function syncReviews() {
   if (!reviewsPub) return; // чекаємо, поки завантажиться reviews/, щоб не перезаписувати зайве
-  for (const x of Object.values(ratings)) {
+  for (const x of realRatings()) {
     if (!revOk(x) || !students[nameByToken(x.token)]) continue;
     const id = revId(x), cur = reviewsPub[id] || {};
     const data = { name: nameByToken(x.token).split(' ')[0], text: x.comment.trim().slice(0, 300), date: x.date, stars: 5, aud: students[nameByToken(x.token)].aud || '' };
@@ -4517,7 +4541,7 @@ function syncReviews() {
   }
 }
 function reviewsHtml() {
-  const all = Object.values(ratings).sort((a, b) => b.date.localeCompare(a.date) || ms(b.created) - ms(a.created)), a = avgRating(all);
+  const all = realRatings().sort((a, b) => b.date.localeCompare(a.date) || ms(b.created) - ms(a.created)), a = avgRating(all);
   if (!all.length) return '<h4 class="sep">Відгуки учнів</h4><p class="empty">Ще немає відгуків. Учні оцінюють урок у кабінеті після відмітки «Був».</p>';
   // зведення: середня й розподіл зірок; коментарі — картками-цитатами, оцінки без тексту — компактними «таблетками»
   const dist = [5, 4, 3, 2, 1].map(k => [k, all.filter(x => x.stars === k).length]), top = Math.max(1, ...dist.map(d => d[1]));

@@ -2468,3 +2468,12 @@ html.xmas .xhat { display: block; }
   .st-low { grid-template-columns: 1fr; gap: 22px; }
   .st-att .pc { margin-left: 0; flex-basis: 100%; }
 }
+
+/* 🧪 Тестовий учень — окремо зверху списку */
+.test-stu { margin: 0 0 18px; padding: 12px; border-radius: 22px; border: 2px dashed var(--acc); background: rgba(127, 127, 255, .06); border: 2px dashed color-mix(in srgb, var(--acc) 55%, transparent);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--acc) 7%, transparent) 0 12px, transparent 12px 24px); }
+.test-k { margin: 2px 4px 10px; font-weight: 800; font-size: 16px; }
+.test-k small { display: block; margin-top: 2px; font-weight: 500; font-size: 13px; color: var(--mute); }
+.test-stu .stu { margin: 0; }
+.test-new { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.test-new .test-k { margin: 0; flex: 1 1 260px; }
