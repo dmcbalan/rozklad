@@ -2485,5 +2485,8 @@ html.xmas .xhat { display: block; }
 .pz time { flex: 0 0 64px; color: var(--mute); font-size: 13px; }
 .pz b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pz-n { color: var(--mute); font-size: 13px; white-space: nowrap; }
-.pz-sum { flex: 0 0 auto; min-width: 84px; text-align: right; font-weight: 700; white-space: nowrap; }
+.pz-sum { flex: 0 0 auto; min-width: 84px; text-align: right; font: inherit; font-weight: 700; white-space: nowrap; color: inherit; background: none; border: 0; padding: 2px 4px; border-radius: 8px; cursor: pointer; }
+.pz-sum i { font-style: normal; font-size: 11px; opacity: .35; }
+.pz-sum:hover, .pz-sum:focus-visible { background: var(--surf); }
+.pz-sum:hover i { opacity: 1; }
 .pz-sum small { color: var(--mute); font-weight: 600; }

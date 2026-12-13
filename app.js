@@ -1248,9 +1248,9 @@ function renderStats() {
     .filter(x => x.status === 'absent' && !isTest(x.student) && x.date >= shiftMonth(statMonth, -2) && x.date.slice(0, 7) <= statMonth)
     .reduce((a, x) => (a[x.student] = (a[x.student] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1]).slice(0, 3);
   // Зарахування на абонемент за місяць: коли, хто, скільки уроків і грошей
-  const pays = Object.values(payments).filter(x => x.date.startsWith(statMonth) && !isTest(x.student)).sort((a, b) => b.date.localeCompare(a.date));
+  const pays = Object.entries(payments).map(([id, x]) => ({ id, ...x })).filter(x => x.date.startsWith(statMonth) && !isTest(x.student)).sort((a, b) => b.date.localeCompare(a.date));
   const payLog = !pays.length ? '' : `<h4 class="sep">Зарахування на абонемент · ${pays.length}</h4>
-    <ul class="pz">${pays.map(x => `<li><time>${shortDate(x.date)}</time><b>${esc(x.student)}</b><span class="pz-n">${x.lessons > 0 ? '+' : ''}${x.lessons || 0} ${plural(Math.abs(x.lessons || 0), 'урок', 'уроки', 'уроків')}</span><span class="pz-sum">${money(x.amount || 0)}${x.disc != null ? ` <small>−${x.disc}%</small>` : ''}</span></li>`).join('')}</ul>`;
+    <ul class="pz">${pays.map(x => `<li><time>${shortDate(x.date)}</time><b>${esc(x.student)}</b><span class="pz-n">${x.lessons > 0 ? '+' : ''}${x.lessons || 0} ${plural(Math.abs(x.lessons || 0), 'урок', 'уроки', 'уроків')}</span><button class="pz-sum" data-payfix="${esc(x.id)}" title="Виправити суму">${money(x.amount || 0)}${x.disc != null ? ` <small>−${x.disc}%</small>` : ''} <i>✏️</i></button></li>`).join('')}</ul>`;
   $('#statsBody').innerHTML = `
     <div class="st-top">
       <div class="hero-num"><small>Дохід за місяць</small><strong>${money(s.income)}</strong>
@@ -2145,6 +2145,19 @@ document.addEventListener('click', e => {
   if (!e.target.closest('#mkTest') || !isTeacher) return;
   if (students[TEST_NAME] && !students[TEST_NAME].test) return toast(`Учень «${TEST_NAME}» уже є — перейменуй його`);
   run(F.setDoc(F.doc(db, 'students', TEST_NAME), { name: TEST_NAME, test: true, token: newCode(8), paid: 8, course: COURSES[0] || '' }, { merge: true }).then(() => toast('🧪 Тестового учня створено — відкривай «Кабінет ↗»')));
+});
+// Виправити суму зарахування (напр. домовились про іншу ціну) — дохід у статистиці перерахується
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-payfix]');
+  if (!b || !isTeacher) return;
+  const id = b.dataset.payfix, x = payments[id];
+  if (!x) return;
+  const v = prompt(`Сума зарахування: ${x.student}, ${shortDate(x.date)}, ${x.lessons || 0} уроків, ₴`, x.amount || 0);
+  if (v == null || v.trim() === '') return;
+  const nv = Math.round(+v);
+  if (!(nv >= 0)) return toast('Вкажи суму числом');
+  if (nv === x.amount) return;
+  run(F.setDoc(F.doc(db, 'payments', id), { amount: nv }, { merge: true }).then(() => toast(`${x.student}: ${money(x.amount || 0)} → ${money(nv)}`)));
 });
 $('#addStudent').onsubmit = e => {
   e.preventDefault();
