@@ -2477,3 +2477,13 @@ html.xmas .xhat { display: block; }
 .test-stu .stu { margin: 0; }
 .test-new { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .test-new .test-k { margin: 0; flex: 1 1 260px; }
+
+/* 💳 Статистика: зарахування на абонемент за місяць */
+.pz { max-width: 620px; list-style: none; margin: 8px 0 0; padding: 0; font-variant-numeric: tabular-nums; }
+.pz li { display: flex; align-items: baseline; gap: 12px; padding: 9px 4px; border-top: 1px solid var(--line); font-size: 14px; }
+.pz li:first-child { border-top: 0; }
+.pz time { flex: 0 0 64px; color: var(--mute); font-size: 13px; }
+.pz b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pz-n { color: var(--mute); font-size: 13px; white-space: nowrap; }
+.pz-sum { flex: 0 0 auto; min-width: 84px; text-align: right; font-weight: 700; white-space: nowrap; }
+.pz-sum small { color: var(--mute); font-weight: 600; }

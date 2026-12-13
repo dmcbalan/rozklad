@@ -1247,6 +1247,10 @@ function renderStats() {
   const absentTop = Object.entries(Object.values(attendance)
     .filter(x => x.status === 'absent' && !isTest(x.student) && x.date >= shiftMonth(statMonth, -2) && x.date.slice(0, 7) <= statMonth)
     .reduce((a, x) => (a[x.student] = (a[x.student] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  // Зарахування на абонемент за місяць: коли, хто, скільки уроків і грошей
+  const pays = Object.values(payments).filter(x => x.date.startsWith(statMonth) && !isTest(x.student)).sort((a, b) => b.date.localeCompare(a.date));
+  const payLog = !pays.length ? '' : `<h4 class="sep">Зарахування на абонемент · ${pays.length}</h4>
+    <ul class="pz">${pays.map(x => `<li><time>${shortDate(x.date)}</time><b>${esc(x.student)}</b><span class="pz-n">${x.lessons > 0 ? '+' : ''}${x.lessons || 0} ${plural(Math.abs(x.lessons || 0), 'урок', 'уроки', 'уроків')}</span><span class="pz-sum">${money(x.amount || 0)}${x.disc != null ? ` <small>−${x.disc}%</small>` : ''}</span></li>`).join('')}</ul>`;
   $('#statsBody').innerHTML = `
     <div class="st-top">
       <div class="hero-num"><small>Дохід за місяць</small><strong>${money(s.income)}</strong>
@@ -1262,6 +1266,7 @@ function renderStats() {
         <div><dt>⭐ Оцінка уроків</dt><dd>${s.rate ? s.rate.toFixed(1) : '—'}<small> · ${s.rated} ${plural(s.rated, 'відгук', 'відгуки', 'відгуків')}</small></dd></div>
       </dl>
     </div>
+    ${payLog}
     <h4 class="sep">Дохід за 6 місяців</h4>
     <div class="bars" role="img" aria-label="Дохід по місяцях">
       ${rows.map(r => `<div class="bar${r.m === statMonth ? ' cur' : ''}" tabindex="0">
