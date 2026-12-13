@@ -16,6 +16,8 @@ const SEED = {
 const CHARGED = ['present', 'absent'];
 // Ціни: кнопки швидкої оплати в «Учнях»
 const PACKS = [{ n: 1, sum: 350 }, { n: 10, sum: 3500 }, { n: 20, sum: 6500 }];
+// Індивідуальна ціна пакета 20 уроків (students[n].price20), напр. 5500 для окремих учнів
+const packSum = (n, p) => (p.n === 20 && students[n]?.price20) || p.sum;
 const LABEL = { present: 'Був', absent: 'Пропустив', excused: 'Перенесено' };
 const KIND = { regular: 'За розкладом', makeup: 'Відпрацювання', extra: 'Додаткове', moved: 'Перенос', trial: 'Пробний', busy: 'Зайнято' };
 const TRIAL_RES = { yes: '✅ Продовжує', think: '🤔 Думає', no: '❌ Не продовжує' };
@@ -1102,12 +1104,13 @@ function renderStudents(recs, rem) {
           : `<button class="rem-del" data-archive="${esc(n)}" title="Перенести в «Завершили навчання»">🗑 Видалити</button>`}</div>
       <div class="stu-actions">
         <div class="act-grp g-pay"><span class="act-lbl">💳 Оплата</span>
-          <div class="packs">${PACKS.map((p, i) => `<button class="pack" data-pack="${i}" data-name="${esc(n)}"><b>+${p.n}</b><small>${money(p.sum)}</small></button>`).join('')}</div>
+          <div class="packs">${PACKS.map((p, i) => `<button class="pack" data-pack="${i}" data-name="${esc(n)}"><b>+${p.n}</b><small>${money(packSum(n, p))}</small></button>`).join('')}</div>
           <form class="topup" data-name="${esc(n)}">
             <input name="n" type="number" min="-200" max="200" placeholder="уроків" aria-label="Уроків">
             <input name="sum" type="number" min="0" step="10" placeholder="₴" aria-label="Сума, грн">
             <button class="ghost" aria-label="Додати оплату">+</button>
           </form>
+          <button class="ghost link-btn${st.price20 ? ' has' : ''}" data-price20="${esc(n)}" title="Індивідуальна ціна пакета 20 уроків">🏷 ${st.price20 ? `Своя ціна +20: ${money(st.price20)}` : 'Своя ціна +20'}</button>
           ${r <= 3 && (st.paid || 0) > 0 ? `<button class="ghost link-btn warnbtn" data-msg="remind" data-name="${esc(n)}">💬 Нагадати про оплату</button>` : ''}
           <button class="ghost link-btn${st.freeze && iso(new Date()) < st.freeze.to ? ' has' : ''}" data-freeze="${esc(n)}">❄️ ${st.freeze && iso(new Date()) < st.freeze.to ? `Заморожено до ${shortDate(st.freeze.to)}` : 'Заморозити'}</button>
         </div>
@@ -2066,7 +2069,23 @@ $('#students').onclick = async e => {
   const pu = e.target.closest('[data-purge]');
   if (pu) { const n = pu.dataset.purge; if (sure.purge !== n) return askSure('purge', n); sure.purge = null; toast(`Видаляю ${n}…`); return purgeStudent(n).catch(err => toast(errText(err))); }
   const pk = e.target.closest('[data-pack]');
-  if (pk) return pay(pk.dataset.name, PACKS[pk.dataset.pack].n, PACKS[pk.dataset.pack].sum);
+  if (pk) return pay(pk.dataset.name, PACKS[pk.dataset.pack].n, packSum(pk.dataset.name, PACKS[pk.dataset.pack]));
+  const pr = e.target.closest('[data-price20]');
+  if (pr) {
+    const n = pr.dataset.price20, std = PACKS.find(p => p.n === 20).sum, cur = students[n]?.price20 || std;
+    const v = prompt(`Ціна пакета 20 уроків для «${n}», ₴ (звичайна ${std}).
+Остання оплата +20 за ${cur} ₴ теж перерахується — і дохід у статистиці.`, cur);
+    if (v == null) return;
+    const nv = Math.round(+v);
+    if (!(nv > 0)) return toast('Вкажи суму числом');
+    if (nv === cur) return;
+    const bt = F.writeBatch(db);
+    bt.set(F.doc(db, 'students', n), { price20: nv === std ? F.deleteField() : nv }, { merge: true });
+    const last = Object.entries(payments).filter(([, x]) => x.student === n && x.lessons === 20 && x.amount === cur && x.disc == null)
+      .sort((a, b) => b[1].date.localeCompare(a[1].date))[0];
+    if (last) bt.set(F.doc(db, 'payments', last[0]), { amount: nv }, { merge: true });
+    return run(bt.commit().then(() => toast(`${n}: +20 уроків = ${money(nv)}${last ? `; оплату від ${shortDate(last[1].date)} виправлено (${nv - cur > 0 ? '+' : ''}${money(nv - cur)})` : ''}`)));
+  }
   const msg = e.target.closest('[data-msg]');
   if (msg) {
     const n = msg.dataset.name;
