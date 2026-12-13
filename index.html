@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1802700029">
+<link rel="stylesheet" href="style.css?v=1802700030">
 <style>
 #boot{position:fixed;inset:0;z-index:9999;display:grid;place-content:center;justify-items:center;background:radial-gradient(55% 45% at 50% 42%,#1D2152,#070B1A 72%);color:#fff;font-family:Onest,system-ui,sans-serif;transition:opacity .5s ease,visibility .5s}
 #boot.out{opacity:0;visibility:hidden}
@@ -507,14 +507,17 @@
   </form>
 </dialog>
 
-<dialog id="certIssue">
+<dialog id="certIssue" class="ci-dlg">
   <form id="certForm">
     <button type="button" class="x" data-close aria-label="Закрити">✕</button>
-    <h3>Сертифікат</h3>
-    <p class="muted">Учень: <b id="certWho"></b>. Обери курс, який завершено, і сертифікат створиться автоматично.</p>
-    <label class="fl">Курс<input name="course" list="courses" required maxlength="80" placeholder="Напр.: Scratch" autocomplete="off"></label>
+    <p class="ci-kick">🎓 Новий сертифікат</p>
+    <h3 class="ci-h"><span id="certWho"></span></h3>
+    <p class="muted small" id="certMeta"></p>
+    <div class="ci-prev" id="certPrev" aria-hidden="true"></div>
+    <fieldset class="ci-pick"><legend>Який курс завершено?</legend><div id="certPick"></div></fieldset>
+    <input class="ci-other" name="course" maxlength="80" placeholder="Назва іншого курсу" autocomplete="off" hidden>
     <div class="actions"><button class="btn">Видати сертифікат 🎓</button></div>
-    <div id="certList" class="certs"></div>
+    <div id="certList" class="ci-list"></div>
   </form>
 </dialog>
 <datalist id="courses"></datalist>
@@ -582,9 +585,9 @@
 
 <script>/* Якщо сайт не стартує (старий браузер / Windows 7) — показуємо текст помилки, щоб її можна було надіслати викладачу */
 addEventListener('error',function(e){if(window.__errShown||!e.message)return;window.__errShown=1;var d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#c62828;color:#fff;padding:10px 14px;border-radius:10px;font:14px/1.4 sans-serif';d.textContent='⚠️ Помилка сайту — зроби скрін і надішли викладачу: '+e.message+' ('+String(e.filename).split('/').pop()+':'+e.lineno+') · '+navigator.userAgent;document.body.appendChild(d);});</script>
-<script src="config.js?v=1802700029"></script>
-<script src="app.js?v=1802700029"></script>
-<script src="typing.js?v=1802700029"></script>
-<script src="trainers.js?v=1802700029"></script>
+<script src="config.js?v=1802700030"></script>
+<script src="app.js?v=1802700030"></script>
+<script src="typing.js?v=1802700030"></script>
+<script src="trainers.js?v=1802700030"></script>
 </body>
 </html>

@@ -4407,18 +4407,39 @@ const COURSES = ['Розробка ігор у Scratch', 'Розробка іг�
   'Штучний інтелект', '3D-моделювання в Tinkercad', 'Arduino в Tinkercad', "Комп'ютерна грамотність (базова інформатика)",
   'Програмування на Python', 'Програмування на C++', 'Графічний дизайн'];
 $('#courses').innerHTML = COURSES.map(c => `<option value="${esc(c)}">`).join('');
+// Вибір курсу — плитками (усі курси видно завжди; datalist з підставленим поточним курсом показував лише його)
+const CI_IC = [['Scratch', '🐱'], ['Roblox', '🧱'], ['Kodu', '🤖'], ['Construct', '🕹️'], ['CapCut', '🎬'], ['Wix', '🌐'], ['WordPress', '📰'], ['HTML', '💻'], ['Figma', '🎨'],
+  ['інтелект', '🧠'], ['3D', '🧊'], ['Arduino', '🔌'], ['грамотність', '🖱️'], ['Python', '🐍'], ['C++', '➕'], ['дизайн', '✏️']];
+const ciIc = c => (CI_IC.find(([k]) => c.includes(k)) || [, '🎓'])[1];
+function certPreview() {
+  const f = $('#certForm'), n = f.dataset.name, pick = f.querySelector('[name=pick]:checked')?.value || '';
+  const other = pick === '__other', inp = f.elements['course'];
+  inp.hidden = !other; inp.required = other;
+  const course = (other ? inp.value.trim() : pick) || 'Назва курсу';
+  $('#certPrev').innerHTML = certSvg(n, { course, date: iso(new Date()), lessons: progress(recordsBy()[n] || []).present });
+}
 function openCertIssue(n) {
-  const f = $('#certForm'), certs = students[n]?.certs || [];
-  f.dataset.name = n;
+  const f = $('#certForm'), st = students[n] || {}, certs = st.certs || [], done = new Set(certs.map(c => c.course));
+  f.reset(); f.dataset.name = n;
   $('#certWho').textContent = n;
-  if (students[n]?.course && !f.elements['course'].value) f.elements['course'].value = students[n].course; // поточний курс — підказкою
-  $('#certList').innerHTML = certs.map((c, i) => `<button type="button" class="cert-card" data-showcert="${i}"><b>«${esc(c.course)}»</b><small>${longDate(c.date)} · відкрити</small></button>`).join('');
+  const les = progress(recordsBy()[n] || []).present;
+  $('#certMeta').textContent = `${les} ${plural(les, 'урок', 'уроки', 'уроків')} пройдено${certs.length ? ` · уже ${certs.length} ${plural(certs.length, 'сертифікат', 'сертифікати', 'сертифікатів')}` : ''}`;
+  const cur = COURSES.includes(st.course) ? st.course : '';
+  const list = cur ? [cur, ...COURSES.filter(c => c !== cur)] : COURSES; // поточний курс — першим і вибраним
+  $('#certPick').innerHTML = list.map((c, i) => `<label class="ci-opt${c === cur ? ' cur' : ''}${done.has(c) ? ' done' : ''}"><input type="radio" name="pick" value="${esc(c)}"${(cur ? c === cur : i === 0) ? ' checked' : ''}>
+      <span>${ciIc(c)} ${esc(c)}${c === cur ? '<em>зараз</em>' : done.has(c) ? '<em>✓ виданий</em>' : ''}</span></label>`).join('')
+    + `<label class="ci-opt ci-own"><input type="radio" name="pick" value="__other"><span>✏️ Інший курс</span></label>`;
+  $('#certList').innerHTML = certs.length ? `<p class="ci-lbl">Уже видані</p><div class="ci-thumbs">${certs.map((c, i) => `<button type="button" class="ci-th" data-showcert="${i}">${certSvg(n, c)}<small>${esc(c.course)} · ${longDate(c.date)}</small></button>`).join('')}</div>` : '';
+  certPreview();
   $('#certIssue').showModal();
 }
+$('#certForm').addEventListener('change', certPreview);
+$('#certForm').addEventListener('input', e => { if (e.target.name === 'course') certPreview(); });
 $('#certList').onclick = e => { const b = e.target.closest('[data-showcert]'), n = $('#certForm').dataset.name; if (b) openCert(n, students[n].certs[+b.dataset.showcert]); };
 $('#certForm').onsubmit = e => {
   e.preventDefault();
-  const n = e.target.dataset.name, course = e.target.elements['course'].value.trim().slice(0, 80);
+  const pick = e.target.querySelector('[name=pick]:checked')?.value || '';
+  const n = e.target.dataset.name, course = (pick === '__other' ? e.target.elements['course'].value : pick).trim().slice(0, 80);
   if (!course) return;
   const cert = { course, date: iso(new Date()), lessons: progress(recordsBy()[n] || []).present };
   run(F.setDoc(F.doc(db, 'students', n), { certs: F.arrayUnion(cert) }, { merge: true }).then(() => {

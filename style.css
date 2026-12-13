@@ -2515,3 +2515,30 @@ html.xmas .xhat { display: block; }
 .pause-since { margin: 14px 6px 6px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--mute); }
 .pause-box .stu { margin: 0 0 10px; opacity: .78; }
 .pause-box .stu:hover, .pause-box .stu:focus-within { opacity: 1; }
+
+/* 🎓 Видача сертифіката: плитки курсів, живий попередній перегляд, мініатюри виданих */
+.ci-dlg { width: min(620px, calc(100vw - 24px)); }
+.ci-kick { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--acc2); }
+.ci-h { margin: 4px 0 2px; font-size: 26px; }
+.ci-prev { max-width: 420px; margin: 14px auto 4px; border-radius: 14px; overflow: hidden; box-shadow: 0 14px 34px rgba(7, 11, 26, .28), inset 0 0 0 1px var(--line); background: #fff; line-height: 0; }
+.ci-prev svg { width: 100%; height: auto; display: block; }
+.ci-pick { margin: 14px 0 0; padding: 0; border: 0; min-width: 0; }
+.ci-pick legend { padding: 0; margin-bottom: 8px; font-weight: 700; font-size: 14px; }
+#certPick { display: flex; flex-wrap: wrap; gap: 6px; max-height: 210px; overflow-y: auto; padding: 2px; }
+.ci-opt { position: relative; cursor: pointer; }
+.ci-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.ci-opt span { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--surf2); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow .15s, background .15s; }
+.ci-opt em { font-style: normal; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; padding: 2px 6px; border-radius: 99px; background: var(--mint); color: #062; }
+.ci-opt.done em { background: none; color: var(--mute); padding: 0; }
+.ci-opt:hover span { box-shadow: inset 0 0 0 2px var(--acc); }
+.ci-opt input:checked + span { background: linear-gradient(135deg, var(--acc), var(--acc2)); color: #fff; box-shadow: none; }
+.ci-opt input:focus-visible + span { outline: 2px solid var(--acc); outline-offset: 2px; }
+.ci-own span { border: 1px dashed var(--mute); box-shadow: none; background: none; }
+.ci-other { margin-top: 10px; width: 100%; }
+.ci-lbl { margin: 20px 0 8px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.ci-thumbs { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+.ci-th { flex: 0 0 150px; display: flex; flex-direction: column; gap: 6px; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.ci-th svg { width: 150px; height: auto; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--line), 0 6px 14px rgba(7, 11, 26, .2); transition: transform .15s; }
+.ci-th:hover svg { transform: translateY(-2px) rotate(-1deg); }
+.ci-th small { font-size: 11px; color: var(--mute); line-height: 1.3; }
+@media (max-width: 520px) { .ci-h { font-size: 22px; } #certPick { max-height: 180px; } }
