@@ -2305,36 +2305,7 @@ body.student[data-skin="gold"] .ov-next { background-size: 250% 100% !important;
 /* Додатки: велика робоча область одразу, а не лише під стартовий код */
 .app-code .nb-code-b pre { min-height: max(440px, 64vh); }
 .app-code .nb-out pre { max-height: 40vh; }
-/* 🧩 Додатки: головний екран з плитками й заставка запуску */
-.apps-hello h3 { margin: 0; font-size: 22px; } .apps-hello p { margin: 2px 0 14px; }
-.apps-grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 150px; gap: 12px; }
-.apps-tile { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: 2px; padding: 16px 18px; border: 0; border-radius: 24px; font: inherit; color: #fff; text-align: left; background: var(--bg); cursor: pointer; box-shadow: 0 18px 32px -22px rgba(0, 0, 0, .7); transition: transform .2s, box-shadow .2s; }
-.apps-tile::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 85% 0, rgba(255, 255, 255, .35), transparent 55%), linear-gradient(transparent 35%, rgba(0, 0, 0, .38)); pointer-events: none; }
-.apps-tile > * { position: relative; }
-.apps-tile i { position: absolute; top: 16px; left: 18px; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 18px; font-style: normal; font-size: 32px; background: rgba(255, 255, 255, .22); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .4), 0 10px 20px -12px rgba(0, 0, 0, .6); backdrop-filter: blur(6px); transition: transform .25s cubic-bezier(.2, 1.4, .4, 1); }
-.apps-tile b { font-size: 17px; line-height: 1.2; text-shadow: 0 1px 6px rgba(0, 0, 0, .3); }
-.apps-tile small { font-size: 12.5px; opacity: .92; text-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
-.apps-tile em { position: absolute; top: 14px; right: 14px; padding: 3px 9px; border-radius: 999px; font: 700 11px ui-monospace, Consolas, monospace; font-style: normal; background: rgba(0, 0, 0, .28); }
-.apps-tile:hover { transform: translateY(-4px); box-shadow: 0 24px 36px -22px rgba(0, 0, 0, .75); }
-.apps-tile:hover i { transform: scale(1.1) rotate(-6deg); }
-.apps-tile:active { transform: scale(.97); }
-.apps-tile:focus-visible { outline: 3px solid var(--acc); outline-offset: 3px; }
-.apps-tile:first-child { grid-column: span 2; grid-row: span 2; padding: 24px; }
-.apps-tile:first-child i { top: 24px; left: 24px; width: 96px; height: 96px; border-radius: 28px; font-size: 56px; }
-.apps-tile:first-child b { font-size: 28px; } .apps-tile:first-child small { font-size: 15px; }
-/* телефон: як головний екран смартфона — 5 іконок в один ряд на м'якій панелі */
-@media (max-width: 560px) {
-  .apps-grid { grid-template-columns: repeat(5, 1fr); grid-auto-rows: auto; gap: 6px; padding: 16px 8px 12px; border-radius: 24px;
-    background: radial-gradient(circle at 0 0, rgba(124, 92, 255, .16), transparent 60%), radial-gradient(circle at 100% 100%, rgba(224, 64, 138, .14), transparent 60%), var(--surf); box-shadow: inset 0 0 0 1px var(--line); }
-  .apps-tile, .apps-tile:first-child { grid-column: auto; grid-row: auto; justify-content: flex-start; align-items: center; gap: 7px; padding: 0; border-radius: 0; text-align: center; color: var(--ink); background: none; box-shadow: none; }
-  .apps-tile::before, .apps-tile em, .apps-tile small { display: none; }
-  .apps-tile i, .apps-tile:first-child i { position: static; width: 56px; height: 56px; border-radius: 17px; font-size: 30px;
-    background: radial-gradient(circle at 30% 0, rgba(255, 255, 255, .4), transparent 60%), var(--bg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25), 0 10px 18px -10px rgba(0, 0, 0, .55); backdrop-filter: none; }
-  .apps-tile b, .apps-tile:first-child b { font-size: 11px; font-weight: 600; line-height: 1.2; text-shadow: none; }
-  .apps-tile:hover { transform: none; box-shadow: none; } .apps-tile:hover i { transform: none; }
-  .apps-tile:active { transform: none; } .apps-tile:active i { transform: scale(.88); }
-}
-@media (max-width: 340px) { .apps-tile i, .apps-tile:first-child i { width: 48px; height: 48px; font-size: 26px; border-radius: 15px; } }
+/* 🧩 Додатки: заставка запуску */
 .apps-run { animation: appsIn .35s ease both; }
 @keyframes appsIn { from { opacity: 0; transform: translateY(12px); } }
 .apps-back { margin-bottom: 12px; padding: 7px 14px; border: 0; border-radius: 999px; font: 600 14px Onest, system-ui, sans-serif; color: var(--ink); background: var(--surf); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
@@ -2375,8 +2346,6 @@ body.student[data-skin="gold"] .ov-next { background-size: 250% 100% !important;
 .cv-tabs button.on { box-shadow: inset 0 0 0 2px var(--acc); }
 .cv-st { margin: 0 0 6px; font-size: 13px; color: var(--mute); } .cv-st.live { color: var(--ok); font-weight: 700; }
 .code-dlg .mc .nb-code-b pre { max-height: 65vh; font-size: 14px; }
-/* Плитки додатків на компʼютері: 7 штук — Python великий, останні дві широкі, тож ряди повні */
-@media (min-width: 561px) { .apps-tile:nth-last-child(-n+2):not(:first-child) { grid-column: span 2; } }
 /* 🌐 HTML і CSS: код ліворуч, сторінка праворуч (на телефоні — одне під одним) */
 .app-code[data-app="web"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .app-code[data-app="web"] > :not(.nb-code-b):not(.web-pv) { grid-column: 1 / -1; }
@@ -2542,3 +2511,66 @@ html.xmas .xhat { display: block; }
 .ci-th:hover svg { transform: translateY(-2px) rotate(-1deg); }
 .ci-th small { font-size: 11px; color: var(--mute); line-height: 1.3; }
 @media (max-width: 520px) { .ci-h { font-size: 22px; } #certPick { max-height: 180px; } }
+
+/* 🧩 Додатки: головна — «Програмування» (вікна редактора), «Творчість» (живі мініатюри), посилання смугою */
+.ah-hello h3 { margin: 0; font-size: 22px; } .ah-hello p { margin: 2px 0 0; }
+.ah-sec { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 22px 0 10px; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+.ah-sec small { font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.ah-go { position: relative; border: 0; font: inherit; text-align: left; cursor: pointer; transition: transform .2s, box-shadow .2s; }
+.ah-go:hover { transform: translateY(-4px); }
+.ah-go:active { transform: scale(.98); }
+.ah-go:focus-visible { outline: 3px solid var(--acc); outline-offset: 3px; }
+.ah-foot { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ah-foot i { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; font-style: normal; font-size: 22px; background: var(--bg); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.ah-foot b { font-size: 15px; white-space: nowrap; }
+.ah-foot small { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; opacity: .7; }
+/* вікна редактора: завжди темні, як справжній редактор; колір мови — смужкою зверху */
+.ah-codes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.ah-code { display: flex; flex-direction: column; overflow: hidden; padding: 0; border-radius: 18px; color: #E8ECFF; background: #0E1428; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 18px 30px -22px rgba(0, 0, 0, .8); }
+.ah-code::before { content: ''; height: 4px; background: var(--bg); }
+.ah-code:first-child { grid-column: span 2; grid-row: span 2; }
+.ah-code:hover { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18), 0 24px 36px -22px rgba(0, 0, 0, .85); }
+.ah-bar { display: flex; align-items: center; gap: 6px; padding: 10px 14px 6px; }
+.ah-bar s { width: 10px; height: 10px; border-radius: 50%; background: #FF5F57; } .ah-bar s + s { background: #FEBC2E; } .ah-bar s + s + s { background: #28C840; }
+.ah-bar code { margin-left: 8px; font: 12px ui-monospace, Consolas, monospace; color: #8C96BE; }
+.ah-bar em { display: none; margin-left: auto; padding: 2px 8px; border-radius: 99px; font: 700 10px Onest, system-ui, sans-serif; font-style: normal; text-transform: uppercase; letter-spacing: .05em; color: #062; background: #2EE6B8; }
+.ah-code.mine .ah-bar em { display: inline-block; }
+.ah-code pre { flex: 1; margin: 0; padding: 6px 16px 10px; overflow: hidden; font: 12.5px/1.55 ui-monospace, Consolas, monospace; color: #CBD3F5; white-space: pre;
+  -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.ah-code:first-child pre { font-size: 14.5px; padding: 10px 22px 14px; }
+.ah-code .ah-foot { padding: 10px 14px 12px; border-top: 1px solid rgba(255, 255, 255, .07); }
+.ah-code:first-child .ah-foot { padding: 14px 22px 18px; }
+.ah-code:first-child .ah-foot i { width: 52px; height: 52px; border-radius: 16px; font-size: 30px; }
+.ah-code:first-child .ah-foot b { font-size: 22px; }
+.ah-run { flex: none; margin-left: auto; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-size: 12px; color: #fff; background: rgba(255, 255, 255, .1); transition: background .2s; }
+.ah-code:hover .ah-run { background: #28C840; }
+/* творчість: кольорові картки з живою мініатюрою */
+.ah-arts { display: grid; grid-template-columns: 2fr 3fr; gap: 12px; }
+.ah-art { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: 170px; padding: 16px; border-radius: 22px; color: #fff; background: var(--bg); box-shadow: 0 18px 32px -22px rgba(0, 0, 0, .7); overflow: hidden; }
+.ah-art .ah-foot i { background: rgba(255, 255, 255, .22); }
+.ah-art .ah-foot small { opacity: .9; }
+.ah-pix { display: grid; grid-template-columns: repeat(8, 12px); gap: 2px; align-self: flex-end; padding: 8px; border-radius: 12px; background: rgba(10, 12, 30, .35); transition: transform .3s; }
+.ah-pix i { width: 12px; height: 12px; border-radius: 2px; background: rgba(255, 255, 255, .07); } .ah-pix .on1 { background: #FF3D7F; } .ah-pix .on2 { background: #FFC2D6; }
+.ah-art:hover .ah-pix { transform: rotate(-4deg) scale(1.06); }
+.ah-pal { display: flex; height: 92px; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 24px -12px rgba(0, 0, 0, .5); }
+.ah-pal i { flex: 1; display: flex; align-items: flex-end; padding: 6px; transition: flex .3s; }
+.ah-pal i small { font: 600 10px ui-monospace, Consolas, monospace; color: rgba(0, 0, 0, .55); }
+.ah-art:hover .ah-pal i:hover, .ah-pal i:nth-child(3) { flex: 1.8; }
+.ah-big { font-size: 48px; }
+/* посилання: тонка смуга, а не ще одна плитка */
+.ah-links { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 12px; padding: 12px 18px 12px 12px; border-radius: 18px; color: var(--ink); background: var(--surf); box-shadow: inset 0 0 0 1px var(--line); }
+.ah-links i { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; font-style: normal; font-size: 22px; background: var(--bg); }
+.ah-links span { flex: 1; display: flex; flex-direction: column; } .ah-links b { font-size: 15px; } .ah-links small { color: var(--mute); font-size: 12.5px; }
+.ah-links em { font-style: normal; font-size: 20px; color: var(--mute); transition: transform .2s; }
+.ah-links:hover em { transform: translateX(4px); color: var(--ink); }
+@media (max-width: 860px) { .ah-codes { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ah-code:first-child { grid-row: auto; } }
+@media (max-width: 560px) {
+  .ah-codes { gap: 10px; } .ah-arts { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ah-code pre { font-size: 11px; padding: 4px 12px 8px; } .ah-code:first-child pre { font-size: 12.5px; padding: 6px 14px 10px; }
+  .ah-code .ah-foot { padding: 8px 10px 10px; gap: 8px; } .ah-code .ah-foot small, .ah-code:not(:first-child) .ah-run { display: none; }
+  .ah-code .ah-foot i { width: 32px; height: 32px; font-size: 18px; border-radius: 10px; }
+  .ah-code:first-child .ah-foot { padding: 10px 14px 12px; } .ah-code:first-child .ah-foot i { width: 40px; height: 40px; font-size: 22px; } .ah-code:first-child .ah-foot b { font-size: 17px; }
+  .ah-art { min-height: 150px; padding: 12px; } .ah-art .ah-foot small { display: none; }
+  .ah-pix { grid-template-columns: repeat(8, 9px); padding: 6px; } .ah-pix i { width: 9px; height: 9px; }
+  .ah-pal { height: 70px; } .ah-pal i small { display: none; }
+}

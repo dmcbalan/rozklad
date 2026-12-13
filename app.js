@@ -3748,12 +3748,29 @@ const APPS = [
 ];
 const APP_TAG = { py: 'Мова програмування', lua: 'Скрипти для Roblox', c: 'Мова C · GCC', cpp: 'Компілятор GCC', web: 'Сайт наживо', pix: 'Малюнок по клітинках', pal: 'Кольори й контраст', links: 'Scratch, Figma, ШІ та інші' };
 let appOpen = '';
+// 🧩 Головна «Додатків»: розділи «Програмування» (вікна редактора з кодом), «Творчість» (живі мініатюри), посилання — смугою
+const AH_FILE = { py: 'main.py', lua: 'script.lua', c: 'main.c', cpp: 'main.cpp', web: 'index.html' };
+const AH_PIX = ['.11..11.', '12111111', '12111111', '11111111', '.111111.', '..1111..', '...11...', '........']; // піксельне сердечко, 2 — відблиск
+function appsHomeHtml() {
+  const code = APPS.filter(a => a.start), art = APPS.filter(a => !a.start && a.id !== 'links'), links = APPS.find(a => a.id === 'links');
+  const pix = AH_PIX.join('').split('').map((c, i) => `<i${c !== '.' ? ` class="on${c}"` : ''}></i>`).join('');
+  const prev = { pix: `<div class="ah-pix">${pix}</div>`, pal: `<div class="ah-pal">${['#FF6B6B', '#FFD93D', '#6BCB77', '#4D96FF', '#9B5CFF'].map(c => `<i style="background:${c}"><small>${c}</small></i>`).join('')}</div>` };
+  return `<div class="ah-hello"><h3>🧩 Додатки</h3><p class="muted small">Пиши код, малюй і підбирай кольори — усе зберігається само</p></div>
+    <p class="ah-sec">💻 Програмування <small>справжні мови — запускай прямо тут</small></p>
+    <div class="ah-codes">${code.map((a, i) => `<button class="ah-go ah-code" data-app="${a.id}" style="--bg:${a.bg}">
+      <span class="ah-bar"><s></s><s></s><s></s><code>${AH_FILE[a.id] || a.id}</code><em>твій код</em></span>
+      <pre data-pv="${a.id}" data-n="${i ? 4 : 7}"></pre>
+      <span class="ah-foot"><i>${a.ic}</i><b>${a.name}</b><small>${APP_TAG[a.id]}</small><span class="ah-run">▶</span></span></button>`).join('')}</div>
+    <p class="ah-sec">🎨 Творчість</p>
+    <div class="ah-arts">${art.map(a => `<button class="ah-go ah-art" data-app="${a.id}" style="--bg:${a.bg}">${prev[a.id] || `<span class="ah-big">${a.ic}</span>`}
+      <span class="ah-foot"><i>${a.ic}</i><b>${a.name}</b><small>${APP_TAG[a.id]}</small></span></button>`).join('')}</div>
+    ${links ? `<button class="ah-go ah-links" data-app="links" style="--bg:${links.bg}"><i>${links.ic}</i><span><b>${links.name}</b><small>${APP_TAG.links}</small></span><em>→</em></button>` : ''}`;
+}
 function renderApps() {
   const box = $('#meApps');
   if (!me || !meAppsReady) return;
   if (!box.firstChild) {
-    box.innerHTML = `<div class="apps-home"><div class="apps-hello"><h3>🧩 Додатки</h3><p class="muted small">Натисни на додаток, щоб відкрити</p></div>
-        <div class="apps-grid">${APPS.map(a => `<button class="apps-tile" data-app="${a.id}" style="--bg:${a.bg}"><i>${a.ic}</i>${a.start ? '<em>&lt;/&gt; код</em>' : ''}<b>${a.name}</b><small>${APP_TAG[a.id]}</small></button>`).join('')}</div></div>
+    box.innerHTML = `<div class="apps-home">${appsHomeHtml()}</div>
       <div class="apps-run" hidden><button class="apps-back">← Усі додатки</button>
       <div class="apps-h"><span class="apps-ic"></span><div><h3></h3><p class="muted small"></p></div><span class="apps-st" id="appSt"></span></div>
       <div class="ed-bar" hidden><span>🎨 Тема</span>${ED_THEMES.map(([k, n]) => `<button class="ed-t ed-${k}" data-ed="${k}" title="${n}"><i></i>${n}</button>`).join('')}
@@ -3761,6 +3778,11 @@ function renderApps() {
       <div class="apps-body"></div></div>
       <div class="apps-splash" hidden aria-hidden="true"><i></i><b></b><span><s></s></span></div>`;
   }
+  // у вікнах-редакторах на головній — перші рядки власного коду учня (або стартового)
+  box.querySelectorAll('.ah-code pre').forEach(pre => { const a = APPS.find(x => x.id === pre.dataset.pv), code = meApps[a.id]?.code;
+    const html = nbHi((code || a.start).split('\n').slice(0, pre.dataset.n).join('\n'), a.lang || a.id);
+    if (pre.innerHTML !== html) pre.innerHTML = html;
+    pre.closest('.ah-code').classList.toggle('mine', !!code); });
   // код, змінений з іншого пристрою (якщо тут не редагують)
   box.querySelectorAll('.app-code').forEach(w => { const d = meApps[w.dataset.app], ta = w.querySelector('.nb-code-b textarea');
     if (d && !w._dirty && ta.value !== d.code) { ta.value = d.code; nbCodeSync(w); } });
@@ -3959,7 +3981,7 @@ function edApply() {
   $('#edFs').textContent = o.fs;
 }
 $('#meApps').addEventListener('click', e => {
-  const ap = e.target.closest('.apps-tile');
+  const ap = e.target.closest('.ah-go');
   if (ap) return appLaunch(ap.dataset.app);
   if (e.target.closest('.apps-back')) return appHome();
   if (e.target.closest('.web-full')) return e.target.closest('.web-pv').querySelector('iframe').requestFullscreen?.();
