@@ -2507,3 +2507,11 @@ html.xmas .xhat { display: block; }
 .pz-sum:hover, .pz-sum:focus-visible { background: var(--surf2); }
 .pz-sum:hover i, .pz-sum:focus-visible i { opacity: 1; }
 @media (max-width: 520px) { .pz { padding: 14px 12px; border-radius: 18px; } .pz-hd strong { font-size: 22px; } .pz li { gap: 9px; } .pz li > .avatar, .pz li > .av-face { display: none; } }
+
+/* ⏸ Тимчасово не займаються — блок у кінці списку учнів */
+.pause-box { margin: 26px 0 8px; padding: 14px 12px 4px; border-radius: 22px; background: var(--surf2); box-shadow: inset 0 0 0 1px var(--line); }
+.pause-k { margin: 2px 4px 6px; font-weight: 800; font-size: 16px; }
+.pause-k small { display: block; margin-top: 2px; font-weight: 500; font-size: 13px; color: var(--mute); }
+.pause-since { margin: 14px 6px 6px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--mute); }
+.pause-box .stu { margin: 0 0 10px; opacity: .78; }
+.pause-box .stu:hover, .pause-box .stu:focus-within { opacity: 1; }

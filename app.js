@@ -987,6 +987,8 @@ const isArchived = n => !!students[n]?.archived;
 // 🧪 Тестовий учень: справжній кабінет, щоб перевіряти все очима учня. Не йде в статистику, дохід, нагадування про оплату й відгуки на сайті
 const TEST_NAME = 'Тестовий учень';
 const isTest = n => !!students[n]?.test;
+// ⏸ Тимчасово не займаються: окремий блок у кінці списку учнів, без нагадувань про оплату
+const isPaused = n => !!students[n]?.paused;
 const isTestTok = t => !!t && Object.values(students).some(st => st.test && st.token === t);
 const realRatings = () => Object.values(ratings).filter(x => !isTestTok(x.token));
 function allNames() {
@@ -1069,7 +1071,7 @@ function renderStudents(recs, rem) {
     .map(([k]) => k.split('-').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1])
     .map(([dd, h]) => `${SHORT[dd]} ${pad(h)}:00`).join(' · ');
   // Нагадування про оплату: коли в абонементі лишилось 3 уроки чи менше
-  const due = allNames().filter(n => !isTest(n) && (students[n]?.paid || 0) > 0 && rem(n) <= 3).sort((a, b) => rem(a) - rem(b));
+  const due = allNames().filter(n => !isTest(n) && !isPaused(n) && (students[n]?.paid || 0) > 0 && rem(n) <= 3).sort((a, b) => rem(a) - rem(b));
   const dueBox = due.length ? `<div class="due"><p><b>⏰ Час нагадати про оплату</b> <span class="muted small">натисни, щоб скопіювати готове повідомлення</span></p>
     <div class="due-list">${due.map(n => `<button class="pack" data-msg="remind" data-name="${esc(n)}">💬 ${esc(n)} · <b>${rem(n)}</b></button>`).join('')}</div></div>` : '';
   // пошук і фільтри: ім'я, «закінчується абонемент», «заморожені», «не здали ДЗ» (останнє ДЗ без жодної здачі)
@@ -1080,7 +1082,8 @@ function renderStudents(recs, rem) {
   if (!FILT[stuFilter]) stuFilter = 'all';
   const names = allNames().filter(n => !isTest(n)), testN = allNames().find(isTest);
   $('#stuFilt').innerHTML = Object.entries(FILT).map(([k, [t, f]]) => `<button type="button" data-filt="${k}"${k === stuFilter ? ' class="on"' : ''}>${t}<b>${names.filter(f).length}</b></button>`).join('');
-  const shown = names.filter(n => FILT[stuFilter][1](n) && (!q || n.toLowerCase().includes(q)));
+  const match = names.filter(n => FILT[stuFilter][1](n) && (!q || n.toLowerCase().includes(q)));
+  const shown = match.filter(n => !isPaused(n)), pausedN = match.filter(isPaused).sort((a, b) => a.localeCompare(b, 'uk'));
   const card = n => {
     const r = rem(n), st = students[n] || {};
     const last = (recs[n] || []).slice(0, 10).reverse();
@@ -1111,7 +1114,8 @@ function renderStudents(recs, rem) {
             <button class="ghost" aria-label="Додати оплату">+</button>
           </form>
           <button class="ghost link-btn${st.price20 ? ' has' : ''}" data-price20="${esc(n)}" title="Індивідуальна ціна пакета 20 уроків">🏷 ${st.price20 ? `Своя ціна +20: ${money(st.price20)}` : 'Своя ціна +20'}</button>
-          ${r <= 3 && (st.paid || 0) > 0 ? `<button class="ghost link-btn warnbtn" data-msg="remind" data-name="${esc(n)}">💬 Нагадати про оплату</button>` : ''}
+          ${r <= 3 && (st.paid || 0) > 0 && !st.paused ? `<button class="ghost link-btn warnbtn" data-msg="remind" data-name="${esc(n)}">💬 Нагадати про оплату</button>` : ''}
+          <button class="ghost link-btn${st.paused ? ' has' : ''}" data-pause="${esc(n)}" title="Тимчасово не займається — перенести в кінець списку">${st.paused ? '▶ Повернути з паузи' : '⏸ Пауза'}</button>
           <button class="ghost link-btn${st.freeze && iso(new Date()) < st.freeze.to ? ' has' : ''}" data-freeze="${esc(n)}">❄️ ${st.freeze && iso(new Date()) < st.freeze.to ? `Заморожено до ${shortDate(st.freeze.to)}` : 'Заморозити'}</button>
         </div>
         <div class="act-grp g-stu"><span class="act-lbl">🧑‍💻 Учень</span><div class="act-btns">
@@ -1143,7 +1147,9 @@ function renderStudents(recs, rem) {
   const top = stuFilter === 'all' && !q;
   const testBox = !top ? '' : testN ? `<section class="test-stu"><p class="test-k">🧪 Тестовий учень <small>твій кабінет для перевірки: роби тут усе, що й учні. Не потрапляє в статистику, дохід, нагадування про оплату й відгуки на сайті</small></p>${card(testN)}</section>`
     : `<section class="test-stu test-new"><p class="test-k">🧪 Тестовий учень <small>окремий кабінет, щоб перевіряти все очима учня, — без впливу на статистику й дохід</small></p><button class="ghost" id="mkTest">+ Створити тестового учня</button></section>`;
-  $('#students').innerHTML = testBox + (top ? dueBox : '') + (shown.length ? '' : '<p class="empty">Нікого не знайдено</p>') + shown.sort((a, b) => rem(a) - rem(b)).map(card).join('') + archivedHtml();
+  $('#students').innerHTML = testBox + (top ? dueBox : '') + (shown.length ? '' : '<p class="empty">Нікого не знайдено</p>') + shown.sort((a, b) => rem(a) - rem(b)).map(card).join('')
+    + (pausedN.length ? `<section class="pause-box"><p class="pause-k">⏸ Тимчасово не займаються · ${pausedN.length} <small>не потрапляють у нагадування про оплату; натисни «▶ Повернути з паузи», коли учень повернеться</small></p>
+      ${pausedN.map(n => `<p class="pause-since">${esc(n)} — на паузі з ${shortDate(students[n].paused)}</p>${card(n)}`).join('')}</section>` : '') + archivedHtml();
 }
 // Підтвердження видалення: друге натискання протягом 8 с (стан живе поза розміткою, бо список перемальовується)
 const sure = {};
@@ -2115,6 +2121,9 @@ $('#students').onclick = async e => {
     .then(() => toast(`Виплату ${money(+rp.dataset.sum)} записано`)));
   const wkb = e.target.closest('[data-works]');
   if (wkb) return openWorks(wkb.dataset.works);
+  const pzb = e.target.closest('[data-pause]');
+  if (pzb) { const n = pzb.dataset.pause, on = !students[n]?.paused;
+    return run(F.setDoc(F.doc(db, 'students', n), { paused: on ? iso(new Date()) : F.deleteField() }, { merge: true }).then(() => toast(on ? `⏸ ${n} — у «Тимчасово не займаються»` : `▶ ${n} знову в списку`))); }
   const fzb = e.target.closest('[data-freeze]');
   if (fzb) return openFreeze(fzb.dataset.freeze);
   const pd = e.target.closest('[data-pdisc]');
