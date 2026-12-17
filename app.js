@@ -2893,6 +2893,7 @@ function renderAvatarTab(g) {
       <div class="avx-tabs" role="tablist">${tabs.map(k => `<button type="button" role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-avtab="${k}"><i>${AV_ICON[k]}</i>${AV_LABEL[k]}<small>${cnt(k)}</small></button>`).join('')}</div>
       ${body}
       <p class="muted small avx-leg">Речі з 🎡 — лише з колеса фортуни, 🎅 — з подарунка Святого Миколая, 🎬 — за відеовідгук про навчання.</p>
+      <p class="muted small avx-leg">Голоси тварин — записи з Wikimedia Commons: <a href="snd/CREDITS.md" target="_blank" rel="noopener">автори й ліцензії</a> (Jugrü, L. Shyamal — CC BY-SA; Mikeybear — CC BY; кіт і ведмідь — суспільне надбання).</p>
     </div></div>`;
   const box = $('#meAvatar');
   if (box._html !== html) box.innerHTML = box._html = html; // мініатюри — не перемальовуємо без змін
@@ -2940,11 +2941,22 @@ const AV_VOICE = {
 const AV_SAY = { blob: 'Бо-оінь!', cat: 'Мяу!', bunny: 'Пі-пі!', bear: 'Ррр!', alien: 'Бліп-блоп!', fox: 'Тяф-тяф!', robot: 'Біп-буп!', dino: 'Ррраа!', ghost: 'Ууу-у!',
   star: 'Дзінь! ✨', penguin: 'Ка-ка!', owl: 'Пугу!', panda: 'Ням-ням!', octo: 'Буль-буль!', drake: 'Фух! 🔥', astro: 'Прийом, Земля!' };
 console.assert(AV.kind.every(([k]) => AV_VOICE[k] && AV_SAY[k]), 'голос і репліка для кожного персонажа');
+// справжні голоси тварин (snd/, автори — snd/CREDITS.md); динозавр і дракончик — рик ведмедя нижче/вище. Решта — синтез AV_VOICE
+const AV_FILE = { cat: ['cat', 1], fox: ['fox', 1], bear: ['bear', 1], owl: ['owl', 1], penguin: ['penguin', 1], dino: ['bear', .62], drake: ['bear', 1.4] };
+const avBufs = {}; // ім'я → AudioBuffer | Promise (вантажиться) | 'x' (не вдалось — синтез)
+function avSynth(kind) { const t = avAC.currentTime + .02; (AV_VOICE[kind] || AV_VOICE.blob).forEach(([d, o]) => avTone(t + d, o)); }
 function avSound(kind) {
   if (avMuted()) return;
   try { avAC = avAC || new (window.AudioContext || window.webkitAudioContext)(); if (avAC.state === 'suspended') avAC.resume(); } catch (e) { return; }
-  const t = avAC.currentTime + .02;
-  (AV_VOICE[kind] || AV_VOICE.blob).forEach(([d, o]) => avTone(t + d, o));
+  const fl = AV_FILE[kind];
+  if (!fl || avBufs[fl[0]] === 'x') return avSynth(kind);
+  const play = b => { const s = avAC.createBufferSource(), g = avAC.createGain(); s.buffer = b; s.playbackRate.value = fl[1]; g.gain.value = .9; s.connect(g); g.connect(avAC.destination); s.start(); };
+  const b = avBufs[fl[0]];
+  if (b && b.then) return; // ще вантажиться — не накладаємо звуки
+  if (b) return play(b);
+  avBufs[fl[0]] = fetch(`snd/${fl[0]}.mp3?v=1`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+    .then(a => new Promise((ok, no) => avAC.decodeAudioData(a, ok, no))) // форма з колбеками — для старого Safari
+    .then(buf => { avBufs[fl[0]] = buf; play(buf); }, () => { avBufs[fl[0]] = 'x'; avSynth(kind); });
 }
 // персонаж підстрибує (кожен по-своєму — у CSS за data-k) і, якщо talk, озивається
 function avReact(talk) {
