@@ -578,6 +578,7 @@ function openTSet() {
   if (!dlg.open) dlg.showModal();
 }
 $('#tSetBtn').onclick = openTSet;
+$('#bookLinkBtn').onclick = () => copyText(location.origin + location.pathname + '?book', 'Посилання для запису скопійовано: учень обере вільний час, а заявка з\'явиться у «Заявках»');
 
 // Майбутні заняття за розкладом (з переносами, скасуваннями й заморозкою) для всіх одразу: ім'я → [{dt,h,t}]
 function futureLessons(days = 91) {
@@ -2130,6 +2131,8 @@ $('#tzList').onclick = e => {
 
 let bookTrial = false; // заявку відкрито кнопкою «Пробний урок»
 if (new URLSearchParams(location.search).has('trial')) setTimeout(() => $('#trialBtn').click(), 600); // ?trial=1 — з галереї челенджу
+// ?book — швидкий запис: одразу показуємо вільні вікна, учень обирає клітинку й лишає заявку
+if (new URLSearchParams(location.search).has('book')) setTimeout(() => { if (!document.body.classList.contains('free')) $('#freeBtn').click(); $('#freeHint').scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 600);
 $('#freeBtn').onclick = () => {
   const on = document.body.classList.toggle('free');
   if (!on) bookTrial = false;
