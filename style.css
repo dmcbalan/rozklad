@@ -2951,3 +2951,22 @@ body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
   .pf-two{grid-template-columns:1fr;gap:0}
   .pf-act{display:grid;grid-template-columns:1fr 1fr}.pf-act button{justify-content:center;text-align:center}
 }
+
+/* 🔍 Перегляд фото з чату (zm-) */
+.msg-zoom { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 12px; }
+.zm-dlg { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border-radius: 0; background: rgb(6 8 16 / .96); color: #fff; overflow: hidden; box-shadow: none; }
+.zm-dlg::backdrop { background: rgb(0 0 0 / .6); }
+.zm-vp { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; cursor: zoom-in; user-select: none; -webkit-user-select: none; }
+.zm-vp.zoomed { cursor: grab; } .zm-vp.zoomed:active { cursor: grabbing; }
+.zm-vp img { max-width: calc(100vw - 32px); max-height: calc(100dvh - 120px); transform-origin: center; will-change: transform; pointer-events: none; -webkit-user-drag: none; }
+.zm-bar { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 16px; background: rgb(24 28 44 / .9); box-shadow: 0 8px 28px rgb(0 0 0 / .4); backdrop-filter: blur(8px); }
+.zm-bar button { min-width: 44px; height: 40px; padding: 0 12px; border: 0; border-radius: 11px; background: none; color: #fff; font: 600 18px/1 Onest, system-ui, sans-serif; cursor: pointer; }
+.zm-bar button:hover:not(:disabled) { background: rgb(255 255 255 / .1); }
+.zm-bar button:disabled { opacity: .35; cursor: default; }
+#zmPct { min-width: 64px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.zm-bar .zm-nb { margin-left: 6px; font-size: 14px; background: var(--acc, #4F6BFF); }
+.zm-bar .zm-nb:hover { background: var(--acc, #4F6BFF); filter: brightness(1.1); }
+.zm-bar .zm-nb[hidden] { display: none; }
+.zm-dlg .zm-x { position: fixed; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 2; width: 40px; height: 40px; color: #fff; background: rgb(24 28 44 / .85); }
+@media (max-width: 420px) { .zm-bar .zm-nb span { display: none; } }
+#zmDlg { inset: 0; border: 0; border-radius: 0; box-shadow: none; outline: 0; }

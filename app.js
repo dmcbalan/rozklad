@@ -800,7 +800,7 @@ function msgAtt(m, tok) {
   const src = imgCache[m.file];
   if (src === 'none') return '<i>Файл недоступний</i>';
   if (!src || src === 'loading') return '<div class="ph-wait msg-wait"></div>';
-  if (m.kind === 'image' && src.startsWith('data:image/')) return `<a href="${src}" target="_blank"><img class="msg-img" src="${src}" alt="${esc(m.name || 'Фото')}"></a>`;
+  if (m.kind === 'image' && src.startsWith('data:image/')) return `<button type="button" class="msg-zoom" data-zoom aria-label="Відкрити фото"><img class="msg-img" src="${src}" alt="${esc(m.name || 'Фото')}"></button>`;
   if (m.kind === 'voice') return `<audio controls preload="metadata" src="${src}"></audio>`;
   return `<a class="msg-file" href="${src}" download="${esc(m.name || 'file')}">📎 ${esc(m.name || 'Файл')}</a>`;
 }
@@ -3967,12 +3967,13 @@ function cutImage(cv, r) { // r — у CSS-пікселях полотна
   const png = c.toDataURL('image/png');
   return png.length < 160000 ? png : c.toDataURL('image/jpeg', .85);
 }
-let cutSrc = '';
-function openCutDlg(src) {
-  cutSrc = src;
+let cutSrc = '', cutWhat = { title: 'Вирізка з дошки', alt: 'Вирізка з дошки', done: '✂️ Вирізку вклеєно в зошит' };
+const CUT_PHOTO = { title: 'Фото з чату', alt: 'Фото з чату', done: '📓 Фото вклеєно в зошит' };
+function openCutDlg(src, what) {
+  cutSrc = src; cutWhat = what || { title: 'Вирізка з дошки', alt: 'Вирізка з дошки', done: '✂️ Вирізку вклеєно в зошит' };
   const list = Object.entries(meNotebook).sort((a, b) => ms(b[1].created) - ms(a[1].created));
   $('#cutPrev').src = src;
-  $('#cutDest').innerHTML = `<label class="cut-opt new"><input type="radio" name="dest" value="__new"${list.length ? '' : ' checked'}><span>＋ Нова тема «Вирізка з дошки»</span></label>`
+  $('#cutDest').innerHTML = `<label class="cut-opt new"><input type="radio" name="dest" value="__new"${list.length ? '' : ' checked'}><span>＋ Нова тема «${cutWhat.title}»</span></label>`
     + list.map(([id, x], i) => `<label class="cut-opt"><input type="radio" name="dest" value="${id}"${(id === nbCur || (!nbCur && !i)) ? ' checked' : ''}><span>📓 ${esc(x.title || 'Без назви')}</span></label>`).join('');
   $('#cutDlg').showModal();
 }
@@ -3980,13 +3981,13 @@ $('#cutForm').onsubmit = async e => {
   e.preventDefault();
   const dest = new FormData(e.target).get('dest');
   if (!dest || !cutSrc || !token || !F) return;
-  const piece = `<div><img class="nb-cut" src="${cutSrc}" alt="Вирізка з дошки"></div><div><br></div>`;
+  const piece = `<div><img class="nb-cut" src="${cutSrc}" alt="${cutWhat.alt}"></div><div><br></div>`;
   try {
     let id = dest;
     if (dest === '__new') {
       const ref = F.doc(F.collection(db, 'public', token, 'notebook'));
-      await F.setDoc(ref, { title: 'Вирізка з дошки', html: nbClean(piece), created: F.serverTimestamp(), updated: F.serverTimestamp() });
-      id = ref.id; meNotebook[id] = { title: 'Вирізка з дошки', html: piece, created: { toMillis: () => Date.now() } };
+      await F.setDoc(ref, { title: cutWhat.title, html: nbClean(piece), created: F.serverTimestamp(), updated: F.serverTimestamp() });
+      id = ref.id; meNotebook[id] = { title: cutWhat.title, html: piece, created: { toMillis: () => Date.now() } };
     } else if (dest === nbCur) {
       $('#nbText').insertAdjacentHTML('beforeend', piece);
       if (nbSerialize().length > 590000) { $('#nbText').lastElementChild.remove(); $('#nbText').lastElementChild.remove(); return toast('У цій темі вже забагато картинок — обери іншу або нову тему'); }
@@ -3998,14 +3999,92 @@ $('#cutForm').onsubmit = async e => {
       await F.updateDoc(F.doc(db, 'public', token, 'notebook', dest), { html, updated: F.serverTimestamp() });
       meNotebook[dest] = { ...meNotebook[dest], html };
     }
-    $('#cutDlg').close();
+    $('#cutDlg').close(); if ($('#zmDlg').open) $('#zmDlg').close();
     nbBoardOn = false;
     if (id !== nbCur) { nbCur = id; nbLoad(); } // у поточній темі редактор уже містить вирізку — не перезавантажуємо його
     renderNotebook();
     setTimeout(() => [...document.querySelectorAll('#nbText .nb-cut')].at(-1)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
-    toast('✂️ Вирізку вклеєно в зошит');
+    toast(cutWhat.done);
   } catch (err) { toast('Не вдалося: ' + errText(err)); }
 };
+// ---------- 🔍 Перегляд фото з чату: колесо / щипок / подвійний дотик — масштаб, тягнути — рухати; учень може вклеїти фото в зошит ----------
+const zm = { s: 1, x: 0, y: 0, pts: new Map(), last: null, pinch: null, tap: 0 };
+const ZM_MAX = 8;
+function zmApply(anim) {
+  const img = $('#zmImg'), vp = $('#zmVp'), mx = Math.max(0, (img.offsetWidth * zm.s - vp.clientWidth) / 2), my = Math.max(0, (img.offsetHeight * zm.s - vp.clientHeight) / 2);
+  zm.x = Math.max(-mx, Math.min(mx, zm.x)); zm.y = Math.max(-my, Math.min(my, zm.y)); // фото не «тікає» за краї
+  img.style.transition = anim ? 'transform .2s ease' : 'none';
+  img.style.transform = `translate(${zm.x}px, ${zm.y}px) scale(${zm.s})`;
+  $('#zmPct').textContent = Math.round(zm.s * 100) + '%';
+  $('#zmOut').disabled = zm.s <= 1; $('#zmIn').disabled = zm.s >= ZM_MAX;
+  vp.classList.toggle('zoomed', zm.s > 1);
+}
+// масштаб до s навколо точки (cx, cy) у координатах екрана
+function zmTo(s, cx, cy, anim) {
+  const r = $('#zmVp').getBoundingClientRect(), px = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), py = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+  s = Math.max(1, Math.min(ZM_MAX, s));
+  zm.x = px - (px - zm.x) * s / zm.s; zm.y = py - (py - zm.y) * s / zm.s; zm.s = s;
+  zmApply(anim);
+}
+function openZoom(src, alt) {
+  const d = $('#zmDlg'), img = $('#zmImg');
+  Object.assign(zm, { s: 1, x: 0, y: 0, last: null, pinch: null }); zm.pts.clear();
+  img.src = src; img.alt = alt || 'Фото';
+  $('#zmNb').hidden = !(me && token && !isTeacher);
+  if (!d.open) d.showModal();
+  zmApply();
+}
+(() => {
+  const vp = $('#zmVp');
+  vp.addEventListener('wheel', e => { e.preventDefault(); zmTo(zm.s * Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0025)), e.clientX, e.clientY); }, { passive: false });
+  vp.addEventListener('pointerdown', e => {
+    vp.setPointerCapture(e.pointerId); zm.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (zm.pts.size === 2) { const [a, b] = [...zm.pts.values()]; zm.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s: zm.s }; }
+    zm.last = { x: e.clientX, y: e.clientY, moved: false };
+  });
+  vp.addEventListener('pointermove', e => {
+    if (!zm.pts.has(e.pointerId)) return;
+    zm.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (zm.pts.size === 2 && zm.pinch) {
+      const [a, b] = [...zm.pts.values()];
+      zmTo(zm.pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / zm.pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      zm.last = null; return;
+    }
+    if (!zm.last) return;
+    const dx = e.clientX - zm.last.x, dy = e.clientY - zm.last.y;
+    if (Math.abs(dx) + Math.abs(dy) > 3) zm.last.moved = true;
+    if (zm.s > 1) { zm.x += dx; zm.y += dy; zmApply(); }
+    zm.last.x = e.clientX; zm.last.y = e.clientY;
+  });
+  const up = e => {
+    const wasTap = zm.last && !zm.last.moved && zm.pts.size === 1;
+    zm.pts.delete(e.pointerId); if (zm.pts.size < 2) zm.pinch = null; if (!zm.pts.size) zm.last = null;
+    if (!wasTap || e.type === 'pointercancel') return;
+    const now = Date.now();
+    if (now - zm.tap < 300) { zm.tap = 0; zmTo(zm.s > 1 ? 1 : 2.5, e.clientX, e.clientY, true); } // подвійний дотик/клік
+    else zm.tap = now;
+  };
+  vp.addEventListener('pointerup', up); vp.addEventListener('pointercancel', up);
+  $('#zmIn').onclick = () => zmTo(zm.s * 1.5, null, null, true);
+  $('#zmOut').onclick = () => zmTo(zm.s / 1.5, null, null, true);
+  $('#zmPct').onclick = () => zmTo(1, null, null, true);
+  $('#zmNb').onclick = () => openCutDlg(zmForNb($('#zmImg')), CUT_PHOTO);
+  $('#zmDlg').addEventListener('keydown', e => {
+    if (e.key === '+' || e.key === '=') zmTo(zm.s * 1.5, null, null, true);
+    else if (e.key === '-') zmTo(zm.s / 1.5, null, null, true);
+    else if (e.key === '0') zmTo(1, null, null, true);
+  });
+  addEventListener('resize', () => $('#zmDlg').open && zmApply());
+})();
+// у зошит — зменшена копія (до 900 px), щоб тема не переповнювалась
+function zmForNb(img) {
+  const k = Math.min(1, 900 / Math.max(1, img.naturalWidth)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', .85);
+}
+document.addEventListener('click', e => { const z = e.target.closest('[data-zoom]'); if (z) { const i = z.querySelector('img'); if (i) openZoom(i.src, i.alt); } });
+
 // ---------- 🖨 Друк теми зошита: чиста сторінка без меню — заголовок, записи, код з підсвіткою, вирізки ----------
 function nbPrint() {
   if (!nbCur) return;
