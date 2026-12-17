@@ -1758,7 +1758,8 @@ const notesOf = n => {
 };
 const synced = {};
 function syncPublic(recs, rem) {
-  if (!syncPublic.ready) return;
+  // play.js ще не завантажився (стара сторінка з кешу + новий app.js) — нічого не пишемо, щоб не стерти сезонні очки; оновлення сторінки виправить
+  if (!syncPublic.ready || typeof ssNow !== 'function') return;
   for (const [n, st] of Object.entries(students)) {
     if (st.pid) syncFolio(n, st, recs);
     if (!st.token) continue;
