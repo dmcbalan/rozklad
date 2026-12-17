@@ -16,51 +16,42 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1802700036">
+<link rel="stylesheet" href="style.css?v=1802700037">
 <style>
-#boot{position:fixed;inset:0;z-index:9999;display:grid;place-content:center;justify-items:center;background:radial-gradient(55% 45% at 50% 42%,#1D2152,#070B1A 72%);color:#fff;font-family:Onest,system-ui,sans-serif;transition:opacity .5s ease,visibility .5s}
+#boot{position:fixed;inset:0;z-index:9999;display:grid;place-content:center;justify-items:center;background:#0B0F24;color:#fff;font-family:Onest,system-ui,sans-serif;transition:opacity .5s ease,visibility .5s}
 #boot.out{opacity:0;visibility:hidden}
-#boot.out .boot-ic{transform:scale(1.12);transition:transform .5s ease}
-.boot-ic{width:128px;height:128px;filter:drop-shadow(0 24px 30px rgba(91,76,255,.38));animation:bIn .7s cubic-bezier(.2,1.5,.4,1) both,bFloat 2.6s ease-in-out .7s infinite}
+#boot.out .boot-ic{transform:scale(1.08);transition:transform .5s ease}
+.boot-ic{width:104px;height:104px;animation:bIn .5s cubic-bezier(.2,.8,.2,1) both}
 .boot-ic svg{display:block;width:100%;height:100%;overflow:visible}
-.bc{fill:#E7EAFB;animation:bWave 1.6s ease-in-out infinite;animation-delay:calc(var(--i)*.12s)}
-.bk{transform-box:fill-box;transform-origin:center;animation:bPop 1.6s cubic-bezier(.2,1.5,.4,1) infinite}
-.bk path{stroke-dasharray:60;animation:bCheck 1.6s ease-out infinite}
-.bs{transform-box:fill-box;transform-origin:center;animation:bStar 1.6s ease-in-out infinite}
-.boot-t{margin:22px 0 2px;font:700 21px/1.2 Unbounded,Onest,system-ui,sans-serif;letter-spacing:-.01em}
-.boot-t b{background:linear-gradient(90deg,#7C8CFF,#A57BFF);-webkit-background-clip:text;background-clip:text;color:transparent}
-.boot-s{margin:0;font-size:13px;opacity:.6;letter-spacing:.02em}
-.boot-bar{position:relative;width:150px;height:4px;margin-top:18px;border-radius:4px;overflow:hidden;background:rgba(140,130,255,.18)}
-.boot-bar::after{content:"";position:absolute;inset:0;width:45%;border-radius:inherit;background:linear-gradient(90deg,#4F6BFF,#7B4DFF,#14C2A3);animation:bBar 1.25s ease-in-out infinite}
-@keyframes bIn{from{opacity:0;transform:scale(.6) rotate(-8deg)}}
-@keyframes bFloat{50%{transform:translateY(-8px)}}
-@keyframes bWave{0%,60%,100%{fill:#E7EAFB}25%{fill:#A9B5FF}}
-@keyframes bPop{0%,30%{transform:scale(0)}48%{transform:scale(1.15)}58%,100%{transform:scale(1)}}
-@keyframes bCheck{0%,45%{stroke-dashoffset:60}70%,100%{stroke-dashoffset:0}}
-@keyframes bStar{0%,100%{transform:scale(.85) rotate(0)}50%{transform:scale(1.12) rotate(20deg)}}
-@keyframes bBar{from{transform:translateX(-100%)}to{transform:translateX(230%)}}
+.bt-c{fill:#9D9EFF;opacity:0;animation:btCell 1.8s ease-in-out infinite;animation-delay:calc(var(--i)*.45s)}
+.bt-d{transform-box:fill-box;transform-origin:center;animation:btDot 1.8s ease-in-out .9s infinite}
+.bt-h{display:none}html.xmas .bt-h{display:inline;transform-box:fill-box;transform-origin:30% 100%;animation:btHat .6s .3s cubic-bezier(.2,.8,.2,1) both}
+.boot-t{margin:20px 0 2px;font:600 20px/1.2 Unbounded,Onest,system-ui,sans-serif;letter-spacing:-.01em}
+.boot-s{margin:0;font-size:13px;opacity:.6}
+.boot-bar{position:relative;width:120px;height:3px;margin-top:18px;border-radius:3px;overflow:hidden;background:rgba(157,158,255,.18)}
+.boot-bar::after{content:"";position:absolute;inset:0;width:40%;border-radius:inherit;background:#8F90FF;animation:bBar 1.2s ease-in-out infinite}
+@keyframes bIn{from{opacity:0;transform:scale(.85)}}
+@keyframes btCell{0%,100%{opacity:0}30%,55%{opacity:.6}}
+@keyframes btDot{0%,100%{transform:scale(1)}50%{transform:scale(1.3)}}
+@keyframes btHat{from{opacity:0;transform:translateY(-28px) rotate(-12deg)}}
+@keyframes bBar{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
 @media (prefers-reduced-motion:reduce){#boot *{animation:none!important}}
 </style>
 </head>
 <body>
-<div id="boot" aria-hidden="true"><div class="boot-ic"><svg viewBox="0 0 512 512"><defs>
-      <linearGradient id="bgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4F6BFF"/><stop offset=".55" stop-color="#7B4DFF"/><stop offset="1" stop-color="#14C2A3"/></linearGradient>
-      <linearGradient id="hdG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FF8A5B"/><stop offset="1" stop-color="#FF4F8B"/></linearGradient>
-      <linearGradient id="gdG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE79A"/><stop offset=".5" stop-color="#FFC233"/><stop offset="1" stop-color="#F59E0B"/></linearGradient>
-      <clipPath id="bcc"><rect x="-152" y="-138" width="304" height="290" rx="46"/></clipPath></defs>
-      <rect width="512" height="512" rx="116" fill="url(#bgG)"/>
-      <g transform="translate(256 272) scale(.98)">
-        <rect x="-152" y="-138" width="304" height="290" rx="46" fill="#fff"/>
-        <rect x="-152" y="-138" width="304" height="86" fill="url(#hdG)" clip-path="url(#bcc)"/>
-        <rect class="bc" style="--i:0" x="-114" y="-22" width="42" height="34" rx="11"/><rect class="bc" style="--i:1" x="-52" y="-22" width="42" height="34" rx="11"/><rect class="bc" style="--i:2" x="10" y="-22" width="42" height="34" rx="11"/><rect class="bc" style="--i:3" x="72" y="-22" width="42" height="34" rx="11"/><rect class="bc" style="--i:1" x="-114" y="28" width="42" height="34" rx="11"/><rect class="bc" style="--i:2" x="-52" y="28" width="42" height="34" rx="11"/><rect class="bc" style="--i:4" x="72" y="28" width="42" height="34" rx="11"/><rect class="bc" style="--i:2" x="-114" y="78" width="42" height="34" rx="11"/><rect class="bc" style="--i:3" x="-52" y="78" width="42" height="34" rx="11"/><rect class="bc" style="--i:4" x="10" y="78" width="42" height="34" rx="11"/><rect class="bc" style="--i:5" x="72" y="78" width="42" height="34" rx="11"/>
-        <g class="bk"><rect x="0" y="17" width="62" height="56" rx="16" fill="url(#bgG)"/><path d="M15 45l11 11 21-23" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></g>
-        <rect x="-92" y="-168" width="22" height="62" rx="11" fill="#2A2D78"/><rect x="70" y="-168" width="22" height="62" rx="11" fill="#2A2D78"/>
-        <path class="bs" d="M150 -196 C156 -160 166 -150 202 -144 C166 -138 156 -128 150 -92 C144 -128 134 -138 98 -144 C134 -150 144 -160 150 -196Z" fill="url(#gdG)" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>
-      </g></svg></div><p class="boot-t"><b>Balan</b> Study</p><p class="boot-s">Розклад занять</p><i class="boot-bar"></i></div>
+<div id="boot" aria-hidden="true"><div class="boot-ic"><svg viewBox="0 0 256 256"><rect width="256" height="256" rx="64" fill="#4B4CF0"/><g fill="#fff"><rect x="75" y="52" width="26" height="152" rx="6"/><path fill-rule="evenodd" d="M75 52H135A36 36 0 0 1 171 88V102A36 36 0 0 1 135 138H75ZM109 78H137A8 8 0 0 1 145 86V104A8 8 0 0 1 137 112H109A8 8 0 0 1 101 104V86A8 8 0 0 1 109 78Z"/><path fill-rule="evenodd" d="M75 112H141A40 40 0 0 1 181 152V164A40 40 0 0 1 141 204H75ZM109 138H147A8 8 0 0 1 155 146V170A8 8 0 0 1 147 178H109A8 8 0 0 1 101 170V146A8 8 0 0 1 109 138Z"/></g>
+      <rect class="bt-c" style="--i:0" x="101" y="78" width="44" height="34" rx="8"/><rect class="bt-c" style="--i:1" x="101" y="138" width="54" height="40" rx="8"/>
+      <circle class="bt-d" cx="128" cy="158" r="9" fill="#FFC233"/>
+      <g class="bt-h"><g transform="translate(146 2) rotate(16)">
+    <path d="M8 52C12 26 32 8 56 7C76 6 90 18 96 38C88 33 81 37 78 52Z" fill="#E5383B"/>
+    <path d="M56 7C76 6 90 18 96 38C90 35 86 35 83 38C79 24 70 13 56 7Z" fill="#B3202A"/>
+    <rect x="0" y="46" width="86" height="20" rx="10" fill="#fff"/>
+    <circle cx="97" cy="42" r="11" fill="#fff"/>
+  </g></g></svg></div><p class="boot-t">Balan Study</p><p class="boot-s">Розклад занять</p><i class="boot-bar"></i></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs><linearGradient id="lgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F6BFF"/><stop offset=".5" stop-color="#7A4DFF"/><stop offset="1" stop-color="#12C2A0"/></linearGradient></defs>
-  <symbol id="lg" viewBox="0 0 40 40"><rect width="40" height="40" rx="13" fill="url(#lgG)"/><path d="M0 13Q0 0 13 0H27Q40 0 40 13V16Q20 8 0 22Z" fill="#fff" opacity=".14"/><path d="M13.5 9.5V30.5M13.5 9.5H19.2A5 5 0 0 1 19.2 19.5H13.5M13.5 19.5H20.2A5.5 5.5 0 0 1 20.2 30.5H13.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M31.5 5L32.8 8.7L36.5 10L32.8 11.3L31.5 15L30.2 11.3L26.5 10L30.2 8.7Z" fill="#FFD23F"/></symbol>
+  <symbol id="lg" viewBox="0 0 256 256"><rect width="256" height="256" rx="64" fill="#4B4CF0"/><g fill="#fff"><rect x="75" y="52" width="26" height="152" rx="6"/><path fill-rule="evenodd" d="M75 52H135A36 36 0 0 1 171 88V102A36 36 0 0 1 135 138H75ZM109 78H137A8 8 0 0 1 145 86V104A8 8 0 0 1 137 112H109A8 8 0 0 1 101 104V86A8 8 0 0 1 109 78Z"/><path fill-rule="evenodd" d="M75 112H141A40 40 0 0 1 181 152V164A40 40 0 0 1 141 204H75ZM109 138H147A8 8 0 0 1 155 146V170A8 8 0 0 1 147 178H109A8 8 0 0 1 101 170V146A8 8 0 0 1 109 138Z"/><circle cx="128" cy="158" r="9" fill="#FFC233"/></g></symbol>
 </svg>
 
 <header class="hdr">
@@ -591,10 +582,10 @@
 
 <script>/* Якщо сайт не стартує (старий браузер / Windows 7) — показуємо текст помилки, щоб її можна було надіслати викладачу */
 addEventListener('error',function(e){if(window.__errShown||!e.message)return;window.__errShown=1;var d=document.createElement('div');d.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#c62828;color:#fff;padding:10px 14px;border-radius:10px;font:14px/1.4 sans-serif';d.textContent='⚠️ Помилка сайту — зроби скрін і надішли викладачу: '+e.message+' ('+String(e.filename).split('/').pop()+':'+e.lineno+') · '+navigator.userAgent;document.body.appendChild(d);});</script>
-<script src="config.js?v=1802700036"></script>
-<script src="app.js?v=1802700036"></script>
-<script src="typing.js?v=1802700036"></script>
-<script src="trainers.js?v=1802700036"></script>
-<script src="kids.js?v=1802700036"></script>
+<script src="config.js?v=1802700037"></script>
+<script src="app.js?v=1802700037"></script>
+<script src="typing.js?v=1802700037"></script>
+<script src="trainers.js?v=1802700037"></script>
+<script src="kids.js?v=1802700037"></script>
 </body>
 </html>

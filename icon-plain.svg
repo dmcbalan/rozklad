@@ -1,0 +1,11 @@
+<!-- Знак без шапочки: після свят скопіювати в icon.svg і перегенерувати PNG -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><title>Balan Study</title>
+  <rect width="256" height="256" rx="64" fill="#4B4CF0"/>
+  <g transform="translate(5 0)" fill="#fff">
+    <rect x="70" y="52" width="26" height="152" rx="6"/>
+    <path fill-rule="evenodd" d="M70 52H130A36 36 0 0 1 166 88V102A36 36 0 0 1 130 138H70ZM104 78H132A8 8 0 0 1 140 86V104A8 8 0 0 1 132 112H104A8 8 0 0 1 96 104V86A8 8 0 0 1 104 78Z"/>
+    <path fill-rule="evenodd" d="M70 112H136A40 40 0 0 1 176 152V164A40 40 0 0 1 136 204H70ZM104 138H142A8 8 0 0 1 150 146V170A8 8 0 0 1 142 178H104A8 8 0 0 1 96 170V146A8 8 0 0 1 104 138Z"/>
+    <circle cx="123" cy="158" r="9" fill="#FFC233"/>
+  </g>
+</svg>
+
