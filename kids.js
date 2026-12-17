@@ -342,6 +342,35 @@ function kOpenNews() {
 }
 const kNewsSeen = () => { try { return localStorage.getItem('rozklad-news') === K_VER; } catch { return true; } };
 
+// ---------- Групи вкладок: у меню 7 пунктів, усередині групи — рядок підвкладок ----------
+// Кнопки-учасники лишаються в DOM (лише сховані класом), тож «Усі розділи», закріплені й data-gotab працюють як раніше.
+const K_GROUPS = [['learn', '📚', 'Навчання', 215, ['me-lessons', 'me-hw', 'me-notebook', 'me-photos']], ['win', '🏆', 'Досягнення', 42, ['me-map', 'me-awards', 'me-board', 'me-cards']],
+  ['world', '🧸', 'Мій світ', 15, ['me-avatar', 'me-house', 'me-tree']], ['prac', '🎯', 'Практика', 355, ['me-typing', 'me-apps']]];
+const kGrpLast = {};
+function kGroups() {
+  const bar = $('#me .me-tabs'), cur = bar?.querySelector('button[data-tab].on')?.dataset.tab;
+  if (!bar) return;
+  for (const [id, ic, name, h, ids] of K_GROUPS) {
+    let g = bar.querySelector(`[data-kgrp="${id}"]`);
+    if (!g) {
+      const first = bar.querySelector(`button[data-tab="${ids[0]}"]`); if (!first) continue;
+      first.insertAdjacentHTML('beforebegin', `<button type="button" class="k-grp" data-kgrp="${id}" style="--h:${h}"><i>${ic}</i>${name}</button>`);
+      g = bar.querySelector(`[data-kgrp="${id}"]`);
+      ids.forEach(t => bar.querySelector(`button[data-tab="${t}"]`)?.classList.add('k-sub'));
+    }
+    g.classList.toggle('on', ids.includes(cur));
+    if (ids.includes(cur)) kGrpLast[id] = cur;
+  }
+  // рядок підвкладок над вмістом
+  let row = $('#kSubs');
+  if (!row) { bar.insertAdjacentHTML('afterend', '<div id="kSubs" class="k-subs" role="tablist"></div>'); row = $('#kSubs'); }
+  const grp = K_GROUPS.find(g => g[4].includes(cur));
+  const h = grp ? grp[4].map(t => bar.querySelector(`button[data-tab="${t}"]`)).filter(b => b && !b.hidden)
+    .map(b => `<button type="button" role="tab" aria-selected="${b.dataset.tab === cur}" class="${b.dataset.tab === cur ? 'on' : ''}" data-ksub="${b.dataset.tab}">${b.innerHTML}</button>`).join('') : '';
+  if (row._html !== h) { row.innerHTML = row._html = h; row.hidden = !h;
+    const o = row.querySelector('.on'); if (o) row.scrollLeft = o.offsetLeft - (row.clientWidth - o.offsetWidth) / 2; }
+}
+
 // ---------- Малювання (викликає render() з app.js) ----------
 function kidsRender() {
   if (!me) return;
@@ -350,6 +379,7 @@ function kidsRender() {
   if (c) b.style.setProperty('--kcur', kCurUrl(c)); else b.style.removeProperty('--kcur');
   for (const a of ['kids', 'teens', 'adults']) b.classList.toggle('aud-' + a, me.aud === a);
   b.classList.toggle('ui-pro', kUiPro()); // розширений вигляд (лише CSS, ≥1000px)
+  kGroups();
   // шапка: монети, «Усі розділи», «Що нового»
   const hi = $('#meHi');
   if (hi && !hi.querySelector('.k-hi')) hi.insertAdjacentHTML('beforeend', '<div class="k-hi"></div>');
@@ -388,6 +418,9 @@ $('#me').addEventListener('click', e => {
   const cur = t.closest('[data-kcur]');
   if (cur) return kCursorClick(cur.dataset.kcur);
   if (t.closest('[data-kall]')) return kOpenAll();
+  const grp = t.closest('[data-kgrp]'), sb = t.closest('[data-ksub]');
+  if (grp) { const g = K_GROUPS.find(x => x[0] === grp.dataset.kgrp); return showTab($('#me .tabs'), kGrpLast[g[0]] || g[4][0]); }
+  if (sb) return showTab($('#me .tabs'), sb.dataset.ksub);
   if (t.closest('[data-kui]')) { try { localStorage.setItem('rozklad-ui', kUiPro() ? 'simple' : 'pro'); } catch {} return render(); }
   if (t.closest('[data-knews]')) return kOpenNews();
   if (t.closest('[data-khome]')) return kOpenHome();
