@@ -196,7 +196,7 @@ button.drow:active { background: color-mix(in srgb, var(--acc) 8%, transparent);
 .dlist .empty { padding: 18px 4px; margin: 0; text-align: center; }
 
 /* ---------- Особиста сторінка ---------- */
-.me { background: var(--surf); border-radius: var(--r); padding: 22px 24px; margin-bottom: 18px; box-shadow: inset 0 0 0 1px var(--line), var(--shadow); position: relative; overflow: hidden; }
+.me { background: var(--surf); border-radius: var(--r); padding: 22px 24px; margin-bottom: 18px; box-shadow: inset 0 0 0 1px var(--line), var(--shadow); position: relative; overflow: hidden; overflow: clip; } /* clip, а не hidden: не ламає position:sticky у «Персонажі» */
 .me::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, var(--acc), var(--acc2), var(--mint)); }
 .me-hi { display: flex; align-items: center; gap: 14px; padding-right: 40px; }
 .me-hi h2 { font-weight: 500; font-size: 22px; }
@@ -2970,3 +2970,96 @@ body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
 .zm-dlg .zm-x { position: fixed; top: max(14px, env(safe-area-inset-top)); right: 14px; z-index: 2; width: 40px; height: 40px; color: #fff; background: rgb(24 28 44 / .85); }
 @media (max-width: 420px) { .zm-bar .zm-nb span { display: none; } }
 #zmDlg { inset: 0; border: 0; border-radius: 0; box-shadow: none; outline: 0; }
+
+/* 🧸 Персонаж: велика жива сцена + місця для речей + вкладки (avx-; анімації лише під .av-live) */
+.avx { display: grid; gap: 20px; }
+@media (min-width: 900px) { .avx { grid-template-columns: 300px minmax(0, 1fr); align-items: start; } .avx-stage { position: sticky; top: 76px; } .avx-tabs { flex-wrap: wrap; overflow: visible; } }
+.avx-pick { min-width: 0; }
+
+.avx-stage { display: grid; gap: 14px; justify-items: center; text-align: center; }
+.avx-who h3 { margin: 0 0 4px; font-weight: 500; font-size: 22px; }
+.avx-who .av-next { margin: 10px 0 6px; }
+.avx-hero { position: relative; width: min(280px, 78vw); aspect-ratio: 1; border-radius: 32px; background: radial-gradient(circle at 50% 62%, rgb(255 255 255 / .1), transparent 62%), var(--surf2); box-shadow: inset 0 0 0 1px var(--line); }
+.avx-hero::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 7%; height: 6%; border-radius: 50%; background: rgb(0 0 0 / .25); filter: blur(4px); z-index: 0; animation: avShadow 3s ease-in-out infinite; }
+.avx-pet { position: absolute; inset: 6%; z-index: 1; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
+.avx-pet svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.avx-pin { position: absolute; z-index: 2; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0; border: 2px dashed rgb(255 255 255 / .55); border-radius: 50%; background: rgb(10 14 30 / .55); font-size: 13px; line-height: 1; cursor: pointer; opacity: .6; transition: transform .15s, opacity .15s; }
+.avx-pin.full { border-style: solid; }
+.avx-pin:hover, .avx-pin:focus-visible { opacity: 1; transform: scale(1.12); }
+.avx-pin.on { opacity: 1; border: 2px solid var(--acc); background: var(--acc); box-shadow: 0 0 0 6px color-mix(in srgb, var(--acc) 30%, transparent); animation: avPin 1.6s ease-in-out infinite; }
+.avx-mute { position: absolute; z-index: 2; right: 8px; bottom: 8px; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: rgb(10 14 30 / .5); font-size: 15px; cursor: pointer; }
+.avx-say { position: absolute; z-index: 3; left: 50%; top: -6px; transform: translate(-50%, -100%) scale(.6); padding: 8px 14px; border-radius: 16px; background: #fff; color: #14213D; font-weight: 700; font-size: 15px; white-space: nowrap; opacity: 0; pointer-events: none; box-shadow: 0 8px 24px rgb(0 0 0 / .3); }
+.avx-say::after { content: ''; position: absolute; left: 50%; bottom: -6px; margin-left: -7px; border: 7px solid transparent; border-bottom: 0; border-top-color: #fff; }
+.avx-say.show { animation: avSay 1.6s ease forwards; }
+.avx-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: thin; }
+.avx-tabs button { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border: 0; border-radius: 14px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); color: inherit; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+.avx-tabs button i { font-style: normal; }
+.avx-tabs button small { font-size: 11px; font-weight: 500; color: var(--mute); }
+.avx-tabs button.on { background: var(--acc); color: #fff; box-shadow: none; }
+.avx-tabs button.on small { color: rgb(255 255 255 / .8); }
+.avx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin-top: 6px; }
+.avx-it { position: relative; display: grid; justify-items: center; gap: 4px; padding: 10px 6px 10px; border: 0; border-radius: 18px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); color: inherit; font: inherit; cursor: pointer; transition: transform .15s; }
+.avx-it:hover:not(:disabled) { transform: translateY(-2px); }
+.avx-it span svg { display: block; width: 72px; height: 72px; }
+.avx-it b { font-size: 13px; font-weight: 600; line-height: 1.2; text-align: center; }
+.avx-it small { font-size: 11px; color: var(--mute); }
+.avx-it.on { box-shadow: inset 0 0 0 2px var(--acc); }
+.avx-it.on small { color: var(--acc); }
+.avx-it.lock { cursor: not-allowed; }
+.avx-it.lock span { filter: grayscale(1) brightness(.55); }
+.avx-it.lock b { opacity: .55; }
+.avx-cols { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.avx-col { display: grid; justify-items: center; gap: 4px; width: 58px; padding: 8px 0; border: 0; border-radius: 16px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+.avx-col i { width: 34px; height: 34px; border-radius: 50%; background: var(--c); box-shadow: inset 0 -4px 0 rgb(0 0 0 / .15); }
+.avx-col.on { box-shadow: inset 0 0 0 2px var(--acc); }
+.avx-col:disabled { cursor: not-allowed; } .avx-col:disabled i { opacity: .35; }
+.avx-col small { font-size: 10px; color: var(--mute); }
+.avx-leg { margin-top: 12px; }
+/* живий персонаж */
+.av-live .avx-pet svg { animation: avBob 3s ease-in-out infinite; transform-origin: 50% 90%; }
+.av-live[data-k="ghost"] .avx-pet svg { animation: avFloat 3.4s ease-in-out infinite; }
+.av-live[data-k="blob"] .avx-pet svg, .av-live[data-k="octo"] .avx-pet svg { animation: avJelly 2.6s ease-in-out infinite; }
+.av-live .av-e { animation: avBlink 4.6s infinite; transform-box: fill-box; transform-origin: center; }
+.av-live .av-wing { animation: avFlap 1.4s ease-in-out infinite; transform-origin: 60px 74px; }
+.av-live .av-sway { animation: avSway 3s ease-in-out infinite; transform-origin: 92px 88px; }
+.av-live .av-h { animation: avWave 2.4s ease-in-out infinite; transform-origin: 95px 91px; }
+.av-live .av-prop { animation: avProp .3s linear infinite; transform-box: fill-box; transform-origin: center; }
+.av-live .av-fl { animation: avFlame .5s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+.av-live .av-wave { animation: avFlag 1s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 0 50%; }
+.av-live .av-glow { animation: avGlow 1.2s ease-in-out infinite alternate; }
+.av-live.hop .avx-pet svg { animation: avHop .6s cubic-bezier(.3, 1.6, .5, 1); }
+.av-live.hop[data-k="star"] .avx-pet svg, .av-live.hop[data-k="astro"] .avx-pet svg { animation: avSpin .8s ease; transform-origin: 50% 55%; }
+.av-live.hop[data-k="robot"] .avx-pet svg, .av-live.hop[data-k="dino"] .avx-pet svg, .av-live.hop[data-k="drake"] .avx-pet svg { animation: avShake .5s linear; }
+.av-live.hop[data-k="ghost"] .avx-pet svg { animation: avBoo .7s ease; }
+.av-live.hop[data-k="bunny"] .avx-pet svg, .av-live.hop[data-k="fox"] .avx-pet svg { animation: avDouble .7s ease; }
+.av-live.hop[data-k="blob"] .avx-pet svg, .av-live.hop[data-k="octo"] .avx-pet svg, .av-live.hop[data-k="panda"] .avx-pet svg { animation: avSquash .6s ease; }
+@keyframes avBob { 50% { transform: translateY(-3%); } }
+@keyframes avFloat { 50% { transform: translateY(-7%) rotate(-3deg); } }
+@keyframes avJelly { 25% { transform: scale(1.03, .97); } 50% { transform: scale(.98, 1.02) translateY(-2%); } 75% { transform: scale(1.02, .98); } }
+@keyframes avShadow { 50% { transform: scaleX(.85); opacity: .7; } }
+@keyframes avBlink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+@keyframes avFlap { 50% { transform: scaleX(1.08) scaleY(.97); } }
+@keyframes avSway { 50% { transform: rotate(-6deg); } }
+@keyframes avWave { 50% { transform: rotate(-6deg); } }
+@keyframes avProp { 50% { transform: scaleX(-1); } }
+@keyframes avFlame { to { transform: scale(.9, 1.12); } }
+@keyframes avFlag { to { transform: skewY(-8deg) scaleX(.9); } }
+@keyframes avGlow { to { opacity: .55; } }
+@keyframes avHop { 30% { transform: translateY(-16%) scale(.95, 1.06); } 60% { transform: translateY(0) scale(1.08, .92); } }
+@keyframes avSpin { to { transform: rotate(360deg); } }
+@keyframes avShake { 20%, 60% { transform: translateX(-5%) rotate(-4deg); } 40%, 80% { transform: translateX(5%) rotate(4deg); } }
+@keyframes avBoo { 40% { transform: scale(1.18); opacity: .55; } }
+@keyframes avDouble { 25% { transform: translateY(-14%); } 50% { transform: translateY(0); } 75% { transform: translateY(-9%); } }
+@keyframes avSquash { 30% { transform: scale(1.18, .8); } 60% { transform: scale(.9, 1.12) translateY(-6%); } }
+@keyframes avSay { 0% { opacity: 0; transform: translate(-50%, -80%) scale(.6); } 15%, 80% { opacity: 1; transform: translate(-50%, -100%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -110%) scale(.9); } }
+@keyframes avPin { 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--acc) 12%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .av-live *, .avx-hero::after { animation: none !important; } }
+/* телефон: «примірочна» — персонаж закріплений угорі, речі гортаються під ним */
+@media (max-width: 899px) {
+  .avx-stage { display: contents; }
+  .avx-hero { position: sticky; top: 70px; z-index: 5; justify-self: center; width: min(210px, 58vw); box-shadow: inset 0 0 0 1px var(--line), 0 0 0 100vmax var(--surf); clip-path: inset(-18px -100vmax -10px); }
+  .avx-say { top: 24%; }
+  .avx-who { order: 3; text-align: center; }
+  .avx-grid { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; }
+  .avx-it span svg { width: 60px; height: 60px; }
+}

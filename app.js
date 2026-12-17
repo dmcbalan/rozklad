@@ -2719,19 +2719,30 @@ const weekKey = () => { const t = tzParts(BASE_TZ, Date.now()).date; return addD
 // ---------- Персонаж: SVG, речі відкриваються з рівнями ----------
 const AV = {
   kind: [['blob', 'Круглик', 1], ['cat', 'Котик', 1], ['bunny', 'Зайчик', 1], ['bear', 'Ведмедик', 1], ['alien', 'Прибулець', 1],
-    ['fox', 'Лисичка', 3], ['robot', 'Робот', 4], ['dino', 'Динозаврик', 6], ['ghost', 'Привид', 9], ['star', 'Зірочка', 'video']],
+    ['fox', 'Лисичка', 3], ['robot', 'Робот', 4], ['dino', 'Динозаврик', 6], ['penguin', 'Пінгвін', 6], ['owl', 'Сова', 7], ['panda', 'Панда', 8],
+    ['ghost', 'Привид', 9], ['octo', 'Восьминіжка', 10], ['drake', 'Дракончик', 12], ['astro', 'Космонавт', 15], ['star', 'Зірочка', 'video']],
   color: [['#3D5AFE', '', 1], ['#0FB48F', '', 1], ['#E0408A', '', 1], ['#FFB020', '', 1], ['#5BC0EB', '', 1], ['#8BC34A', '', 1], ['#FF8FB1', '', 1], ['#A1887F', '', 1],
-    ['#9B5CFF', '', 3], ['#12C2A0', '', 3], ['#FF3D71', '', 4], ['#FF6B3D', '', 5], ['#6D28D9', '', 6], ['#1E293B', '', 7], ['#E8B923', '', 9], ['#C0C7D1', '', 11]],
+    ['#9B5CFF', '', 3], ['#12C2A0', '', 3], ['#FF3D71', '', 4], ['#FF6B3D', '', 5], ['#6D28D9', '', 6], ['#1E293B', '', 7], ['#00B8D9', '', 8], ['#E8B923', '', 9],
+    ['#B8E62E', '', 10], ['#C0C7D1', '', 11], ['#F5F0E6', '', 13]],
   head: [['none', 'Нічого', 1], ['bow', 'Бантик', 1], ['flower', 'Квітка', 1], ['santa', 'Шапка Санти', 1], ['cap', 'Кепка', 2], ['beanie', 'Шапка з помпоном', 2],
-    ['party', 'Святковий ковпак', 3], ['phones', 'Навушники', 4], ['pirate', 'Бандана пірата', 5], ['wizard', 'Капелюх мага', 6], ['halo', 'Німб', 8],
-    ['crown', 'Корона', 10], ['viking', 'Шолом вікінга', 11], ['unicorn', 'Ріг єдинорога', 'wheel'], ['mitre', 'Митра Святого Миколая', 'nik']],
-  face: [['none', 'Нічого', 1], ['freckles', 'Веснянки', 1], ['mustache', 'Вуса', 1], ['glasses', 'Окуляри', 3], ['hearts', 'Окуляри-сердечка', 4],
-    ['shades', 'Темні окуляри', 5], ['monocle', 'Монокль', 6], ['mask', 'Маска героя', 8], ['vr', 'VR-окуляри', 10]],
+    ['party', 'Святковий ковпак', 3], ['chef', 'Ковпак кухаря', 3], ['phones', 'Навушники', 4], ['pirate', 'Бандана пірата', 5], ['wizard', 'Капелюх мага', 6],
+    ['cowboy', 'Ковбойський капелюх', 7], ['halo', 'Німб', 8], ['ninja', 'Пов’язка ніндзя', 9], ['crown', 'Корона', 10], ['viking', 'Шолом вікінга', 11],
+    ['tiara', 'Діадема', 12], ['propeller', 'Кепка з пропелером', 13], ['unicorn', 'Ріг єдинорога', 'wheel'], ['mitre', 'Митра Святого Миколая', 'nik']],
+  face: [['none', 'Нічого', 1], ['freckles', 'Веснянки', 1], ['mustache', 'Вуса', 1], ['clown', 'Ніс клоуна', 2], ['glasses', 'Окуляри', 3], ['hearts', 'Окуляри-сердечка', 4],
+    ['shades', 'Темні окуляри', 5], ['monocle', 'Монокль', 6], ['patch', 'Пов’язка на око', 7], ['mask', 'Маска героя', 8], ['stareyes', 'Очі-зірочки', 9],
+    ['vr', 'VR-окуляри', 10], ['beard', 'Борода', 11], ['cyber', 'Кібер-око', 13]],
+  neck: [['none', 'Нічого', 1], ['scarf', 'Шарфик', 1], ['bowtie', 'Метелик', 1], ['beads', 'Намисто', 2], ['tie', 'Краватка', 4], ['medal', 'Медаль', 6],
+    ['bell', 'Дзвоник', 8], ['chain', 'Золотий ланцюг', 12]],
+  hand: [['none', 'Нічого', 1], ['lolli', 'Льодяник', 1], ['ice', 'Морозиво', 1], ['book', 'Книжка', 2], ['pencil', 'Олівець', 3], ['flag', 'Прапорець', 3],
+    ['laptop', 'Ноутбук', 5], ['wand', 'Чарівна паличка', 7], ['trophy', 'Кубок', 9], ['joystick', 'Джойстик', 11], ['torch', 'Смолоскип', 13]],
   back: [['none', 'Нічого', 1], ['backpack', 'Рюкзак', 1], ['balloon', 'Повітряна кулька', 2], ['guitar', 'Гітара', 3], ['cape', 'Плащ', 4], ['sword', 'Меч', 5],
-    ['wings', 'Крила', 7], ['bat', 'Крила кажана', 9], ['jet', 'Реактивний ранець', 12], ['dragon', 'Крила дракона', 14], ['rainbow', 'Веселкові крила', 'wheel'], ['giftbag', 'Мішок подарунків', 'nik']],
+    ['butterfly', 'Крила метелика', 6], ['wings', 'Крила', 7], ['kite', 'Повітряний змій', 8], ['bat', 'Крила кажана', 9], ['quiver', 'Сагайдак', 11],
+    ['jet', 'Реактивний ранець', 12], ['fairy', 'Крила феї', 13], ['dragon', 'Крила дракона', 14], ['rainbow', 'Веселкові крила', 'wheel'], ['giftbag', 'Мішок подарунків', 'nik']],
 };
-const AV_LABEL = { kind: 'Персонаж', color: 'Колір', head: 'Голова', face: 'Обличчя', back: 'Спина' };
-const AV_DEFAULT = { kind: 'blob', color: '#3D5AFE', head: 'none', face: 'none', back: 'none' };
+const AV_LABEL = { kind: 'Персонаж', color: 'Колір', head: 'Голова', face: 'Обличчя', neck: 'Шия', hand: 'В руці', back: 'Спина', skin: 'Стиль кабінету' };
+const AV_ICON = { kind: '🐾', color: '🎨', head: '🎩', face: '👓', neck: '🧣', hand: '✋', back: '🎒', skin: '🖼️' };
+const AV_DEFAULT = { kind: 'blob', color: '#3D5AFE', head: 'none', face: 'none', neck: 'none', hand: 'none', back: 'none' };
+const avStar = (x, y, R, r = R * .45) => 'M' + Array.from({ length: 10 }, (_, i) => { const t = Math.PI / 5 * i - Math.PI / 2, d = i % 2 ? r : R; return `${(x + d * Math.cos(t)).toFixed(1)} ${(y + d * Math.sin(t)).toFixed(1)}`; }).join('L') + 'Z';
 const meAv = () => ({ ...AV_DEFAULT, ...meAvatar });
 function avatarSvg(a = AV_DEFAULT, lvl = 1, px = 120) {
   const c = /^#[0-9A-Fa-f]{6}$/.test(a.color) ? a.color : AV_DEFAULT.color, robot = a.kind === 'robot';
@@ -2745,19 +2756,40 @@ function avatarSvg(a = AV_DEFAULT, lvl = 1, px = 120) {
     sword: '<path d="M108 6L114 12L88 40L82 34Z" fill="#DDE3EC" stroke="#8A97AB" stroke-width="1.5"/><path d="M78 30L92 44" stroke="#C98B00" stroke-width="5" stroke-linecap="round"/>',
     bat: '<path d="M30 66Q6 36 2 72Q10 64 14 76Q18 66 22 80Q26 70 30 86ZM90 66Q114 36 118 72Q110 64 106 76Q102 66 98 80Q94 70 90 86Z" fill="#3B2A5C"/>',
     dragon: '<path d="M32 64Q0 18 4 78L14 70L16 84L26 76L30 90ZM88 64Q120 18 116 78L106 70L104 84L94 76L90 90Z" fill="#E5364F" stroke="#FFB020" stroke-width="2" stroke-linejoin="round"/>',
-    giftbag: '<rect x="88" y="26" width="14" height="12" rx="2" fill="#E5364F"/><path d="M95 26v12M88 32h14" stroke="#FFD23F" stroke-width="2"/><path d="M82 48Q80 36 94 36Q108 36 104 48Q116 70 106 94Q92 102 80 94Q70 70 82 48Z" fill="#B5651D"/><path d="M83 46Q93 52 103 46" fill="none" stroke="#E5364F" stroke-width="3" stroke-linecap="round"/>' }[a.back] || '';
+    giftbag: '<rect x="88" y="26" width="14" height="12" rx="2" fill="#E5364F"/><path d="M95 26v12M88 32h14" stroke="#FFD23F" stroke-width="2"/><path d="M82 48Q80 36 94 36Q108 36 104 48Q116 70 106 94Q92 102 80 94Q70 70 82 48Z" fill="#B5651D"/><path d="M83 46Q93 52 103 46" fill="none" stroke="#E5364F" stroke-width="3" stroke-linecap="round"/>',
+    butterfly: '<path d="M34 70Q4 30 8 68Q2 94 32 86ZM86 70Q116 30 112 68Q118 94 88 86Z" fill="#FF8FB1" stroke="#9B5CFF" stroke-width="2"/><circle cx="16" cy="62" r="4" fill="#fff" opacity=".7"/><circle cx="104" cy="62" r="4" fill="#fff" opacity=".7"/>',
+    kite: '<path d="M92 88Q112 60 106 32" fill="none" stroke="#8A97AB" stroke-width="1.2"/><path d="M106 4L117 18L106 34L95 18Z" fill="#12C2A0" stroke="#0E9C80" stroke-width="1.5"/><path d="M106 4V34M95 18h22" stroke="#fff" stroke-width="1" opacity=".7"/><path d="M106 34q-4 6 0 10q4 4 0 10" fill="none" stroke="#FFB020" stroke-width="2"/>',
+    quiver: '<g transform="rotate(-22 28 70)"><path d="M23 46l-3-16M28 46v-18M33 46l3-16" stroke="#C9B79C" stroke-width="2"/><path d="M17 30l3 6 3-6ZM25 26l3 6 3-6ZM33 30l3 6 3-6Z" fill="#E5364F"/><rect x="20" y="44" width="16" height="44" rx="5" fill="#8D5524"/><path d="M20 54h16M20 78h16" stroke="#5A3A12" stroke-width="2"/></g>',
+    fairy: '<path d="M32 62Q0 8 12 58Q-2 86 30 82ZM88 62Q120 8 108 58Q122 86 90 82Z" fill="#BFF4FF" fill-opacity=".75" stroke="#7FE3FF" stroke-width="1.5"/><circle cx="10" cy="36" r="1.8" fill="#fff"/><circle cx="112" cy="40" r="1.8" fill="#fff"/><circle cx="18" cy="74" r="1.4" fill="#fff"/>' }[a.back] || '';
+  const wing = ['wings', 'bat', 'dragon', 'rainbow', 'butterfly', 'fairy'].includes(a.back), sway = ['balloon', 'kite'].includes(a.back);
   // вуха, антени й шипи малюються за тілом — видно лише те, що виступає
   const ears = { cat: `<path d="M30 52L33 16L56 38ZM90 52L87 16L64 38Z" fill="${c}"/><path d="M36 42L38 26L49 37ZM84 42L82 26L71 37Z" fill="#fff" opacity=".45"/>`,
     fox: `<path d="M24 58L26 14L56 40ZM96 58L94 14L64 40Z" fill="${c}"/><path d="M30 44L31 24L45 38ZM90 44L89 24L75 38Z" fill="#14213D" opacity=".3"/>`,
     bunny: `<ellipse cx="45" cy="22" rx="8" ry="21" fill="${c}"/><ellipse cx="75" cy="22" rx="8" ry="21" fill="${c}"/><ellipse cx="45" cy="23" rx="4" ry="14" fill="#fff" opacity=".45"/><ellipse cx="75" cy="23" rx="4" ry="14" fill="#fff" opacity=".45"/>`,
     bear: `<circle cx="31" cy="42" r="12" fill="${c}"/><circle cx="89" cy="42" r="12" fill="${c}"/><circle cx="31" cy="42" r="6" fill="#fff" opacity=".4"/><circle cx="89" cy="42" r="6" fill="#fff" opacity=".4"/>`,
-    dino: '<path d="M34 46L40 28L48 40L56 22L64 38L72 22L78 40L86 30L88 48Z" fill="#FFB020"/>' }[a.kind] || '';
+    dino: '<path d="M34 46L40 28L48 40L56 22L64 38L72 22L78 40L86 30L88 48Z" fill="#FFB020"/>',
+    penguin: `<ellipse cx="25" cy="80" rx="7" ry="18" transform="rotate(25 25 80)" fill="${c}"/><ellipse cx="95" cy="80" rx="7" ry="18" transform="rotate(-25 95 80)" fill="${c}"/><ellipse cx="46" cy="106" rx="9" ry="5" fill="#FFB020"/><ellipse cx="74" cy="106" rx="9" ry="5" fill="#FFB020"/>`,
+    owl: `<path d="M28 48L28 20L48 38ZM92 48L92 20L72 38Z" fill="${c}"/>`,
+    panda: '<circle cx="31" cy="42" r="12" fill="#14213D" stroke="#fff" stroke-opacity=".35" stroke-width="2"/><circle cx="89" cy="42" r="12" fill="#14213D" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>',
+    octo: ['M30 86Q20 102 30 110', 'M44 92Q40 110 50 113', 'M60 94V113', 'M76 92Q80 110 70 113', 'M90 86Q100 102 90 110'].map(d => `<path d="${d}" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round"/>`).join(''),
+    drake: `<path d="M26 66L4 46L12 70L2 78L26 86ZM94 66L116 46L108 70L118 78L94 86Z" fill="${c}" stroke="#14213D" stroke-opacity=".25" stroke-width="1.5" stroke-linejoin="round"/><path d="M40 42L32 14L52 36ZM80 42L88 14L68 36Z" fill="#FFD23F" stroke="#C98B00" stroke-width="1.5" stroke-linejoin="round"/>`,
+    astro: '<rect x="14" y="58" width="11" height="22" rx="4" fill="#DDE3EC"/><rect x="95" y="58" width="11" height="22" rx="4" fill="#DDE3EC"/><path d="M84 40L96 22" stroke="#8A97AB" stroke-width="2.5"/><circle cx="97" cy="20" r="3.5" fill="#FF4D6D"/>' }[a.kind] || '';
   const ant = robot ? '<path d="M60 32V18" stroke="#8A97AB" stroke-width="3"/><circle cx="60" cy="15" r="5" fill="#FFD23F"/>'
     : a.kind === 'alien' ? `<path d="M46 38L38 14M74 38L82 14" stroke="${c}" stroke-width="4" stroke-linecap="round"/><circle cx="38" cy="12" r="6" fill="#B8FF3D"/><circle cx="82" cy="12" r="6" fill="#B8FF3D"/>` : '';
   const body = robot ? `<rect x="24" y="32" width="72" height="72" rx="18" fill="${c}"/>`
     : a.kind === 'ghost' ? `<path d="M22 70Q22 32 60 32Q98 32 98 70V106L88 97L79 106L70 97L60 106L50 97L41 106L32 97L22 106Z" fill="${c}"/>`
     : a.kind === 'star' ? `<path d="M60 18L72 50L106 52L80 74L89 108L60 89L31 108L40 74L14 52L48 50Z" fill="${c}" stroke="#FFD23F" stroke-width="3" stroke-linejoin="round"/><circle cx="60" cy="68" r="52" fill="#FFD23F" opacity=".12"/>`
+    : a.kind === 'octo' ? `<ellipse cx="60" cy="64" rx="38" ry="33" fill="${c}"/>`
     : `<ellipse cx="60" cy="70" rx="38" ry="36" fill="${c}"/>`;
+  // плями, дзьоби, «маски» нових персонажів — поверх тіла, під очима
+  const deco = { penguin: '<path d="M34 72Q34 48 60 52Q86 48 86 72Q86 102 60 104Q34 102 34 72Z" fill="#fff" opacity=".85"/>',
+    owl: '<circle cx="47" cy="63" r="13" fill="#FFF3C4"/><circle cx="73" cy="63" r="13" fill="#FFF3C4"/><path d="M48 94q3 3 6 0M58 98q3 3 6 0M66 94q3 3 6 0" fill="none" stroke="#14213D" stroke-width="2" opacity=".3"/>',
+    panda: '<ellipse cx="46" cy="64" rx="11" ry="13" transform="rotate(25 46 64)" fill="#14213D"/><ellipse cx="74" cy="64" rx="11" ry="13" transform="rotate(-25 74 64)" fill="#14213D"/>',
+    octo: '<circle cx="42" cy="42" r="4" fill="#fff" opacity=".3"/><circle cx="80" cy="46" r="3" fill="#fff" opacity=".3"/><circle cx="72" cy="36" r="2" fill="#fff" opacity=".3"/>',
+    drake: '<path d="M48 94h24M51 100h18" stroke="#FFD23F" stroke-width="2.5" stroke-linecap="round" opacity=".75"/>' }[a.kind] || '';
+  const snout = { penguin: '<path d="M54 74L60 81L66 74Z" fill="#FFB020"/>', owl: '<path d="M56 72L60 80L64 72Z" fill="#FFB020"/>', panda: '<ellipse cx="60" cy="76" rx="4" ry="3" fill="#14213D"/>',
+    drake: '<circle cx="56" cy="75" r="1.6" fill="#14213D"/><circle cx="64" cy="75" r="1.6" fill="#14213D"/>',
+    astro: '<circle cx="60" cy="67" r="31" fill="#BFE9FF" fill-opacity=".16" stroke="#fff" stroke-width="3.5"/><path d="M38 58Q41 44 55 39" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>' }[a.kind] || '';
   const mask = a.face === 'mask' ? '<rect x="32" y="54" width="56" height="18" rx="9" fill="#14213D"/>' : '';
   const eyes = '<circle cx="47" cy="63" r="8" fill="#fff"/><circle cx="73" cy="63" r="8" fill="#fff"/><circle cx="48.5" cy="64" r="4" fill="#14213D"/><circle cx="74.5" cy="64" r="4" fill="#14213D"/>';
   const mouth = '<path d="M52 80Q60 87 68 80" fill="none" stroke="#14213D" stroke-width="3" stroke-linecap="round"/><circle cx="38" cy="76" r="4" fill="#FF6FB0" opacity=".55"/><circle cx="82" cy="76" r="4" fill="#FF6FB0" opacity=".55"/>';
@@ -2767,7 +2799,30 @@ function avatarSvg(a = AV_DEFAULT, lvl = 1, px = 120) {
     mustache: '<path d="M60 76Q52 69 43 75Q49 81 60 78Q71 81 77 75Q68 69 60 76Z" fill="#14213D"/>',
     hearts: ['M47 72L38 63A5.5 5.5 0 0 1 47 56A5.5 5.5 0 0 1 56 63Z', 'M73 72L64 63A5.5 5.5 0 0 1 73 56A5.5 5.5 0 0 1 82 63Z'].map(d => `<path d="${d}" fill="#FF4D8D" stroke="#C2185B" stroke-width="1.5"/>`).join('') + '<path d="M56 62h8" stroke="#C2185B" stroke-width="2"/>',
     monocle: '<circle cx="73" cy="63" r="11" fill="#fff" fill-opacity=".15" stroke="#C98B00" stroke-width="2.5"/><path d="M83 68Q90 82 85 94" fill="none" stroke="#C98B00" stroke-width="1.5"/>',
-    vr: '<rect x="29" y="52" width="62" height="22" rx="11" fill="#14213D"/><rect x="33" y="56" width="54" height="14" rx="7" fill="#3DDCFF" opacity=".8"/><path d="M38 60h12" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>' }[a.face] || '';
+    vr: '<rect x="29" y="52" width="62" height="22" rx="11" fill="#14213D"/><rect x="33" y="56" width="54" height="14" rx="7" fill="#3DDCFF" opacity=".8"/><path d="M38 60h12" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/>',
+    clown: '<circle cx="60" cy="74" r="6.5" fill="#E5364F"/><circle cx="58" cy="72" r="2" fill="#fff" opacity=".7"/>',
+    patch: '<path d="M30 54L90 46" stroke="#14213D" stroke-width="2.5"/><ellipse cx="73" cy="63" rx="10.5" ry="9.5" fill="#14213D"/>',
+    stareyes: `<path d="${avStar(47, 63, 10)}" fill="#FFD23F" stroke="#C98B00" stroke-width="1.5" stroke-linejoin="round"/><path d="${avStar(73, 63, 10)}" fill="#FFD23F" stroke="#C98B00" stroke-width="1.5" stroke-linejoin="round"/>`,
+    beard: '<path d="M33 74Q34 106 60 110Q86 106 87 74Q78 90 60 90Q42 90 33 74Z" fill="#8D5524"/><path d="M52 82Q60 87 68 82" fill="none" stroke="#5A3A12" stroke-width="3" stroke-linecap="round"/>',
+    cyber: '<rect x="61" y="53" width="24" height="20" rx="6" fill="#2B3445"/><circle class="av-glow" cx="73" cy="63" r="5.5" fill="#FF3D3D"/><circle cx="73" cy="63" r="2" fill="#fff"/><path d="M85 60h8M85 66h6" stroke="#8A97AB" stroke-width="2"/>' }[a.face] || '';
+  const neck = { scarf: '<path d="M30 89Q60 104 90 89L92 98Q60 113 28 98Z" fill="#E5364F"/><path d="M76 99l4 15 8-2-3-15Z" fill="#C42A40"/><path d="M38 95l1.5 5M48 99l1 5M58 101v5M68 100l-1 5M78 97l-1.5 5" stroke="#fff" stroke-width="2" opacity=".55"/>',
+    bowtie: '<path d="M60 96L46 88V104ZM60 96L74 88V104Z" fill="#E5364F"/><circle cx="60" cy="96" r="4" fill="#B3243A"/>',
+    beads: [[38, 89], [44, 93], [51, 96], [60, 97], [69, 96], [76, 93], [82, 89]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="3.3" fill="${['#FFD23F', '#fff', '#FF4D8D'][i % 3]}" stroke="#14213D" stroke-opacity=".2"/>`).join(''),
+    tie: '<path d="M55 88h10l-2 5 4 15-7 6-7-6 4-15Z" fill="#E5364F" stroke="#14213D" stroke-opacity=".3"/><path d="M57 98l7-3M56 104l9-4" stroke="#FFD23F" stroke-width="1.6"/>',
+    medal: `<path d="M48 84L60 100L72 84" fill="none" stroke="#3D8BFF" stroke-width="5"/><circle cx="60" cy="103" r="8" fill="#FFD23F" stroke="#C98B00" stroke-width="2"/><path d="${avStar(60, 103, 4.5)}" fill="#C98B00"/>`,
+    bell: '<path d="M32 90Q60 102 88 90" fill="none" stroke="#E5364F" stroke-width="5" stroke-linecap="round"/><path d="M53 107Q53 96 60 96Q67 96 67 107Z" fill="#FFD23F" stroke="#C98B00" stroke-width="1.5"/><circle cx="60" cy="108" r="2" fill="#C98B00"/>',
+    chain: '<path d="M34 87Q60 108 86 87" fill="none" stroke="#FFD23F" stroke-width="3.5" stroke-dasharray="4 2"/><circle cx="60" cy="100" r="6.5" fill="#FFD23F" stroke="#C98B00" stroke-width="1.5"/><circle cx="60" cy="100" r="2.5" fill="#C98B00"/>' }[a.neck] || '';
+  const held = { lolli: '<path d="M95 90L103 60" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="104" cy="52" r="11" fill="#FF4D8D"/><path d="M104 52m-6 0a6 6 0 1 0 6-6a3.5 3.5 0 1 0 3 4" fill="none" stroke="#fff" stroke-width="2"/>',
+    ice: '<path d="M90 68L97 94L104 68Z" fill="#E0A65A" stroke="#B5803C" stroke-width="1"/><circle cx="93" cy="63" r="7" fill="#FF8FB1"/><circle cx="101" cy="62" r="7" fill="#8BE0C0"/><circle cx="97" cy="54" r="7" fill="#FFF1C4"/><circle cx="97" cy="46" r="2.5" fill="#E5364F"/>',
+    book: '<g transform="rotate(-12 102 76)"><rect x="90" y="60" width="24" height="30" rx="3" fill="#3D8BFF"/><rect x="93" y="60" width="3" height="30" fill="#2A63C9"/><path d="M99 70h11M99 75h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>',
+    pencil: '<g transform="rotate(25 100 72)"><rect x="96" y="40" width="9" height="6" fill="#FF8FB1"/><rect x="96" y="46" width="9" height="38" fill="#FFB020"/><path d="M96 84l4.5 10 4.5-10Z" fill="#F4D6A8"/><path d="M99 91l1.5 3 1.5-3Z" fill="#14213D"/></g>',
+    flag: '<path d="M97 94V36" stroke="#8D5524" stroke-width="3" stroke-linecap="round"/><g class="av-wave"><rect x="98" y="36" width="19" height="8" fill="#0057B7"/><rect x="98" y="44" width="19" height="8" fill="#FFD700"/></g>',
+    laptop: '<g transform="rotate(-8 100 80)"><rect x="84" y="62" width="30" height="20" rx="3" fill="#2B3445"/><rect x="87" y="65" width="24" height="14" rx="1.5" fill="#3DDCFF"/><path d="M90 70h8M90 74h12" stroke="#14213D" stroke-width="1.6"/><path d="M80 82h38l-4 5H84Z" fill="#8A97AB"/></g>',
+    wand: `<path d="M95 92L109 52" stroke="#14213D" stroke-width="4" stroke-linecap="round"/><path class="av-glow" d="${avStar(110, 46, 9)}" fill="#FFD23F" stroke="#fff" stroke-width="1"/><circle cx="100" cy="38" r="1.6" fill="#FFD23F"/><circle cx="117" cy="58" r="1.4" fill="#FFD23F"/>`,
+    trophy: '<path d="M90 56q-8 0-6 8q2 6 8 6M112 56q8 0 6 8q-2 6-8 6" fill="none" stroke="#C98B00" stroke-width="2.5"/><path d="M90 54h22v6q0 14-11 17q-11-3-11-17Z" fill="#FFD23F" stroke="#C98B00" stroke-width="1.5"/><rect x="98" y="77" width="6" height="7" fill="#C98B00"/><rect x="93" y="84" width="16" height="6" rx="2" fill="#8D5524"/>',
+    joystick: '<rect x="86" y="80" width="28" height="13" rx="5" fill="#2B3445"/><path d="M100 80V62" stroke="#8A97AB" stroke-width="3"/><circle cx="100" cy="58" r="6.5" fill="#E5364F"/><circle cx="108" cy="86" r="2.5" fill="#FFD23F"/>',
+    torch: '<path d="M95 94L102 64" stroke="#8D5524" stroke-width="5" stroke-linecap="round"/><g class="av-fl"><path d="M103 38Q115 54 107 64Q100 69 96 62Q92 52 103 38Z" fill="#FF6B3D"/><path d="M103 48Q108 57 105 63Q100 63 100 58Q100 53 103 48Z" fill="#FFD23F"/></g>' }[a.hand] || '';
+  const paw = held ? `<circle cx="95" cy="91" r="7.5" fill="${c}" stroke="#14213D" stroke-opacity=".25" stroke-width="1.5"/>` : '';
   const head = { cap: '<path d="M30 46Q60 12 90 46Z" fill="#E5364F"/><path d="M80 44Q100 44 104 50H82Z" fill="#B3243A"/>',
     phones: '<path d="M22 64Q22 24 60 24Q98 24 98 64" fill="none" stroke="#14213D" stroke-width="5"/><rect x="14" y="56" width="14" height="22" rx="6" fill="#14213D"/><rect x="92" y="56" width="14" height="22" rx="6" fill="#14213D"/>',
     wizard: '<path d="M34 42L60 0L86 42Z" fill="#7A4DFF"/><path d="M26 42Q60 52 94 42Q60 34 26 42Z" fill="#5B3DF0"/><path d="M60 14l2 5 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1Z" fill="#FFD23F"/>',
@@ -2777,39 +2832,126 @@ function avatarSvg(a = AV_DEFAULT, lvl = 1, px = 120) {
     flower: '<g fill="#FFD23F"><circle cx="80" cy="22" r="5.5"/><circle cx="88" cy="29" r="5.5"/><circle cx="85" cy="38" r="5.5"/><circle cx="75" cy="38" r="5.5"/><circle cx="72" cy="29" r="5.5"/></g><circle cx="80" cy="31" r="4.5" fill="#E5364F"/>',
     santa: '<path d="M30 44Q50 2 92 26L84 44Z" fill="#E5364F"/><rect x="26" y="38" width="70" height="11" rx="5.5" fill="#fff"/><circle cx="94" cy="27" r="6.5" fill="#fff"/>',
     beanie: '<path d="M28 46Q28 16 60 16Q92 16 92 46Z" fill="#12C2A0"/><rect x="26" y="39" width="68" height="10" rx="5" fill="#0E9C80"/><circle cx="60" cy="13" r="7" fill="#FFD23F"/>',
+    chef: '<path d="M38 42Q28 22 44 22Q46 9 60 11Q74 9 76 22Q92 22 82 42Z" fill="#fff" stroke="#DDE2EE" stroke-width="2"/><rect x="38" y="38" width="44" height="9" rx="3" fill="#fff" stroke="#DDE2EE" stroke-width="2"/>',
+    cowboy: '<path d="M12 42Q60 58 108 42Q102 52 60 53Q18 52 12 42Z" fill="#8D5524"/><path d="M36 45Q33 17 48 19Q60 26 72 19Q87 17 84 45Z" fill="#A0652E"/><path d="M36 38Q60 45 84 38v6Q60 51 36 44Z" fill="#5A3A12"/>',
+    ninja: '<path d="M24 44Q60 34 96 44L96 53Q60 43 24 53Z" fill="#14213D"/><path d="M95 46l17-7-7 10 10 3-19 1Z" fill="#14213D"/><circle cx="60" cy="43" r="4" fill="#E5364F"/>',
+    tiara: '<path d="M40 40Q60 30 80 40L77 27L68 33L60 18L52 33L43 27Z" fill="#E6E9F2" stroke="#B9C2D6" stroke-width="1.5" stroke-linejoin="round"/><circle cx="60" cy="27" r="3.4" fill="#FF4D8D"/><circle cx="46" cy="33" r="2" fill="#5BC0EB"/><circle cx="74" cy="33" r="2" fill="#5BC0EB"/>',
+    propeller: '<path d="M32 44Q32 22 60 22Q88 22 88 44Z" fill="#3D5AFE"/><path d="M46 25Q52 22 60 22V44H38Q38 30 46 25Z" fill="#FFD23F"/><rect x="26" y="40" width="68" height="7" rx="3.5" fill="#E5364F"/><path d="M60 22V12" stroke="#14213D" stroke-width="2.5"/><g class="av-prop"><ellipse cx="60" cy="11" rx="17" ry="3.2" fill="#E5364F"/></g><circle cx="60" cy="11" r="3" fill="#14213D"/>',
     party: '<path d="M47 38L60 2L73 38Z" fill="#9B5CFF"/><path d="M51 28h18M55 17h10" stroke="#FFD23F" stroke-width="3"/><circle cx="60" cy="3" r="4.5" fill="#FF4D8D"/>',
     pirate: '<path d="M26 48Q28 18 60 18Q92 18 94 48Z" fill="#14213D"/><path d="M92 40l14 4-12 8" fill="#14213D"/><circle cx="60" cy="31" r="5" fill="#fff"/><path d="M55 38l10-4M55 34l10 4" stroke="#fff" stroke-width="1.6"/>',
     halo: '<ellipse cx="60" cy="16" rx="22" ry="6" fill="none" stroke="#FFD23F" stroke-width="4"/><ellipse cx="60" cy="16" rx="22" ry="6" fill="none" stroke="#fff" stroke-width="1" opacity=".7"/>',
     mitre: '<path d="M40 44L42 16Q60 -4 78 16L80 44Z" fill="#E5364F" stroke="#FFD23F" stroke-width="2.5" stroke-linejoin="round"/><path d="M60 4V44M47 24h26" stroke="#FFD23F" stroke-width="3.5" stroke-linecap="round"/><rect x="38" y="40" width="44" height="7" rx="3.5" fill="#FFD23F"/>',
     viking: '<path d="M32 34Q12 30 14 6Q22 24 38 26ZM88 34Q108 30 106 6Q98 24 82 26Z" fill="#F4E9D8" stroke="#C9B79C" stroke-width="2"/><path d="M30 48Q30 18 60 18Q90 18 90 48Z" fill="#8A97AB"/><path d="M60 18V48" stroke="#5F6B7E" stroke-width="3"/>' }[a.head] || '';
   const aura = lvl >= 10 ? '<circle cx="60" cy="66" r="58" fill="#FFD23F" opacity=".22"/><circle cx="60" cy="66" r="50" fill="#FFD23F" opacity=".18"/>' : '';
-  return `<svg viewBox="0 0 120 120" width="${px}" height="${px}" aria-hidden="true">${aura}${back}${ears}${ant}${body}<ellipse cx="60" cy="88" rx="20" ry="13" fill="#fff" opacity=".25"/>${mask}${eyes}${mouth}${face}${head}</svg>`;
+  // класи груп потрібні лише великому «живому» персонажу (.av-live) — там вони кліпають, махають і хитаються
+  return `<svg viewBox="0 0 120 120" width="${px}" height="${px}" aria-hidden="true">${aura}<g class="av-b${wing ? ' av-wing' : sway ? ' av-sway' : ''}">${back}</g>${ears}${ant}${body}${a.kind === 'penguin' ? '' : '<ellipse cx="60" cy="88" rx="20" ry="13" fill="#fff" opacity=".25"/>'}${deco}${mask}<g class="av-e">${eyes}</g>${mouth}${snout}${face}${neck}<g class="av-h">${held}${paw}</g><g class="av-hd">${head}</g></svg>`;
 }
 // У викладача: персонаж учня, якщо він його вже створив, інакше літера
 const faceOf = (n, lvl = 1) => { const a = avatars[students[n]?.token]; return a ? `<span class="av-face sm">${avatarSvg(a, lvl, 40)}</span>` : `<span class="avatar" style="--h:${hue(n)}">${esc(n[0])}</span>`; };
 
+// місця на персонажі (у % від сцени), куди чіпляються речі
+const AV_PINS = [['head', 50, 1], ['face', 86, 40], ['back', 7, 50], ['hand', 94, 80], ['neck', 50, 95]];
+let avTab = 'kind';
 function renderAvatarTab(g) {
   const a = meAv(), won = new Set([...Object.values(meSpins).map(x => PRIZES[x.prize]?.item), ...Object.entries(meGifts).map(([id, x]) => giftItem(id, x))].filter(Boolean));
+  const SPECIAL = { wheel: ['🎡', 'Тільки з колеса фортуни'], nik: ['🎅', 'Тільки з подарунка Святого Миколая'], video: ['🎬', 'За відеовідгук про навчання'] };
+  const locked = need => SPECIAL[need] ? false : g.lvl < need, isOpen = (v, need) => SPECIAL[need] ? won.has(v) : g.lvl >= need;
   // найближча річ, що відкриється з рівнем, — мета, заради якої хочеться на урок
   const next = Object.entries(AV).flatMap(([k, o]) => o.filter(x => typeof x[2] === 'number' && x[2] > g.lvl).map(x => ({ k, name: x[1] || 'новий колір', need: x[2] })))
     .sort((x, y) => x.need - y.need)[0];
-  const free = Object.values(AV).flat().filter(x => x[2] === 1 || (typeof x[2] === 'number' && x[2] <= g.lvl)).length, all = Object.values(AV).flat().length;
-  const html = `<div class="av-stage"><div class="av-big">${avatarSvg(a, g.lvl, 170)}</div>
-      <div><h3>${esc(me.name)}</h3><p class="muted">Рівень ${g.lvl} · ${rank(g.lvl)} · відкрито ${free} з ${all} речей</p>
+  const free = Object.values(AV).flat().filter(x => typeof x[2] === 'number' && x[2] <= g.lvl).length, all = Object.values(AV).flat().length;
+  const tabs = [...Object.keys(AV), 'skin'], tab = tabs.includes(avTab) ? avTab : 'kind', mute = avMuted();
+  const cnt = k => k === 'skin' ? `${SKINS.filter(x => g.lvl >= x[3]).length}/${SKINS.length}` : `${AV[k].filter(([v, , n]) => isOpen(v, n)).length}/${AV[k].length}`;
+  const tile = (k, [v, name, need]) => {
+    const sp = SPECIAL[need], lock = sp ? !won.has(v) : locked(need), on = a[k] === v;
+    const why = sp ? sp[1] : 'Відкриється на рівні ' + need;
+    if (k === 'color') return `<button class="avx-col${on ? ' on' : ''}" data-av="color" data-v="${v}" style="--c:${v}"${lock ? ` disabled title="${why}"` : ` aria-label="Колір ${v}"`}><i></i>${lock ? `<small>🔒 ${need}</small>` : ''}</button>`;
+    return `<button class="avx-it${on ? ' on' : ''}${lock ? ' lock' : ''}" data-av="${k}" data-v="${v}"${lock ? ` disabled title="${why}"` : ''}>
+      <span>${avatarSvg({ ...a, [k]: v }, 1, 72)}</span><b>${esc(name)}</b>${sp ? `<small>${sp[0]}${lock ? ' 🔒' : ''}</small>` : lock ? `<small>🔒 рівень ${need}</small>` : on ? '<small>✓ вдягнено</small>' : ''}</button>`;
+  };
+  const body = tab === 'skin'
+    ? `<p class="muted small">Новий стиль відкривається з кожним рівнем — змінює кольори й фон усього кабінету</p>
+      <div class="skin-opts">${SKINS.map(([id, name, e, need]) => `<button class="skin-opt sk-${id}${mySkin(g) === id ? ' on' : ''}" data-skin="${id}"${g.lvl < need ? ` disabled title="Відкриється на рівні ${need}"` : ''}>
+        <i>${e}</i><b>${name}</b><small>${g.lvl < need ? `🔒 рівень ${need}` : mySkin(g) === id ? '✓ обрано' : `рівень ${need}`}</small></button>`).join('')}</div>`
+    : `<div class="${tab === 'color' ? 'avx-cols' : 'avx-grid'}">${AV[tab].map(o => tile(tab, o)).join('')}</div>`;
+  const html = `<div class="avx">
+    <div class="avx-stage">
+      <div class="avx-hero av-live" data-k="${a.kind}">
+        <button type="button" class="avx-pet" data-avpet aria-label="Натисни — персонаж озветься">${avatarSvg(a, g.lvl, 240)}</button>
+        ${AV_PINS.map(([k, x, y]) => `<button type="button" class="avx-pin${tab === k ? ' on' : ''}${a[k] !== 'none' ? ' full' : ''}" data-avtab="${k}" style="left:${x}%;top:${y}%" title="${AV_LABEL[k]}" aria-label="Місце: ${AV_LABEL[k]}">${AV_ICON[k]}</button>`).join('')}
+        <span class="avx-say" aria-live="polite"></span>
+        <button type="button" class="avx-mute" data-avmute title="${mute ? 'Увімкнути звук' : 'Вимкнути звук'}" aria-label="${mute ? 'Увімкнути звук' : 'Вимкнути звук'}">${mute ? '🔇' : '🔊'}</button>
+      </div>
+      <div class="avx-who"><h3>${esc(me.name)}</h3><p class="muted">Рівень ${g.lvl} · ${rank(g.lvl)} · відкрито ${free} з ${all} речей</p>
       ${next ? `<p class="av-next">🔓 Наступна: <b>${esc(next.name)}</b> (${AV_LABEL[next.k].toLowerCase()}) на рівні ${next.need} — ще ${levelXpTo(g, next.need)} XP</p>` : '<p class="av-next">👑 Ти відкрив(ла) усі речі за рівнями!</p>'}
-      <p class="muted small">Нові речі відкриваються з рівнями. Речі з 🎡 — лише з колеса фортуни, 🎅 — з подарунка Святого Миколая, 🎬 — за відеовідгук про навчання.</p></div></div>
-    ${Object.entries(AV).map(([k, opts]) => `<p class="label lbl-gap">${AV_LABEL[k]}</p><div class="av-opts">${opts.map(([v, name, need]) => {
-      const special = { wheel: ['🎡', 'Тільки з колеса фортуни'], nik: ['🎅', 'Тільки з подарунка Святого Миколая'], video: ['🎬', 'За відеовідгук про навчання'] }[need];
-      const wheel = !!special, lock = wheel ? !won.has(v) : g.lvl < need;
-      const pic = k === 'color' ? `<i style="background:${v}"></i>` : `<span class="av-mini">${avatarSvg({ ...a, [k]: v }, 1, 34)}</span>${esc(name)}`;
-      return `<button class="av-opt${a[k] === v ? ' on' : ''}${k === 'color' ? '' : ' pic'}" data-av="${k}" data-v="${v}"${lock ? ` disabled title="${wheel ? special[1] : 'Відкриється на рівні ' + need}"` : ''}>${pic}${wheel ? ` <small>${special[0]}</small>` : lock ? ` <small>🔒 ${need}</small>` : ''}</button>`;
-    }).join('')}</div>`).join('')}`;
-  const skinHtml = `<p class="label lbl-gap">🎨 Стиль кабінету</p><p class="muted small">Новий стиль відкривається з кожним рівнем — змінює кольори й фон усього кабінету</p>
-    <div class="skin-opts">${SKINS.map(([id, name, e, need]) => `<button class="skin-opt sk-${id}${mySkin(g) === id ? ' on' : ''}" data-skin="${id}"${g.lvl < need ? ` disabled title="Відкриється на рівні ${need}"` : ''}>
-      <i>${e}</i><b>${name}</b><small>${g.lvl < need ? `🔒 рівень ${need}` : mySkin(g) === id ? '✓ обрано' : `рівень ${need}`}</small></button>`).join('')}</div>`;
+      <p class="muted small">Натисни на персонажа — він озветься. Кружечки на ньому — місця, куди чіпляти речі.</p></div>
+    </div>
+    <div class="avx-pick">
+      <div class="avx-tabs" role="tablist">${tabs.map(k => `<button type="button" role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-avtab="${k}"><i>${AV_ICON[k]}</i>${AV_LABEL[k]}<small>${cnt(k)}</small></button>`).join('')}</div>
+      ${body}
+      <p class="muted small avx-leg">Речі з 🎡 — лише з колеса фортуни, 🎅 — з подарунка Святого Миколая, 🎬 — за відеовідгук про навчання.</p>
+    </div></div>`;
   const box = $('#meAvatar');
-  if (box._html !== skinHtml + html) box.innerHTML = box._html = skinHtml + html; // ~60 мініатюр — не перемальовуємо без змін
+  if (box._html !== html) box.innerHTML = box._html = html; // мініатюри — не перемальовуємо без змін
   applySkin(mySkin(g));
+}
+// ---------- Голоси персонажів: синтез Web Audio, без файлів ----------
+let avAC = null;
+const avMuted = () => localStorage.getItem('rozklad-avmute') === '1';
+function avTone(t, { type = 'sine', f = [440], d = .2, v = .16, vib = 0, vf = 0, lp = 0, noise = false }) {
+  const ac = avAC, g = ac.createGain(); let src;
+  if (noise) {
+    const buf = ac.createBuffer(1, Math.ceil(ac.sampleRate * d), ac.sampleRate), x = buf.getChannelData(0);
+    for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1;
+    src = ac.createBufferSource(); src.buffer = buf;
+  } else {
+    src = ac.createOscillator(); src.type = type; src.frequency.setValueAtTime(f[0], t);
+    f.slice(1).forEach((y, i) => src.frequency.linearRampToValueAtTime(y, t + d * (i + 1) / (f.length - 1)));
+    if (vib) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = vf; lg.gain.value = vib; l.connect(lg); lg.connect(src.frequency); l.start(t); l.stop(t + d); }
+  }
+  let out = src;
+  if (lp) { const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; src.connect(fl); out = fl; }
+  out.connect(g); g.connect(ac.destination);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  src.start(t); src.stop(t + d + .02);
+}
+const AV_VOICE = {
+  pop: [[0, { f: [520, 880], d: .07, v: .1 }]],
+  blob: [[0, { f: [220, 520, 260], d: .35, vib: 30, vf: 18 }]],
+  cat: [[0, { type: 'triangle', f: [480, 860, 820, 460], d: .5, lp: 2200 }]],
+  bunny: [[0, { f: [1300, 1900], d: .08 }], [.11, { f: [1400, 2000], d: .08 }]],
+  bear: [[0, { type: 'sawtooth', f: [120, 95, 80], d: .6, v: .2, vib: 12, vf: 28, lp: 500 }]],
+  alien: [[0, { f: [500, 900, 400, 800], d: .6, vib: 120, vf: 14 }]],
+  fox: [[0, { type: 'square', f: [700, 1150], d: .09, v: .07 }], [.13, { type: 'square', f: [800, 1250], d: .09, v: .07 }]],
+  robot: [[0, { type: 'square', f: [880], d: .08, v: .06 }], [.1, { type: 'square', f: [660], d: .08, v: .06 }], [.2, { type: 'square', f: [990, 1320], d: .12, v: .06 }]],
+  dino: [[0, { type: 'sawtooth', f: [170, 120, 70], d: .8, v: .22, vib: 15, vf: 30, lp: 700 }], [0, { noise: true, d: .6, v: .05, lp: 900 }]],
+  ghost: [[0, { f: [280, 420, 260], d: 1.1, vib: 18, vf: 6 }]],
+  star: [1047, 1319, 1568, 2093].map((f, i) => [i * .07, { type: 'triangle', f: [f], d: .25, v: .12 }]),
+  penguin: [[0, { type: 'square', f: [430, 380], d: .14, v: .06, lp: 1500 }], [.18, { type: 'square', f: [430, 360], d: .18, v: .06, lp: 1500 }]],
+  owl: [[0, { f: [430, 380], d: .28, v: .2 }], [.4, { f: [410, 350], d: .42, v: .2 }]],
+  panda: [[0, { type: 'triangle', f: [330, 470, 320], d: .45, vib: 10, vf: 9 }]],
+  octo: [0, .09, .2, .27, .38].map((t, i) => [t, { f: [300 + i * 80, 900 + i * 60], d: .06, v: .14 }]),
+  drake: [[0, { type: 'sawtooth', f: [260, 160, 110], d: .6, v: .18, vib: 20, vf: 24, lp: 1100 }], [.35, { noise: true, d: .5, v: .07, lp: 2500 }]],
+  astro: [[0, { f: [1500], d: .07, v: .12 }], [.1, { noise: true, d: .25, v: .04, lp: 3000 }], [.38, { f: [1200], d: .1, v: .12 }]],
+};
+const AV_SAY = { blob: 'Бо-оінь!', cat: 'Мяу!', bunny: 'Пі-пі!', bear: 'Ррр!', alien: 'Бліп-блоп!', fox: 'Тяф-тяф!', robot: 'Біп-буп!', dino: 'Ррраа!', ghost: 'Ууу-у!',
+  star: 'Дзінь! ✨', penguin: 'Ка-ка!', owl: 'Пугу!', panda: 'Ням-ням!', octo: 'Буль-буль!', drake: 'Фух! 🔥', astro: 'Прийом, Земля!' };
+console.assert(AV.kind.every(([k]) => AV_VOICE[k] && AV_SAY[k]), 'голос і репліка для кожного персонажа');
+function avSound(kind) {
+  if (avMuted()) return;
+  try { avAC = avAC || new (window.AudioContext || window.webkitAudioContext)(); if (avAC.state === 'suspended') avAC.resume(); } catch (e) { return; }
+  const t = avAC.currentTime + .02;
+  (AV_VOICE[kind] || AV_VOICE.blob).forEach(([d, o]) => avTone(t + d, o));
+}
+// персонаж підстрибує (кожен по-своєму — у CSS за data-k) і, якщо talk, озивається
+function avReact(talk) {
+  const hero = $('#meAvatar .avx-hero'), k = meAv().kind;
+  avSound(talk ? k : 'pop');
+  if (!hero) return;
+  hero.classList.remove('hop'); void hero.offsetWidth; hero.classList.add('hop');
+  if (!talk) return;
+  const say = hero.querySelector('.avx-say');
+  say.textContent = AV_SAY[k] || 'Привіт!'; say.classList.remove('show'); void say.offsetWidth; say.classList.add('show');
 }
 const mySkin = g => { const k = SKINS.find(x => x[0] === meAv().skin); return k && g.lvl >= k[3] ? k[0] : 'classic'; };
 function applySkin(id) {
@@ -2825,15 +2967,21 @@ $('#meAvatar').onclick = e => {
   const sk = e.target.closest('.skin-opt[data-skin]'); // не просто [data-skin]: його має і <body> (поточний стиль), і тоді кожен клік по персонажу «ловився» як вибір стилю
   if (sk && !sk.disabled && token && F) {
     meAvatar = { ...meAv(), skin: sk.dataset.skin };
-    render();
-    return run(F.setDoc(F.doc(db, 'public', token, 'avatar', 'me'), meAvatar));
+    render(); avSound('pop');
+    return avSave();
   }
+  const tb = e.target.closest('[data-avtab]');
+  if (tb) { avTab = tb.dataset.avtab; render(); $('#meAvatar .avx-tabs .on')?.scrollIntoView({ block: 'nearest', inline: 'center' }); return avSound('pop'); }
+  if (e.target.closest('[data-avmute]')) { localStorage.setItem('rozklad-avmute', avMuted() ? '0' : '1'); render(); return avReact(true); }
+  if (e.target.closest('[data-avpet]')) return avReact(true);
   const b = e.target.closest('[data-av]');
   if (!b || b.disabled || !token || !F) return;
   meAvatar = { ...meAv(), [b.dataset.av]: b.dataset.v };
-  render();
-  run(F.setDoc(F.doc(db, 'public', token, 'avatar', 'me'), meAvatar));
+  render(); avReact(b.dataset.av === 'kind');
+  avSave();
 };
+// порожні «Шия» й «В руці» не пишемо — менше полів у документі
+const avSave = () => { const d = { ...meAvatar }; ['neck', 'hand'].forEach(k => d[k] === 'none' && delete d[k]); return run(F.setDoc(F.doc(db, 'public', token, 'avatar', 'me'), d)); };
 
 // ---------- «Приведи друга»: посилання, доріжка з подарунками, друзі й виплати ----------
 const refUrl = () => location.origin + location.pathname + '?ref=' + refCode(token);
@@ -4076,7 +4224,7 @@ function openZoom(src, alt) {
     else if (e.key === '-') zmTo(zm.s / 1.5, null, null, true);
     else if (e.key === '0') zmTo(1, null, null, true);
   });
-  addEventListener('resize', () => $('#zmDlg').open && zmApply());
+  addEventListener('resize', () => $('#zmDlg')?.open && zmApply());
 })();
 // у зошит — зменшена копія (до 900 px), щоб тема не переповнювалась
 function zmForNb(img) {

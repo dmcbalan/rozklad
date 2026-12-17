@@ -357,12 +357,14 @@ service cloud.firestore {
             && w.spent <= w.earned + pub().get('xpc', 0)
         );
       }
-      // Персонаж учня (+ skin — стиль кабінету, відкривається з рівнем)
+      // Персонаж учня (+ skin — стиль кабінету; neck/hand — шия й рука, порожні не пишуться)
       match /avatar/{id} {
         allow read: if true;
         allow write: if id == 'me' && exists(/databases/$(db)/documents/public/$(token))
-          && request.resource.data.keys().hasOnly(['kind', 'color', 'head', 'face', 'back', 'skin'])
+          && request.resource.data.keys().hasOnly(['kind', 'color', 'head', 'face', 'back', 'skin', 'neck', 'hand'])
           && request.resource.data.get('skin', '') is string && request.resource.data.get('skin', '').size() <= 20
+          && request.resource.data.get('neck', '') is string && request.resource.data.get('neck', '').size() <= 20
+          && request.resource.data.get('hand', '') is string && request.resource.data.get('hand', '').size() <= 20
           && request.resource.data.kind is string && request.resource.data.kind.size() <= 20
           && request.resource.data.color is string && request.resource.data.color.size() <= 20
           && request.resource.data.head is string && request.resource.data.head.size() <= 20
