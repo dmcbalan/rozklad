@@ -376,6 +376,163 @@ function myLessons(days, name = me.name) {
   }
   return out;
 }
+// ---------- Робочий день викладача ----------
+// Сьогоднішні заняття за київським часом: [{h, t, student, kind, cancelled?}]
+function wdLessons(date = tzParts(BASE_TZ, Date.now()).date) {
+  const s = slotsOn(date);
+  return Object.keys(s).map(Number).sort((a, b) => a - b).filter(h => s[h].student && s[h].kind !== 'busy' && !s[h].frozen)
+    .map(h => ({ ...s[h], h, t: instant(date, h * 60, BASE_TZ) }));
+}
+const wdDur = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? `${m} хв` : `${Math.floor(m / 60)} год${m % 60 ? ` ${m % 60} хв` : ''}`; };
+const wdBday = b => { const m = /^(\d{2})-(\d{2})$/.exec(b || ''); return m ? `${m[2]}.${m[1]}` : ''; };
+// Хто з учнів у зоні ризику: часті пропуски/скасування або різкий спад відвідувань (30 днів проти попередніх 30)
+function wdRisks(today) {
+  const d30 = addDays(today, -30), d60 = addDays(today, -60), out = [];
+  for (const n of allNames()) {
+    if (isTest(n) || isPaused(n)) continue;
+    const att = Object.values(attendance).filter(x => x.student === n && x.date >= d60 && x.date <= today);
+    const miss = att.filter(x => x.date >= d30 && x.status === 'absent').length
+      + Object.values(changes).filter(c => c.kind === 'cancel' && c.student === n && c.date >= d30 && c.date <= today && !c.to).length;
+    const now = att.filter(x => x.date >= d30 && x.status === 'present').length, was = att.filter(x => x.date < d30 && x.status === 'present').length;
+    if (miss >= 3) out.push({ n, why: `${miss} ${plural(miss, 'пропуск', 'пропуски', 'пропусків')} і скасувань за 30 днів` });
+    else if (was >= 4 && now <= was / 2) out.push({ n, why: `відвідування впали: ${now} проти ${was} місяцем раніше` });
+  }
+  return out;
+}
+const wdSeen = new Set(); let wdNext = null;
+function renderWorkday(rem, recs) {
+  const box = $('#wd');
+  if (!box || $('#tab-marks').hidden) return;
+  const now = Date.now(), today = tzParts(BASE_TZ, now).date, hr = tzParts(BASE_TZ, now).min / 60;
+  const list = wdLessons(today), live = list.filter(x => !x.cancelled), dayAtt = Object.values(attendance).filter(x => x.date === today);
+  const hi = hr < 5 ? 'Доброї ночі' : hr < 12 ? 'Доброго ранку' : hr < 18 ? 'Доброго дня' : 'Доброго вечора';
+  const sum = !live.length ? 'Сьогодні занять немає' : `Сьогодні ${live.length} ${plural(live.length, 'заняття', 'заняття', 'занять')}, з ${pad(live[0].h)}:00 до ${pad(live.at(-1).h + 1)}:00`;
+  // статус уроку: k-й урок учня цього дня відповідає k-й відмітці
+  const seenN = {};
+  const st = x => {
+    if (x.cancelled) return ['off', x.to ? 'перенесено' : 'скасовано'];
+    const k = seenN[x.student] = (seenN[x.student] || 0) + 1, rec = dayAtt.filter(a => a.student === x.student)[k - 1];
+    if (rec) return [rec.status, LABEL[rec.status]];
+    if (x.t + HOUR <= now) return ['miss', 'не відмічено'];
+    if (x.t <= now) return ['live', 'йде зараз'];
+    return ['plan', `о ${pad(x.h)}:00`];
+  };
+  const stat = list.map(st), next = list.find((x, i) => stat[i][0] === 'plan' || stat[i][0] === 'live'); // відмічене заздалегідь — вже не «наступне»
+  wdNext = next;
+  const rows = []; let prev = null;
+  for (const [i, x] of list.entries()) {
+    if (prev && !x.cancelled && x.h > prev.h + 1) rows.push(`<li class="wd-brk">☕ Перерва ${x.h - prev.h - 1} год</li>`);
+    const [c, t] = stat[i];
+    rows.push(`<li class="wd-r wd-${c}${next === x ? ' wd-cur' : ''}"><time>${pad(x.h)}:00</time><b>${esc(x.student)}</b>${x.kind !== 'regular' ? `<i class="tag k-${x.kind}">${KIND[x.kind]}</i>` : ''}<span>${t}</span></li>`);
+    if (!x.cancelled) prev = x;
+  }
+  // наступне заняття: де зупинились, ДЗ, план, залишок
+  let card = '';
+  if (next) {
+    const n = next.student, last = notesOf(n).find(x => x.date < today), plan = notes[`${today}_${n}`], r = rem(n);
+    const tok = students[n]?.token, hwSub = last && Object.values(subs).filter(x => x.token === tok && x.hw === last.date).sort((a, b) => ms(b.created) - ms(a.created))[0];
+    const soon = next.t > now, left = soon ? next.t - now : next.t + HOUR - now;
+    const cut = (s, k) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > k ? s.slice(0, k) + '…' : s; };
+    card = `<article class="wd-next${soon && left <= 5 * 60000 ? ' wd-soon' : ''}">
+      <header>${faceOf(n)}<div><small>${soon ? `Наступне · через ${wdDur(left)}` : `Йде зараз · ще ${wdDur(left)}`}</small><h3>${esc(n)} <span>${pad(next.h)}:00</span></h3></div></header>
+      <dl>
+        <div><dt>Минулого разу${last ? ` · ${shortDate(last.date)}` : ''}</dt><dd>${last?.topic ? esc(cut(last.topic, 160)) : '<i>тему не записано</i>'}</dd></div>
+        <div><dt>Задано додому</dt><dd>${last?.homework ? esc(cut(last.homework, 160)) : '<i>нічого</i>'}${last?.homework ? ` <em class="wd-hw wd-hw-${hwSub ? hwSub.status : 'none'}">${hwSub ? ST_LABEL[hwSub.status] || 'здано' : 'не здано'}</em>` : ''}</dd></div>
+        <div><dt>План на сьогодні</dt><dd>${plan?.topic ? esc(cut(plan.topic, 160)) : '<i>не записано</i>'}</dd></div>
+        <div><dt>Абонемент</dt><dd class="${r <= 0 ? 'bad' : r <= 2 ? 'warn' : ''}">залишилось ${r}</dd></div>
+      </dl>
+      <div class="wd-act"><button class="ghost link-btn" data-wdnote="${esc(n)}">📝 ${plan ? 'План / нотатка' : 'Записати план'}</button><button class="ghost link-btn" data-wdfloat>⏱ Таймер поверх вікон</button></div>
+    </article>`;
+    // за 5 хвилин до початку — одне нагадування з темою минулого уроку
+    const key = today + next.h;
+    if (soon && left <= 5 * 60000 && !wdSeen.has(key)) {
+      wdSeen.add(key);
+      const txt = `${n} через ${wdDur(left)}. Минулого разу: ${last?.topic ? cut(last.topic, 90) : 'тему не записано'}`;
+      toast('⏰ ' + txt); tSound();
+      try { if (document.hidden && Notification.permission === 'granted') new Notification('Balan Study', { body: txt, tag: 'wd' + key }); } catch {}
+    }
+  }
+  // нагадування збоку
+  const fresh = Object.values(subs).filter(x => x.status === 'new'), oldest = fresh.reduce((a, x) => Math.min(a, ms(x.created) || now), now);
+  const soonB = allNames().map(n => ({ n, b: students[n]?.bday })).filter(x => x.b)
+    .map(x => { let d = today.slice(0, 4) + '-' + x.b; if (d < today) d = (+today.slice(0, 4) + 1) + '-' + x.b; return { ...x, d, in: Math.round((parseIso(d) - parseIso(today)) / 864e5) }; })
+    .filter(x => x.in <= 7).sort((a, b) => a.in - b.in);
+  const risks = wdRisks(today), off = Object.values(changes).filter(c => c.kind === 'cancel' && c.wd && c.date >= today);
+  const notes2 = [
+    fresh.length ? `<button class="wd-n wd-n-hw" data-wdgo="hw"><b>📚 ${fresh.length} ${plural(fresh.length, 'робота чекає', 'роботи чекають', 'робіт чекають')} перевірки</b><small>найдовше — ${wdDur(now - oldest)}</small></button>` : '',
+    ...soonB.map(x => `<div class="wd-n wd-n-bd"><b>🎂 ${esc(x.n)}${x.in === 0 ? ' — сьогодні день народження' : ` — день народження ${x.in === 1 ? 'завтра' : `через ${x.in} дн.`}`}</b><small>${wdBday(x.b)}</small></div>`),
+    ...risks.map(x => `<div class="wd-n wd-n-risk"><b>⚠️ ${esc(x.n)}</b><small>${x.why}</small></div>`),
+    off.length ? `<div class="wd-n wd-n-off"><b>🏖 Вихідні: скасовано ${off.length} ${plural(off.length, 'заняття', 'заняття', 'занять')}</b><small>до ${shortDate(off.reduce((a, c) => c.date > a ? c.date : a, today))}</small></div>` : ''
+  ].filter(Boolean);
+  const html = `<section class="wd-box">
+    <div class="wd-main">
+      <header class="wd-hd"><div><h2>${hi}</h2><p>${sum}</p></div><button class="ghost link-btn" data-wdoff>🤒 Вихідний / захворів</button></header>
+      ${list.length ? `<ol class="wd-list">${rows.join('')}</ol>` : '<p class="wd-empty">Вільний день. Можна перевірити ДЗ або підготувати матеріали.</p>'}
+    </div>
+    ${card || notes2.length ? `<div class="wd-side">${card}${notes2.length ? `<div class="wd-notes">${notes2.join('')}</div>` : ''}</div>` : ''}
+  </section>`;
+  if (box._html !== html) box.innerHTML = box._html = html;
+}
+// Короткий звук нагадування (WebAudio, без файлів); вибір звуку — у налаштуваннях викладача
+const T_SOUNDS = { bell: [[880, 0], [1320, .12]], soft: [[523, 0], [659, .15], [784, .3]], pop: [[1200, 0]], off: [] };
+function tSound(kind = tPrefs().sound || 'bell') {
+  const notes = T_SOUNDS[kind] || []; if (!notes.length) return;
+  try {
+    const ac = tSound.ac ||= new (window.AudioContext || window.webkitAudioContext)();
+    for (const [f, at] of notes) {
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
+      o.frequency.value = f; o.type = 'sine'; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.18, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .45);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .5);
+    }
+  } catch {}
+}
+// Налаштування викладача (лише на цьому пристрої)
+const tPrefs = () => { try { return JSON.parse(localStorage.getItem('rozklad-tprefs')) || {}; } catch { return {}; } };
+// Плаваючий таймер: окреме вікно поверх інших (Document PiP, Chrome 116+), інакше — плашка на сторінці
+async function wdFloat() {
+  const L = wdNext && wdNext.t + HOUR > Date.now() ? wdNext : null;
+  if (!L) return toast('Сьогодні більше немає занять');
+  clearInterval(wdFloat.iv); $('#wdFloat')?.remove();
+  let w = null, doc = document;
+  if (window.documentPictureInPicture) try { w = await documentPictureInPicture.requestWindow({ width: 240, height: 110 }); doc = w.document; } catch { w = null; doc = document; }
+  const el = doc.createElement('div');
+  el.id = 'wdFloat';
+  if (w) { const s = doc.createElement('style'); s.textContent = 'body{margin:0;font:600 14px system-ui,sans-serif;background:#141a2e;color:#fff;display:grid;place-items:center;height:100vh}#wdFloat{text-align:center}#wdFloat b{display:block;font-size:34px;font-variant-numeric:tabular-nums}#wdFloat small{opacity:.7}#wdFloat button{display:none}'; doc.head.append(s); }
+  doc.body.append(el);
+  const tick = () => {
+    const now = Date.now(), soon = now < L.t, left = soon ? L.t - now : L.t + HOUR - now;
+    if (left <= 0 && !soon) { el.innerHTML = `<small>${esc(L.student)}</small><b>Кінець</b><button type="button" aria-label="Закрити">✕</button>`; return clearInterval(wdFloat.iv); }
+    const s = Math.floor(left / 1000), hh = Math.floor(s / 3600);
+    el.innerHTML = `<small>${soon ? 'До початку' : 'До кінця'} · ${esc(L.student)}</small><b>${hh ? hh + ':' : ''}${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}</b><button type="button" aria-label="Закрити">✕</button>`;
+  };
+  tick(); wdFloat.iv = setInterval(tick, 1000);
+  if (w) w.addEventListener('pagehide', () => clearInterval(wdFloat.iv));
+  else el.onclick = e => { if (e.target.closest('button')) { clearInterval(wdFloat.iv); el.remove(); } };
+}
+// «Вихідний / захворів»: масово скасовує заняття за період і повідомляє учнів; урок не списується
+function openDayOff() {
+  const dlg = $('#edit'), today = tzParts(BASE_TZ, Date.now()).date;
+  dlg.dataset.date = today; dlg.dataset.hour = '';
+  dlg.innerHTML = `<button type="button" class="x" data-act="close" aria-label="Закрити">✕</button>
+    <h3>🤒 Вихідні дні</h3>
+    <p class="muted small">Усі заняття за ці дні буде скасовано, урок з абонемента не списується. Учні отримають сповіщення в кабінеті. Повернути окреме заняття можна в розкладі.</p>
+    <div class="wd-why">${[['sick', '🤒 Захворів'], ['vac', '🏖 Відпустка'], ['other', '📅 Інше']].map(([k, t], i) => `<label><input type="radio" name="wdWhy" value="${k}"${i ? '' : ' checked'}><span>${t}</span></label>`).join('')}</div>
+    <label class="fl">З<input type="date" id="wdFrom" value="${today}"></label>
+    <label class="fl">По (включно)<input type="date" id="wdTo" value="${today}"></label>
+    <p class="muted small" id="wdCount"></p>
+    <div class="actions"><button data-act="wdOff" class="primary">Скасувати заняття</button></div>`;
+  const upd = () => { const r = dayOffSlots($('#wdFrom').value, $('#wdTo').value); $('#wdCount').textContent = r ? `Буде скасовано: ${r.length} ${plural(r.length, 'заняття', 'заняття', 'занять')}${r.length ? ` (${[...new Set(r.map(x => x.student))].join(', ')})` : ''}` : 'Перевір дати'; };
+  dlg.oninput = upd; upd();
+  if (!dlg.open) dlg.showModal();
+}
+function dayOffSlots(from, to) {
+  if (!from || !to || to < from || addDays(from, 92) < to) return null;
+  const out = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) { const s = slotsOn(d); for (const h of Object.keys(s)) if (s[h].kind === 'regular' && !s[h].cancelled && !s[h].frozen) out.push({ date: d, hour: +h, student: s[h].student }); }
+  return out;
+}
+const WD_WHY = { sick: 'Викладач захворів', vac: 'Викладач у відпустці', other: 'Заняття не відбудеться' };
+
 // Майбутні заняття за розкладом (з переносами, скасуваннями й заморозкою) для всіх одразу: ім'я → [{dt,h,t}]
 function futureLessons(days = 91) {
   const out = {}, now = Date.now(), start = tzParts(BASE_TZ, now).date;
@@ -1023,6 +1180,7 @@ function renderTeacher() {
   const recs = recordsBy();
   const rem = n => remaining(students[n]?.paid, recs[n] || []);
   renderMarks(rem);
+  renderWorkday(rem, recs);
   if (!$('#tab-students').hidden) renderStudents(recs, rem); // найважча вкладка — лише коли відкрита (showTab сам викликає render)
   renderStats(rem);
   renderRequests();
@@ -1131,6 +1289,7 @@ function renderStudents(recs, rem) {
           </form>
           <button class="ghost link-btn${st.price20 ? ' has' : ''}" data-price20="${esc(n)}" title="Індивідуальна ціна пакета 20 уроків">🏷 ${st.price20 ? `Своя ціна +20: ${money(st.price20)}` : 'Своя ціна +20'}</button>
           ${r <= 3 && (st.paid || 0) > 0 && !st.paused ? `<button class="ghost link-btn warnbtn" data-msg="remind" data-name="${esc(n)}">💬 Нагадати про оплату</button>` : ''}
+          <button class="ghost link-btn${st.bday ? ' has' : ''}" data-bday="${esc(n)}" title="День народження — нагадаю за тиждень">🎂 ${st.bday ? wdBday(st.bday) : 'ДН'}</button>
           <button class="ghost link-btn${st.paused ? ' has' : ''}" data-pause="${esc(n)}" title="Тимчасово не займається — перенести в кінець списку">${st.paused ? '▶ Повернути з паузи' : '⏸ Пауза'}</button>
           <button class="ghost link-btn${st.freeze && iso(new Date()) < st.freeze.to ? ' has' : ''}" data-freeze="${esc(n)}">❄️ ${st.freeze && iso(new Date()) < st.freeze.to ? `Заморожено до ${shortDate(st.freeze.to)}` : 'Заморозити'}</button>
         </div>
@@ -1691,6 +1850,18 @@ $('#edit').onclick = e => {
       }
       break;
     }
+    case 'wdOff': {
+      const from = $('#wdFrom').value, to = $('#wdTo').value, list = dayOffSlots(from, to), why = dlg.querySelector('[name=wdWhy]:checked')?.value || 'other';
+      if (!list) return toast('Перевір дати: «по» не раніше «з», не більше 3 місяців');
+      if (!list.length) return toast('За ці дні занять немає');
+      const bt = F.writeBatch(db), who = {};
+      for (const x of list) { bt.set(F.doc(F.collection(db, 'changes')), { ...x, kind: 'cancel', wd: why }); (who[x.student] ||= []).push(x); }
+      p = bt.commit().then(() => {
+        for (const [n, xs] of Object.entries(who)) notifyStudent(n, 'sched', `${WD_WHY[why]}: ${xs.map(x => `${shortDate(x.date)} о ${pad(x.hour)}:00`).join(', ')} — заняття скасовано, урок не списується. Новий час узгодимо в чаті.`);
+        toast(`Скасовано ${list.length} ${plural(list.length, 'заняття', 'заняття', 'занять')}, учнів повідомлено`);
+      });
+      break;
+    }
     case 'restore': p = delChange(s.cancelled); break;
     case 'delOnce': p = delChange(s.id); break;
   }
@@ -1974,6 +2145,13 @@ $('#requests').onclick = e => {
   run(bt.commit().then(() => toast(`${name} додано в розклад`)));
 };
 
+$('#wd').onclick = e => {
+  const t = e.target;
+  if (t.closest('[data-wdnote]')) return openNote(t.closest('[data-wdnote]').dataset.wdnote, tzParts(BASE_TZ, Date.now()).date);
+  if (t.closest('[data-wdfloat]')) return wdFloat();
+  if (t.closest('[data-wdoff]')) return openDayOff();
+  if (t.closest('[data-wdgo]')) return setView('tab:' + t.closest('[data-wdgo]').dataset.wdgo);
+};
 $('#marks').onclick = e => {
   const del = e.target.closest('[data-del]');
   if (del) return run(F.deleteDoc(F.doc(db, 'attendance', del.dataset.del)));
@@ -2148,6 +2326,14 @@ $('#students').onclick = async e => {
     .then(() => toast(`Виплату ${money(+rp.dataset.sum)} записано`)));
   const wkb = e.target.closest('[data-works]');
   if (wkb) return openWorks(wkb.dataset.works);
+  const bdb = e.target.closest('[data-bday]');
+  if (bdb) {
+    const n = bdb.dataset.bday, v = prompt(`День народження ${n} (ДД.ММ). Порожньо — прибрати`, wdBday(students[n]?.bday));
+    if (v == null) return;
+    const m = /^\s*(\d{1,2})[.\/-](\d{1,2})\s*$/.exec(v), dd = m && +m[1], mm = m && +m[2];
+    if (v.trim() && !(m && mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31)) return toast('Формат: ДД.ММ, наприклад 07.03');
+    return run(F.setDoc(F.doc(db, 'students', n), { bday: v.trim() ? `${pad(mm)}-${pad(dd)}` : F.deleteField() }, { merge: true }).then(() => toast(v.trim() ? `🎂 ${n}: ${pad(dd)}.${pad(mm)}` : 'Прибрано')));
+  }
   const pzb = e.target.closest('[data-pause]');
   if (pzb) { const n = pzb.dataset.pause, on = !students[n]?.paused;
     return run(F.setDoc(F.doc(db, 'students', n), { paused: on ? iso(new Date()) : F.deleteField() }, { merge: true }).then(() => toast(on ? `⏸ ${n} — у «Тимчасово не займаються»` : `▶ ${n} знову в списку`))); }
@@ -4571,7 +4757,7 @@ function notifyStudent(n, type, text) {
   const tok = students[n]?.token;
   if (tok) run(F.addDoc(F.collection(db, 'public', tok, 'notifs'), { type, text: text.slice(0, 300), created: F.serverTimestamp() }));
 }
-const N_ICON = { hw: '📚', badge: '🏅', review: '📝', cert: '🎓', contest: '🏆', report: '📊' }, N_GO = { hw: 'me-hw', badge: 'me-awards', review: 'me-hw', cert: 'me-awards', contest: 'me-home', report: 'me-home' };
+const N_ICON = { sched: '📅', hw: '📚', badge: '🏅', review: '📝', cert: '🎓', contest: '🏆', report: '📊' }, N_GO = { sched: 'me-home', hw: 'me-hw', badge: 'me-awards', review: 'me-hw', cert: 'me-awards', contest: 'me-home', report: 'me-home' };
 function feed() {
   const out = [];
   if (me) {
