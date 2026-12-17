@@ -1,19 +1,20 @@
 // Перевірка правил гаманця Balan Coins в емуляторі Firestore
 const fs = require('fs');
 const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@firebase/rules-unit-testing');
-const { doc, setDoc, writeBatch, serverTimestamp, getDoc } = require('firebase/firestore');
+const { doc, setDoc, deleteDoc, writeBatch, serverTimestamp, getDoc } = require('firebase/firestore');
 
 const RULES = require('path').join(__dirname, '../../firestore.rules');
 const T = 'tok123', T2 = 'tokTest';
 const iso = d => d.toISOString().slice(0, 10);
 const today = iso(new Date()), old = '2026-01-05';
+const ssKey = (() => { const d = new Date(), y = d.getUTCFullYear(), m = d.getUTCMonth() + 1, i = Math.floor(m % 12 / 2), sm = i ? i * 2 : 12; return `${m === 1 ? y - 1 : y}-${String(sm).padStart(2, '0')}`; })();
 const monday = (() => { const d = new Date(); const k = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - k); return iso(d); })();
 
 (async () => {
   const env = await initializeTestEnvironment({ projectId: 'demo-coins', firestore: { rules: fs.readFileSync(RULES, 'utf8'), host: '127.0.0.1', port: 8085 } });
   await env.withSecurityRulesDisabled(async c => {
     const db = c.firestore();
-    await setDoc(doc(db, 'public', T), { name: 'Аня', present: 13, xpc: 50 });
+    await setDoc(doc(db, 'public', T), { name: 'Аня', present: 13, xpc: 50, sp: 100 });
     await setDoc(doc(db, 'public', T, 'eggs', today), { created: new Date() });
     await setDoc(doc(db, 'public', T, 'train', today + '-typ'), { xp: 5, score: 1, created: new Date() });
     await setDoc(doc(db, 'public', T2), { name: 'Тест', present: 0, xpc: 100000, test: true });
@@ -62,6 +63,31 @@ const monday = (() => { const d = new Date(); const k = (d.getUTCDay() + 6) % 7;
   await res('неіснуючий товар', false, buy('tank', 1));
   await res('паличка за 100 (баланс ' + bal() + ')', bal() >= 100, buy('wand', 100));
   await res('зменшити spent', false, setDoc(doc(db, 'public', T, 'wallet', 'me'), { ...wallet, spent: 0, last: 'pencil' }));
+
+  console.log('Сезон (sp = 100, тобто 6 щаблів):');
+  await good('щабель 1 +10', `bp:${ssKey}-01`, 10);
+  await res('щабель 1 вдруге', false, claim(T, `bp:${ssKey}-01`, 10));
+  await good('щабель 2 (картка, 0 монет)', `bp:${ssKey}-02`, 0);
+  await res('щабель 3 з n=50', false, claim(T, `bp:${ssKey}-03`, 50));
+  await res('щабель 4 з монетами', false, claim(T, `bp:${ssKey}-04`, 10));
+  await res('щабель 7 (треба 105 очок)', false, claim(T, `bp:${ssKey}-07`, 10));
+  await res('минулий сезон', false, claim(T, 'bp:2025-02-01', 10));
+  await res('непарний місяць', false, claim(T, 'bp:2026-11-01', 10));
+
+  console.log(`Меблі (баланс ${bal()}):`);
+  await res('лампочка за 10', true, buy('h-bulb', 10)); wallet = { ...wallet, spent: wallet.spent + 10, bought: [...wallet.bought, 'h-bulb'], last: 'h-bulb' };
+  await res('диван за 1', false, buy('h-sofa', 1));
+  await res('дім і улюбленець у shop/me', true, setDoc(doc(db, 'public', T, 'shop', 'me'), { cursor: '', pins: [], home: [], pet: { k: 'cat', n: 'Мурка', p: 3 }, room: { f1: 'h-bulb', wall: 'h-wstar' } }));
+  await res('улюбленець не мапа', false, setDoc(doc(db, 'public', T, 'shop', 'me'), { pet: 'cat' }));
+
+  console.log('Обмін картками:');
+  await res('пропозиція', true, setDoc(doc(db, 'trades', 'tr1'), { a: 'abc1234', b: 'xyz7890', give: 'c3', want: 'e1', created: serverTimestamp() }));
+  await res('пропозиція собі', false, setDoc(doc(db, 'trades', 'tr2'), { a: 'abc1234', b: 'abc1234', give: 'c3', want: 'e1', created: serverTimestamp() }));
+  await res('пропозиція з готовим st', false, setDoc(doc(db, 'trades', 'tr3'), { a: 'abc1234', b: 'xyz7890', give: 'c3', want: 'e1', st: 'ok', created: serverTimestamp() }));
+  await res('учень сам «проводить» обмін', false, setDoc(doc(db, 'trades', 'tr1'), { a: 'abc1234', b: 'xyz7890', give: 'c3', want: 'e1', created: serverTimestamp(), st: 'ok' }));
+  await res('«я згоден» у своїй гілці', true, setDoc(doc(db, 'public', T, 'trade', 'tr1'), { ok: true, created: serverTimestamp() }));
+  await res('«я згоден» з зайвим полем', false, setDoc(doc(db, 'public', T, 'trade', 'tr9'), { ok: true, cx: { e1: 5 }, created: serverTimestamp() }));
+  await res('учень видаляє чужу пропозицію', false, deleteDoc(doc(db, 'trades', 'tr1')));
 
   console.log('Тестовий учень:');
   await res('бос для тестового', true, claim(T2, 'map:boss', 100, { earned: 0, spent: 0, bought: [] }));

@@ -21,6 +21,17 @@ service cloud.firestore {
       allow write: if isTeacher();
     }
     // Особиста сторінка учня: прочитати можна лише знаючи код, переглянути список не можна
+    // 🎴 Пропозиції обміну картками (a/b — refCode учнів, не токени). Створити може будь-хто, але без «я згоден» автора в його гілці викладач її не проведе
+    match /trades/{id} {
+      allow read: if true;
+      allow create: if id.size() <= 30 && request.resource.data.keys().hasOnly(['a', 'b', 'give', 'want', 'created'])
+        && request.resource.data.a is string && request.resource.data.a.matches('[0-9a-z]{4,10}')
+        && request.resource.data.b is string && request.resource.data.b.matches('[0-9a-z]{4,10}') && request.resource.data.a != request.resource.data.b
+        && request.resource.data.give is string && request.resource.data.give.matches('[celr][0-9]{1,2}')
+        && request.resource.data.want is string && request.resource.data.want.matches('[celr][0-9]{1,2}')
+        && request.resource.data.created == request.time;
+      allow update, delete: if isTeacher();
+    }
     // 🏆 Рейтинг: збирає панель викладача (ім'я, персонаж, числа), читає будь-хто з кабінетом
     match /board/{id} {
       allow get: if true;
@@ -288,7 +299,9 @@ service cloud.firestore {
       match /shop/{id} {
         allow read: if true;
         allow write: if id == 'me' && exists(/databases/$(db)/documents/public/$(token))
-          && request.resource.data.keys().hasOnly(['bought', 'claimed', 'cursor', 'pins', 'home'])
+          && request.resource.data.keys().hasOnly(['bought', 'claimed', 'cursor', 'pins', 'home', 'pet', 'room'])
+          && request.resource.data.get('pet', {}) is map && request.resource.data.get('pet', {}).size() <= 3
+          && request.resource.data.get('room', {}) is map && request.resource.data.get('room', {}).size() <= 12
           && request.resource.data.get('bought', []) is list && request.resource.data.get('bought', []).size() <= 100
           && request.resource.data.get('claimed', {}) is map && request.resource.data.get('claimed', {}).size() <= 3000
           && request.resource.data.get('cursor', '') is string && request.resource.data.get('cursor', '').size() <= 20
@@ -325,9 +338,30 @@ service cloud.firestore {
           || (k[0] == 'rep' && n == 5 && weekOk(k[1]))
           || (k[0] == 'se' && n >= 40 && n <= 50 && monthOk(k[1]))
           || (k[0] == 'map' && k[1] == 'boss' && n == 100 && mapLessons() >= 42)
-          || (k[0] == 'map' && k[1].matches('[0-6]') && n == 20 && mapLessons() >= (int(k[1]) + 1) * 6));
+          || (k[0] == 'map' && k[1].matches('[0-6]') && n == 20 && mapLessons() >= (int(k[1]) + 1) * 6)
+          || (k[0] == 'bp' && bpOk(k[1], n)));
       }
-      function prices() { return { 'pencil': 30, 'neon': 40, 'pixel': 50, 'gold': 60, 'snow': 70, 'rainbow': 80, 'wand': 100, 'sword': 120, 'rocket': 150 }; }
+      // 🎟️ Сезон (play.js): bp:РРРР-ММ-щабель; сезонні очки sp рахує викладач; щабель = 15 очок; монети як ssN()
+      function bpOk(k, n) {
+        return k.matches('[0-9]{4}-(02|04|06|08|10|12)-[0-9]{2}') && int(k[8:10]) >= 1 && int(k[8:10]) <= 30
+          && request.time > timestamp.date(int(k[0:4]), int(k[5:7]), 1) - duration.value(1, 'd')
+          && request.time < timestamp.date(int(k[0:4]), int(k[5:7]), 1) + duration.value(63, 'd')
+          && pub().get('sp', 0) >= int(k[8:10]) * 15
+          && n == (int(k[8:10]) == 30 ? 100 : int(k[8:10]) % 10 == 0 ? 40 : int(k[8:10]) % 2 == 1 ? 10 : 0);
+      }
+      function prices() { return { 'pencil': 30, 'neon': 40, 'pixel': 50, 'gold': 60, 'snow': 70, 'rainbow': 80, 'wand': 100, 'sword': 120, 'rocket': 150,
+        // меблі для дому — як HOME у play.js
+        'h-pic': 20, 'h-clock': 20, 'h-map': 30, 'h-dart': 25, 'h-guitar': 50, 'h-medal': 35, 'h-plant': 15, 'h-ball': 15, 'h-books': 20, 'h-teddy': 25, 'h-globe': 40,
+        'h-sofa': 60, 'h-bed': 60, 'h-game': 70, 'h-piano': 70, 'h-pc': 80, 'h-robot': 90, 'h-rocket': 90, 'h-trophy': 120, 'h-bulb': 10, 'h-balloon': 25, 'h-lamp': 30,
+        'h-wmint': 20, 'h-wstripe': 30, 'h-wstar': 40, 'h-wbrick': 40, 'h-wspace': 80, 'h-fdark': 20, 'h-ftile': 30, 'h-fcarpet': 30, 'h-fgrass': 50 }; }
+      // 🎴 Обмін картками: «я згоден» учня (ok) у своїй гілці; провести обмін може лише кабінет викладача
+      match /trade/{id} {
+        allow read: if true;
+        allow create, update: if exists(/databases/$(db)/documents/public/$(token)) && id.size() <= 30
+          && request.resource.data.keys().hasOnly(['ok', 'created']) && request.resource.data.ok is bool
+          && request.resource.data.created == request.time;
+        allow delete: if isTeacher();
+      }
       match /claims/{id} {
         allow read: if true;
         allow create: if exists(/databases/$(db)/documents/public/$(token))
@@ -425,6 +459,8 @@ service cloud.firestore {
     match /{path=**}/typ/{id} { allow read: if isTeacher(); }
     match /{path=**}/mouse/{id} { allow read: if isTeacher(); }
     match /{path=**}/train/{id} { allow read: if isTeacher(); }
+    match /{path=**}/trade/{id} { allow read: if isTeacher(); }
+    match /{path=**}/claims/{id} { allow read: if isTeacher(); }
     // Портфоліо: відкривається за власним кодом (не кодом кабінету), пише лише викладач
     match /portfolio/{pid} {
       allow get: if true;

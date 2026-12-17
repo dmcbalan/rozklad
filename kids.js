@@ -2,8 +2,12 @@
 // Окремий файл, щоб не роздувати app.js; користується його глобальними (me, token, meSubs, myGrowth, render…).
 // Покупки й нагороди — у public/{код}/shop/me; поки правила не опубліковані, працює локально (localStorage), без помилок.
 
-const K_VER = '5.0', K_VER_DATE = 'грудень 2026';
+const K_VER = '5.1', K_VER_DATE = 'грудень 2026';
 const K_NEWS = [
+  ['🎟️', 'Сезони', 'Кожні два місяці — новий сезон зі стежкою з 30 нагород на «Карті»: монети, картки й речі для дому. Зараз — «Зимове королівство».'],
+  ['🎴', 'Колекційні картки', 'За кожен урок випадає картка: оператори, алгоритми, відомі програмісти. Дублікати можна обміняти з однокласниками.'],
+  ['🐣', 'Улюбленець', 'Обери тваринку: вона вилупиться з яйця, ростиме з кожним уроком і сумуватиме, коли ти пропускаєш.'],
+  ['🏡', 'Мій дім', 'Облаштуй кімнату персонажа: меблі за монети, шпалери, підлога і сезонні речі.'],
   ['🎨', 'Новий логотип', 'Літера B з віконцями розкладу і золотою крапкою — твоїм наступним уроком. А на свята вона вдягла шапочку.'],
   ['🗺️', 'Карта навчання', 'Твій курс тепер — 7 світів і фінальний бос. Проходь уроки, відкривай світи, збирай зірки й скрині з монетами.'],
   ['🪙', 'Balan Coins', 'Нова валюта: монети нараховуються за досвід і за місії. Витрачай їх у магазині.'],
@@ -39,9 +43,9 @@ function kShop() {
   let l = {}; try { l = JSON.parse(localStorage.getItem(kLocKey())) || {}; } catch {}
   const r = meShop || {};
   if (kSrv) return { bought: meWallet?.bought || [], claimed: Object.fromEntries(Object.entries(meClaims).map(([k, v]) => [k, v.n || 0])),
-    cursor: r.cursor ?? l.cursor ?? '', pins: r.pins || l.pins || [], home: r.home || l.home || [] };
+    cursor: r.cursor ?? l.cursor ?? '', pins: r.pins || l.pins || [], home: r.home || l.home || [], pet: r.pet || l.pet || {}, room: r.room || l.room || {} };
   return { bought: [...new Set([...(l.bought || []), ...(r.bought || [])])], claimed: { ...l.claimed, ...r.claimed },
-    cursor: r.cursor ?? l.cursor ?? '', pins: r.pins || l.pins || [], home: r.home || l.home || [] };
+    cursor: r.cursor ?? l.cursor ?? '', pins: r.pins || l.pins || [], home: r.home || l.home || [], pet: r.pet || l.pet || {}, room: r.room || l.room || {} };
 }
 function kSave(patch) {
   const s = { ...kShop(), ...patch };
@@ -51,20 +55,22 @@ function kSave(patch) {
   if (token && F && db) F.setDoc(F.doc(db, 'public', token, 'shop', 'me'), kSrv ? view : s).catch(() => {}); // правила ще не опубліковані — лишається локально
   render();
 }
+const kPrice = id => K_CURSORS.find(c => c[0] === id)?.[2] || (typeof HM_PRICE !== 'undefined' && HM_PRICE[id]) || 0; // HM_PRICE — меблі з play.js
 const kSum = o => Object.values(o || {}).reduce((a, v) => a + (+v || 0), 0);
 const kCoins = (g = myGrowth(), s = kShop()) => kSrv
   ? (me?.xpc ?? Math.floor((g.xp - (me?.test ? TEST_XP : 0)) / K_COIN_XP) + (me?.test ? 100000 : 0)) + (meWallet?.earned || 0) - (meWallet?.spent || 0)
-  : (me?.test ? 100000 : 0) + Math.floor((g.xp - (me?.test ? TEST_XP : 0)) / K_COIN_XP) + kSum(s.claimed) - s.bought.reduce((a, id) => a + (K_CURSORS.find(c => c[0] === id)?.[2] || 0), 0);
+  : (me?.test ? 100000 : 0) + Math.floor((g.xp - (me?.test ? TEST_XP : 0)) / K_COIN_XP) + kSum(s.claimed) - s.bought.reduce((a, id) => a + kPrice(id), 0);
 function kClaim(id, n) {
   const s = kShop();
   if (s.claimed[id] || kBusy) return;
-  if (!kSrv) { kSave({ claimed: { ...s.claimed, [id]: n } }); return kFx(`+${n} 🪙`); }
+  const fx = n ? `+${n} 🪙` : '🎁 Твоє!';
+  if (!kSrv) { kSave({ claimed: { ...s.claimed, [id]: n } }); return kFx(fx); }
   // захищено: документ нагороди + гаманець одним записом; правила перевіряють, що нагорода справжня
   const w = meWallet || {}, bt = F.writeBatch(db);
   bt.set(F.doc(db, 'public', token, 'claims', id), { n, created: F.serverTimestamp() });
   bt.set(F.doc(db, 'public', token, 'wallet', 'me'), { earned: (w.earned || 0) + n, spent: w.spent || 0, bought: w.bought || [], last: id });
   kBusy = true;
-  bt.commit().then(() => { meClaims = { ...meClaims, [id]: { n } }; meWallet = { earned: (w.earned || 0) + n, spent: w.spent || 0, bought: w.bought || [], last: id }; kFx(`+${n} 🪙`); })
+  bt.commit().then(() => { meClaims = { ...meClaims, [id]: { n } }; meWallet = { earned: (w.earned || 0) + n, spent: w.spent || 0, bought: w.bought || [], last: id }; kFx(fx); })
     .catch(() => toast('Нагороду поки не зараховано. Онови сторінку й спробуй ще раз'))
     .finally(() => { kBusy = false; render(); });
 }
@@ -208,14 +214,18 @@ function kCursorClick(id) {
   const s = kShop(), c = K_CURSORS.find(x => x[0] === id);
   if (!c) return;
   if (!c[2] || s.bought.includes(id)) return kSave({ cursor: id });
-  if (kCoins() < c[2]) return toast(`Потрібно ще ${c[2] - kCoins()} 🪙. Виконуй місії й заробляй досвід`);
-  if (!confirm(`Купити курсор «${c[1]}» за ${c[2]} 🪙?`)) return;
-  if (!kSrv) { kSave({ bought: [...s.bought, id], cursor: id }); return kFx('🖱️ Новий курсор'); }
+  kBuy(id, c[2], `курсор «${c[1]}»`, () => kSave({ cursor: id }));
+}
+// Покупка за монети (курсори, меблі): у захищеному режимі — один крок гаманця, ціну перевіряють правила
+function kBuy(id, price, name, done) {
+  if (kCoins() < price) return toast(`Потрібно ще ${price - kCoins()} 🪙. Виконуй місії й заробляй досвід`);
+  if (!confirm(`Купити ${name} за ${price} 🪙?`)) return;
+  if (!kSrv) { kSave({ bought: [...kShop().bought, id] }); done(); return kFx('🛍️ Куплено'); }
   if (kBusy) return;
-  const w = meWallet || {}, nw = { earned: w.earned || 0, spent: (w.spent || 0) + c[2], bought: [...(w.bought || []), id], last: id };
+  const w = meWallet || {}, nw = { earned: w.earned || 0, spent: (w.spent || 0) + price, bought: [...(w.bought || []), id], last: id };
   kBusy = true;
   F.setDoc(F.doc(db, 'public', token, 'wallet', 'me'), nw)
-    .then(() => { meWallet = nw; kSave({ cursor: id }); kFx('🖱️ Новий курсор'); })
+    .then(() => { meWallet = nw; done(); kFx('🛍️ Куплено'); })
     .catch(() => toast('Покупка не пройшла. Можливо, монети ще не оновились — зайди пізніше'))
     .finally(() => { kBusy = false; render(); });
 }
@@ -361,13 +371,14 @@ function kidsRender() {
   }
   // карта навчання і магазин
   const map = $('#tab-me-map');
-  if (map && !map.hidden) { const h = kMapHtml(), box = $('#meMap'); if (box._html !== h) box.innerHTML = box._html = h; }
+  if (map && !map.hidden) { const ss = typeof ssHtml === 'function', h = (ss ? ssHtml() : '') + kMapHtml(), box = $('#meMap'); if (box._html !== h) { box.innerHTML = box._html = h; if (ss) ssScroll(box); } }
   const av = $('#tab-me-avatar');
   if (av && !av.hidden) {
     let sh = $('#kShopWrap');
     if (!sh) { av.insertAdjacentHTML('beforeend', '<div id="kShopWrap"></div>'); sh = $('#kShopWrap'); }
     const h = kShopHtml(); if (sh._html !== h) sh.innerHTML = sh._html = h;
   }
+  if (typeof playRender === 'function') playRender(); // play.js: сезон, картки, улюбленець, дім
 }
 $('#me').addEventListener('click', e => {
   const t = e.target;

@@ -1762,12 +1762,17 @@ function syncPublic(recs, rem) {
   for (const [n, st] of Object.entries(students)) {
     if (st.pid) syncFolio(n, st, recs);
     if (!st.token) continue;
-    const pr = progress(recs[n] || []);
+    const pr = progress(recs[n] || []), g = growthOf(n, recs);
+    // сезон: досвід на старт сезону запам'ятовуємо один раз (уперше — мінус уроки цього сезону)
+    const ss = ssNow(); let sb = st.sb?.s === ss.key ? st.sb.xp : null;
+    if (sb == null) { const t = attTotals(recs[n] || []); sb = Math.max(0, g.xp - XP.lesson * ((t.m[ss.key] || 0) + (t.m[ss.m2] || 0)));
+      if (!synced['sb' + n + ss.key]) { synced['sb' + n + ss.key] = 1; run(F.setDoc(F.doc(db, 'students', n), { sb: { s: ss.key, xp: sb } }, { merge: true })); } }
     const data = { name: n, paid: st.paid || 0, remaining: rem(n),
       history: (recs[n] || []).slice(0, 30).map(x => ({ id: x.id, date: x.date, hour: x.hour ?? null, status: x.status, kind: x.kind || 'regular' })),
       notes: notesOf(n).slice(0, 20).map(x => ({ date: x.date, topic: x.topic || '', homework: x.homework || '' })),
       streak: pr.streak, present: pr.present, best: pr.best, yr: yearSum(recs[n] || []), tot: attTotals(recs[n] || []), badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', pubWorks: st.pubWorks || [], refPaid: st.refPaid || 0, aud: st.aud || '', course: st.course || '', freeze: st.freeze || null, test: !!st.test, map: st.map || null,
-      xpc: Math.floor(growthOf(n, recs).xp / 5) + (st.test ? 100000 : 0), // Balan Coins за досвід (1 за 5 XP) — рахує викладач, правила гаманця їм довіряють
+      sp: st.test ? SS_STEP * SS_TIERS : Math.max(0, g.xp - sb), cx: st.cx || {}, // сезонні очки й картки після обмінів (play.js)
+      xpc: Math.floor(g.xp / 5) + (st.test ? 100000 : 0), // Balan Coins за досвід (1 за 5 XP) — рахує викладач, правила гаманця їм довіряють
       works: Object.entries(st.works || {}).sort((a, b) => b[1].date.localeCompare(a[1].date)).map(([id, w]) => ({ id, ...w })), reports: Object.keys(st.reports || {}).sort().slice(-3) };
     const json = JSON.stringify(data);
     if (synced[st.token] === json) continue;
@@ -1776,6 +1781,7 @@ function syncPublic(recs, rem) {
   }
   syncParents(recs, rem);
   syncBoard(recs);
+  plSettle(recs);
 }
 // Кабінет батьків є в кожного учня, крім групи «Дорослі»: код створюється сам (і новим, і тим, хто вже займається)
 function syncParents(recs, rem) {
@@ -2880,7 +2886,7 @@ function renderAvatarTab(g) {
   const html = `<div class="avx">
     <div class="avx-stage">
       <div class="avx-hero av-live" data-k="${a.kind}">
-        <button type="button" class="avx-pet" data-avpet aria-label="Натисни — персонаж озветься">${avatarSvg(a, g.lvl, 240)}</button>
+        <button type="button" class="avx-pet" data-avpet aria-label="Натисни — персонаж озветься">${avatarSvg(a, g.lvl, 240)}</button>${typeof petMini === 'function' ? petMini() : ''}
         ${AV_PINS.map(([k, x, y]) => `<button type="button" class="avx-pin${tab === k ? ' on' : ''}${a[k] !== 'none' ? ' full' : ''}" data-avtab="${k}" style="left:${x}%;top:${y}%" title="${AV_LABEL[k]}" aria-label="Місце: ${AV_LABEL[k]}">${AV_ICON[k]}</button>`).join('')}
         <span class="avx-say" aria-live="polite"></span>
         <button type="button" class="avx-mute" data-avmute title="${mute ? 'Увімкнути звук' : 'Вимкнути звук'}" aria-label="${mute ? 'Увімкнути звук' : 'Вимкнути звук'}">${mute ? '🔇' : '🔊'}</button>
@@ -6597,6 +6603,8 @@ if (!configured) {
       mine('wallet', m => { if (typeof meWallet !== 'undefined') meWallet = m.me || null; });
       mine('claims', m => { if (typeof meClaims !== 'undefined') { meClaims = m; kSrv = true; } });
       mine('apps', m => { meApps = m; meAppsReady = true; });
+      mine('trade', m => meTrade = m);
+      if (token) F.onSnapshot(F.collection(db, 'trades'), s => { plTrades = {}; s.forEach(d => plTrades[d.id] = { ...d.data({ serverTimestamps: 'estimate' }), id: d.id }); render(); }, () => {});
       mine('tree', m => { if (m.me) meTree = m.me; });
       if (token) F.onSnapshot(F.collection(db, 'reviews'), s => { reviewsPub = {}; s.forEach(d => reviewsPub[d.id] = d.data()); render(); }, () => {});
       mine('ratings', m => { meRatings = m; meRatingsReady = true; });
@@ -6640,11 +6648,12 @@ if (!configured) {
             sub('notes', m => { notes = m; mark('notes'); }),
             sub('payments', m => { payments = m; mark('payments'); }),
             sub('requests', m => requests = m),
+            F.onSnapshot(F.collection(db, 'trades'), s => { tTrades = {}; s.forEach(d => tTrades[d.id] = { ...d.data({ serverTimestamps: 'estimate' }), id: d.id }); render(); }, e => toast(e.message)),
             // метадані всіх фото учнів (самі картинки вантажаться лише при перегляді)
             F.onSnapshot(F.collectionGroup(db, 'photos'), s => {
               photos = {}; s.forEach(d => photos[d.id] = { ...d.data(), token: d.ref.parent.parent.id }); render();
             }, e => toast(e.message)),
-            ...['subs', 'spins', 'avatar', 'ratings', 'presence', 'gifts', 'vids', 'eggs', 'typ', 'mouse', 'train'].map(name => F.onSnapshot(F.collectionGroup(db, name), s => {
+            ...['subs', 'spins', 'avatar', 'ratings', 'presence', 'gifts', 'vids', 'eggs', 'typ', 'mouse', 'train', 'trade', 'claims'].map(name => F.onSnapshot(F.collectionGroup(db, name), s => {
               const m = {};
               s.forEach(d => m[d.id + '@' + d.ref.parent.parent.id] = { ...d.data({ serverTimestamps: 'estimate' }), id: d.id, token: d.ref.parent.parent.id, root: d.ref.parent.parent.parent.id });
               if (name === 'subs') subs = m;
@@ -6655,6 +6664,8 @@ if (!configured) {
               if (name === 'mouse') mss = m;
               if (name === 'train') trains = m;
               if (name === 'vids') vids = m;
+              if (name === 'trade') tProofs = m;
+              if (name === 'claims') tClaims = m;
               if (name === 'presence') presence = Object.fromEntries(Object.values(m).filter(x => x.id === 'me').map(x => [(x.root === 'parents' ? 'g:' : '') + x.token, ms(x.at)]));
               if (name === 'ratings') ratings = Object.fromEntries(Object.entries(m).map(([k, x]) => [k, { ...x, date: x.date || x.id }]));
               if (name === 'avatar') avatars = Object.fromEntries(Object.values(m).map(x => [x.token, x]));
