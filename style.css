@@ -3448,29 +3448,35 @@ body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
 
 .hm-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 10px; }
 .hm-l { position: sticky; top: 76px; }
-.hm-room { position: relative; aspect-ratio: 4 / 3; border-radius: 24px; overflow: hidden; box-shadow: var(--shadow), inset 0 0 0 1px var(--line); --wall: #FFF3E3; --wall2: #FBE6CC; --floor: #D9A066; --floor2: #C58A52; --wp: linear-gradient(transparent, transparent); }
-.hm-wall { position: absolute; inset: 0 0 40% 0; background: var(--wp), var(--wall); }
-.hm-floor { position: absolute; inset: 60% 0 0 0; background: repeating-linear-gradient(90deg, var(--floor) 0 46px, var(--floor2) 46px 48px); box-shadow: inset 0 10px 14px -8px rgb(0 0 0 / .35); }
-.hm-wall::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: rgb(0 0 0 / .12); }
+.hm-room { position: relative; aspect-ratio: 4 / 3; border-radius: 24px; overflow: hidden; container-type: inline-size; background: #F3EEE6; box-shadow: var(--shadow), inset 0 0 0 1px var(--line); }
+.hm-shell { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .hw-mint { --wall: #DDF6EC; } .hw-stripe { --wall: #EAF0FF; --wp: repeating-linear-gradient(90deg, transparent 0 22px, rgb(61 90 254 / .12) 22px 44px); }
 .hw-star { --wall: #2B2F6B; --wp: radial-gradient(circle, #FFE58A 0 2px, transparent 3px) 0 0 / 46px 46px, radial-gradient(circle, #fff 0 1px, transparent 2px) 23px 23px / 46px 46px; }
 .hw-brick { --wall: #C8664B; --wp: linear-gradient(rgb(255 255 255 / .35) 2px, transparent 2px) 0 0 / 100% 24px, linear-gradient(90deg, rgb(255 255 255 / .35) 2px, transparent 2px) 0 0 / 48px 48px, linear-gradient(90deg, rgb(255 255 255 / .35) 2px, transparent 2px) 24px 24px / 48px 48px; }
 .hw-space { --wall: #0B1030; --wp: radial-gradient(circle at 20% 30%, rgb(155 92 255 / .55), transparent 40%), radial-gradient(circle at 80% 60%, rgb(0 184 217 / .45), transparent 40%), radial-gradient(circle, #fff 0 1px, transparent 2px) 0 0 / 34px 34px; }
 .hf-dark { --floor: #7A4E2D; --floor2: #64401F; } .hf-tile { --floor: #E8EEF7; --floor2: #C8D2E3; }
-.hf-tile .hm-floor, .hm-sw.hf-tile { background: repeating-conic-gradient(var(--floor) 0 25%, var(--floor2) 0 50%) 0 0 / 40px 40px; }
+.hm-sw.hf-tile { background: repeating-conic-gradient(var(--floor) 0 25%, var(--floor2) 0 50%) 0 0 / 40px 40px; }
 .hf-carpet { --floor: #C2416B; --floor2: #B13A60; } .hf-grass { --floor: #5DBB4D; --floor2: #4FA840; }
-.hm-s { position: absolute; transform: translate(-50%, -50%); border: 0; background: none; font: inherit; font-size: clamp(34px, 6vw, 54px); line-height: 1; cursor: pointer; padding: 4px; border-radius: 14px; z-index: 1; filter: drop-shadow(0 6px 5px rgb(0 0 0 / .25)); transition: transform .15s; }
-.hm-s.t-f.full { font-size: clamp(46px, 7.5vw, 76px); }
-.hm-s:not(.full) { font-size: 20px; width: 42px; height: 42px; color: var(--mute); background: rgb(255 255 255 / .55); box-shadow: inset 0 0 0 2px rgb(0 0 0 / .18); filter: none; opacity: .75; }
-.hm-s:hover { transform: translate(-50%, -50%) scale(1.1); }
-.hm-s.on { outline: 3px dashed var(--acc); outline-offset: 3px; opacity: 1; }
-.hm-s.t-c { top: 0 !important; transform: translate(-50%, 0); padding-top: 0; }
-.hm-s.t-c.full::before { content: ''; position: absolute; left: 50%; top: -40px; height: 44px; width: 2px; background: rgb(0 0 0 / .35); }
-.hm-s.t-c.full { padding-top: 26px; }
-.hm-me { position: absolute; left: 50%; bottom: 3%; transform: translateX(-50%); width: 30%; z-index: 1; filter: drop-shadow(0 8px 6px rgb(0 0 0 / .3)); }
-.hm-me svg { width: 100%; height: auto; }
-.hm-pet { position: absolute; left: 66%; bottom: 5%; border: 0; background: none; padding: 0; cursor: pointer; font-size: calc(38px * var(--sz, 1)); line-height: 1; z-index: 2; animation: petBob 2.2s ease-in-out infinite; filter: drop-shadow(0 4px 4px rgb(0 0 0 / .3)); }
-.hm-say:not(:empty) { position: absolute; left: 50%; top: 40%; transform: translateX(-50%); max-width: 80%; background: var(--surf); color: var(--ink); border-radius: 14px; padding: 6px 12px; font-size: 13px; box-shadow: 0 6px 16px rgb(0 0 0 / .2); z-index: 3; }
+.hm-s { position: absolute; z-index: 1; border: 0; padding: 0; background: none; font: inherit; line-height: 1; cursor: pointer; transform: translate(-50%, -50%); }
+.hm-s span { display: block; transition: transform .18s cubic-bezier(.3, 1.6, .5, 1); }
+.hm-s:hover span { transform: scale(1.1); }
+.hm-s.full { font-size: 8cqw; filter: drop-shadow(0 .6cqw .5cqw rgb(0 0 0 / .3)); }
+.hm-s.t-f { transform: translate(-50%, -100%); }
+.hm-s.t-f.full { font-size: 10.5cqw; }
+.hm-s.t-f.front.full { font-size: 13cqw; z-index: 3; }
+.hm-s.t-f.full::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: -1.2cqw; height: 2.4cqw; border-radius: 50%; background: rgb(0 0 0 / .28); filter: blur(.6cqw); z-index: -1; }
+.hm-s.t-c { transform: translate(-50%, 0); }
+.hm-s.t-c.full { font-size: 7cqw; padding-top: 5cqw; }
+.hm-s.t-c.full::before { content: ''; position: absolute; left: 50%; top: 0; height: 5.4cqw; width: 2px; margin-left: -1px; background: #6B5A4A; }
+.hm-s:not(.full) { font-size: 3cqw; font-weight: 700; width: 6.5cqw; height: 6.5cqw; display: grid; place-items: center; border-radius: 50%; color: rgb(0 0 0 / .45); background: rgb(255 255 255 / .45); box-shadow: inset 0 0 0 2px rgb(0 0 0 / .18); opacity: .7; }
+.hm-s.t-f:not(.full) { transform: translate(-50%, -100%); }
+.hm-s:not(.full):hover, .hm-s.on:not(.full) { opacity: 1; background: #fff; }
+.hm-s.on { outline: 3px dashed var(--acc); outline-offset: 4px; border-radius: 16px; }
+.hm-s.on:not(.full) { border-radius: 50%; color: var(--acc); }
+.hm-me { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); width: 27%; z-index: 2; filter: drop-shadow(0 1.4cqw 1cqw rgb(0 0 0 / .3)); }
+.hm-me svg { width: 100%; height: auto; display: block; }
+.hm-pet { position: absolute; left: 67%; bottom: 6%; border: 0; background: none; padding: 0; cursor: pointer; font-size: calc(6.5cqw * var(--sz, 1)); line-height: 1; z-index: 2; animation: petBob 2.2s ease-in-out infinite; filter: drop-shadow(0 .8cqw .6cqw rgb(0 0 0 / .3)); }
+.hm-say:not(:empty) { position: absolute; left: 50%; top: 38%; transform: translateX(-50%); max-width: 80%; background: var(--surf); color: var(--ink); border-radius: 14px; padding: 6px 12px; font-size: 13px; box-shadow: 0 6px 16px rgb(0 0 0 / .2); z-index: 4; }
 .hm-r { display: grid; gap: 14px; min-width: 0; }
 .hm-ed .avx-tabs { margin-bottom: 8px; }
 .hm-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
@@ -3489,8 +3495,10 @@ body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
 .pet-o.on { box-shadow: inset 0 0 0 2px var(--acc); background: rgb(61 90 254 / .08); }
 .pet-nm { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--mute); margin-bottom: 10px; }
 .pet-nm input { font: inherit; font-size: 15px; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surf); color: var(--ink); }
-.pet-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; }
-.pet-big { font-size: 64px; border: 0; background: none; padding: 0; cursor: pointer; line-height: 1; animation: petBob 2.2s ease-in-out infinite; }
+.pet-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+.pet-txt { grid-column: 1; grid-row: 1; min-width: 0; }
+.pet-nest { grid-column: 2; grid-row: 1; width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 70%, rgb(255 200 120 / .35), transparent 70%), var(--surf); box-shadow: inset 0 -8px 0 rgb(180 120 60 / .25), 0 6px 16px -8px rgb(0 0 0 / .4); }
+.pet-big { width: 100%; height: 100%; display: grid; place-items: center; font-size: 58px; border: 0; background: none; padding: 0; cursor: pointer; line-height: 1; animation: petBob 2.2s ease-in-out infinite; }
 .pet-say { margin: 6px 0; font-size: 14px; }
 .pet-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 @media (max-width: 760px) {

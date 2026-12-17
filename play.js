@@ -303,8 +303,8 @@ function petPanel() {
     <label class="pet-nm">Ім’я<input id="petName" maxlength="16" placeholder="Наприклад, Бублик" value="${esc(plSt.petName)}"></label>
     <button type="button" class="km-btn" data-petgo${plSt.pet ? '' : ' disabled'}>🥚 Взяти яйце</button></section>`;
   const nx = p.next, pr = nx ? (p.L - PET_ST[p.s][0]) / (nx[0] - PET_ST[p.s][0]) * 100 : 100;
-  return `<section class="pet-card${p.sad ? ' sad' : ''}"><button type="button" class="pet-big${p.s ? '' : ' egg'}" data-petpoke aria-label="Погладити">${p.e}</button>
-    <div><h3>${esc(p.name)}</h3><p class="muted small">${p.P[1]} · ${PET_ST[p.s][1]} · ${p.L} ${plural(p.L, 'урок', 'уроки', 'уроків')} разом</p>
+  return `<section class="pet-card${p.sad ? ' sad' : ''}"><div class="pet-nest"><button type="button" class="pet-big${p.s ? '' : ' egg'}" data-petpoke aria-label="Погладити">${p.e}</button></div>
+    <div class="pet-txt"><h3>${esc(p.name)}</h3><p class="muted small">${p.P[1]} · ${PET_ST[p.s][1]} · ${p.L} ${plural(p.L, 'урок', 'уроки', 'уроків')} разом</p>
       <p class="pet-say">${p.sad ? '😢' : p.mood === 'joy' ? '🥳' : '💬'} ${PET_SAY[p.mood][0]}</p>
       ${nx ? `<span class="km-bar" style="--p:${pr}%"><i></i></span><small class="muted">До стадії «${nx[1]}» — ще ${nx[0] - p.L} ${plural(nx[0] - p.L, 'урок', 'уроки', 'уроків')}</small>` : '<small class="muted">👑 Найвища стадія!</small>'}
       <div class="pet-act"><button type="button" class="k-hb" data-petren>✏️ Ім’я</button><button type="button" class="k-hb" data-petnew>🔄 Інший улюбленець</button></div></div></section>`;
@@ -322,16 +322,48 @@ const HOME = [
   ['h-fdark', 'Темне дерево', '', 'F', 20], ['h-ftile', 'Плитка', '', 'F', 30], ['h-fcarpet', 'Килим', '', 'F', 30], ['h-fgrass', 'Трава', '', 'F', 50],
 ];
 const HM_PRICE = Object.fromEntries(HOME.map(x => [x[0], x[4]])); // так само у firestore.rules → prices()
-const HM_SLOTS = [['c1', 'c', 50, 7], ['w1', 'w', 17, 26], ['w2', 'w', 50, 34], ['w3', 'w', 83, 26], ['f1', 'f', 13, 64], ['f2', 'f', 87, 64], ['f3', 'f', 24, 86], ['f4', 'f', 88, 86]];
+const HM_SLOTS = [['c1', 'c', 50, 8], ['w1', 'w', 29, 38], ['w2', 'w', 50, 31], ['w3', 'w', 71, 38], ['f1', 'f', 25, 69], ['f2', 'f', 75, 69], ['f3', 'f', 13, 97], ['f4', 'f', 87, 97]]; // c — висить зі стелі, f — стоїть (низ предмета)
 const hmSeason = () => Object.keys(kShop().claimed).map(ssItemOf).filter(Boolean);
 const hmAll = () => [...HOME, ...hmSeason().map(x => [...x, 0])];
 const hmOwns = (id, s = kShop()) => !id || s.bought.includes(id) || hmSeason().some(x => x[0] === id);
+// Кімната — SVG у перспективі (точка сходу 200,37): стеля, 3 стіни зі шпалерами, підлога з дошками, вікно, двері, килимок, світло
+const HM_WALL = { def: ['#FFF1DD'], mint: ['#D9F5E8'], stripe: ['#E9EEFF', '<rect width="9" height="18" fill="#3D5AFE" opacity=".13"/>', 18, 18], star: ['#2B2F6B', '<circle cx="5" cy="6" r="1.4" fill="#FFE58A"/><circle cx="19" cy="18" r=".9" fill="#fff"/><path d="M24 4l.8 1.8 1.8.8-1.8.8-.8 1.8-.8-1.8-1.8-.8 1.8-.8z" fill="#fff" opacity=".8"/>', 28, 26],
+  brick: ['#C4644A', '<path d="M0 .5H24M0 6.5H24M.5 0V6M12.5 6V12" stroke="#fff" stroke-opacity=".3"/>', 24, 12], space: ['#0D1236', '<circle cx="4" cy="5" r="1" fill="#fff"/><circle cx="22" cy="14" r=".7" fill="#fff"/><circle cx="14" cy="27" r="1.2" fill="#B9A6FF"/>', 30, 32] };
+const HM_FLOOR = { def: ['#D9A066', '#B07A45'], dark: ['#7A4E2D', '#553219'], tile: ['#E9EEF6', '#B8C4D8'], carpet: ['#C2416B', '#A8345A'], grass: ['#62BF4F', '#4A9E3C'] };
+function hmShell(r) {
+  const w = HM_WALL[r.wall ? r.wall.slice(3) : 'def'] || HM_WALL.def, f = HM_FLOOR[r.floor ? r.floor.slice(3) : 'def'] || HM_FLOOR.def;
+  const h = new Date().getHours(), night = h < 7 || h >= 19, lamp = !!r.c1;
+  const fx = x => 200 + (x - 200) * 1.765; // дошка від задньої стіни (y 186) до краю (y 300) — до точки сходу
+  const seams = f[0] === HM_FLOOR.carpet[0] ? '' : Array.from({ length: 9 }, (_, i) => { const x = 60 + i * 35; return `<line x1="${x}" y1="186" x2="${fx(x)}" y2="300"/>`; }).join('')
+    + (r.floor === 'h-ftile' ? [200, 216, 236, 262, 294].map(y => `<line x1="0" y1="${y + (y < 250 ? 0 : 0)}" x2="400" y2="${y}"/>`).join('') : '');
+  const pat = w[1] ? `<pattern id="hmP" width="${w[2]}" height="${w[3]}" patternUnits="userSpaceOnUse">${w[1]}</pattern>` : '';
+  const wallFill = (pts, dark) => `<polygon points="${pts}" fill="${w[0]}"/>${pat ? `<polygon points="${pts}" fill="url(#hmP)"/>` : ''}${dark ? `<polygon points="${pts}" fill="#000" opacity="${dark}"/>` : ''}`;
+  return `<svg class="hm-shell" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true"><defs>${pat}
+      <linearGradient id="hmSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${night ? '#0B1640' : '#5EC8FF'}"/><stop offset="1" stop-color="${night ? '#3B2C7A' : '#C9EEFF'}"/></linearGradient>
+      <radialGradient id="hmGlow" cx=".5" cy="0" r="1"><stop offset="0" stop-color="#FFF4C2" stop-opacity="${night ? .55 : .35}"/><stop offset=".6" stop-color="#FFF4C2" stop-opacity="0"/></radialGradient>
+      <radialGradient id="hmRug"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+      <clipPath id="hmWin"><polygon points="12,50 46,47.6 46,113.2 12,130"/></clipPath></defs>
+    <polygon points="0,0 400,0 340,24 60,24" fill="#F3EEE6"/><polygon points="0,0 400,0 340,24 60,24" fill="#000" opacity=".06"/>
+    ${wallFill('60,24 340,24 340,186 60,186', 0)}${wallFill('0,0 60,24 60,186 0,250', .16)}${wallFill('400,0 340,24 340,186 400,250', .09)}
+    <polygon points="60,186 340,186 400,250 400,300 0,300 0,250" fill="${f[0]}"/>
+    <g stroke="${f[1]}" stroke-width="1.6" opacity=".8">${seams}</g>
+    <polygon points="60,186 340,186 400,250 400,300 0,300 0,250" fill="url(#hmGlow)" opacity=".5"/>
+    <g fill="#fff" opacity=".9"><rect x="60" y="179" width="280" height="7"/><polygon points="0,242 60,179 60,186 0,250"/><polygon points="400,242 340,179 340,186 400,250"/></g>
+    <g clip-path="url(#hmWin)"><rect x="0" y="40" width="60" height="100" fill="url(#hmSky)"/>${night ? '<circle cx="36" cy="66" r="6" fill="#F5F3CE"/><circle cx="20" cy="80" r=".9" fill="#fff"/><circle cx="28" cy="100" r=".7" fill="#fff"/>' : '<circle cx="34" cy="66" r="7" fill="#FFD23F"/><ellipse cx="22" cy="98" rx="9" ry="4" fill="#fff" opacity=".9"/>'}</g>
+    <polygon points="12,50 46,47.6 46,113.2 12,130" fill="none" stroke="#fff" stroke-width="3"/><path d="M29 48.8V121.6M12 90 46 80.4" stroke="#fff" stroke-width="2"/>
+    <polygon points="8,44 18,43 18,138 8,142" fill="var(--acc2)" opacity=".85"/><polygon points="42,42 50,41.5 50,116 42,119" fill="var(--acc2)" opacity=".85"/>
+    <polygon points="354,100 388,113.9 388,237.2 354,200.9" fill="#B9824F"/><polygon points="354,100 388,113.9 388,237.2 354,200.9" fill="none" stroke="#8A5A2E" stroke-width="2.5"/>
+    <polygon points="359,112 383,121 383,152 359,140" fill="#000" opacity=".1"/><circle cx="381" cy="180" r="2.4" fill="#FFD23F"/>
+    <ellipse cx="200" cy="262" rx="124" ry="27" fill="var(--acc)"/><ellipse cx="200" cy="262" rx="104" ry="21" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2.5" stroke-dasharray="7 6"/><ellipse cx="200" cy="262" rx="124" ry="27" fill="url(#hmRug)"/>
+    ${night ? '<rect width="400" height="300" fill="#10163A" opacity=".28"/>' : ''}
+    ${lamp ? `<ellipse cx="200" cy="40" rx="230" ry="230" fill="url(#hmGlow)"/>` : ''}
+  </svg>`;
+}
 function hmRoom() {
   const r = kShop().room || {}, all = hmAll(), p = petInfo();
-  return `<div class="hm-room hw-${r.wall ? r.wall.slice(3) : 'def'} hf-${r.floor ? r.floor.slice(3) : 'def'}">
-    <div class="hm-wall"></div><div class="hm-floor"></div>
-    ${HM_SLOTS.map(([k, t, x, y]) => { const it = all.find(i => i[0] === r[k]);
-      return `<button type="button" class="hm-s t-${t}${it ? ' full' : ''}${plSt.hmTab === 'item' && plSt.hmSlot === k ? ' on' : ''}" data-hmslot="${k}" style="left:${x}%;top:${y}%" aria-label="${it ? esc(it[1]) + ' — змінити' : 'Порожнє місце — поставити річ'}">${it ? it[2] : '＋'}</button>`; }).join('')}
+  return `<div class="hm-room">${hmShell(r)}
+    ${HM_SLOTS.map(([k, t, x, y]) => { const it = all.find(i => i[0] === r[k]), front = t === 'f' && y > 80;
+      return `<button type="button" class="hm-s t-${t}${front ? ' front' : ''}${it ? ' full' : ''}${plSt.hmTab === 'item' && plSt.hmSlot === k ? ' on' : ''}" data-hmslot="${k}" style="left:${x}%;top:${y}%" aria-label="${it ? esc(it[1]) + ' — змінити' : 'Порожнє місце — поставити річ'}">${it ? `<span>${it[2]}</span>` : '<span>＋</span>'}</button>`; }).join('')}
     <div class="hm-me av-live" data-k="${meAv().kind}">${avatarSvg(meAv(), myGrowth().lvl, 150)}</div>
     ${p ? `<button type="button" class="hm-pet${p.sad ? ' sad' : ''}${p.s ? '' : ' egg'}" data-petpoke style="--sz:${[.8, .8, 1, 1.2, 1.4][p.s]}" aria-label="${esc(p.name)} — погладити">${p.e}</button>` : ''}
     <span class="hm-say" aria-live="polite"></span></div>`;
