@@ -65,13 +65,25 @@ function ssHtml() {
       <span class="ss-start" style="left:${X(0)}px;top:${Y(0)}px">🚩</span>${nodes}
       <span class="ss-me av-live" data-k="${meAv().kind}" style="left:${X(lv)}px;top:${Y(lv)}px">${avatarSvg(meAv(), myGrowth().lvl, 58)}</span>
     </div></div>
+    <div class="ss-nav"><button type="button" data-ssgo="-1" aria-label="Гортати назад">‹</button><span class="ss-rail" data-ssrail aria-hidden="true"><i></i></span><button type="button" data-ssgo="1" aria-label="Гортати вперед">›</button></div>
     <p class="ksh-hint">Сезонні очки — це досвід, зароблений у цьому сезоні: уроки, домашні, тренажери, медалі. Кожні ${SS_STEP} очок — новий щабель. Сезонні речі для дому й картки лишаються назавжди. Очки оновлюються, коли викладач відкриває журнал.</p>
   </section>`;
 }
-// прокрутити стежку до персонажа (викликає kids.js після малювання карти)
-function ssScroll(box) {
-  requestAnimationFrame(() => { const tr = box.querySelector('.ss-trail'), m = box.querySelector('.ss-me');
-    if (tr && m) tr.scrollLeft = Math.max(0, parseFloat(m.style.left) - tr.clientWidth / 2); });
+// стежка: уперше — до персонажа, після перемальовування (забрав приз) — там, де учень її залишив
+function ssScroll(box, prev) {
+  const tr = box.querySelector('.ss-trail'), m = box.querySelector('.ss-me');
+  if (!tr || !m) return;
+  tr.addEventListener('scroll', () => ssRail(box), { passive: true });
+  if (prev != null) { tr.scrollLeft = prev; return ssRail(box); }
+  requestAnimationFrame(() => { tr.scrollLeft = Math.max(0, parseFloat(m.style.left) - tr.clientWidth / 2); ssRail(box); });
+}
+// бігунок і стрілки повторюють положення стежки
+function ssRail(box) {
+  const tr = box.querySelector('.ss-trail'), i = box.querySelector('.ss-rail i'), max = tr.scrollWidth - tr.clientWidth;
+  if (!i) return;
+  const w = Math.max(12, tr.clientWidth / tr.scrollWidth * 100);
+  i.style.setProperty('--w', w + '%'); i.style.setProperty('--l', (max > 0 ? tr.scrollLeft / max : 0) * (100 - w) + '%');
+  box.querySelectorAll('[data-ssgo]').forEach(b => b.disabled = +b.dataset.ssgo < 0 ? tr.scrollLeft <= 2 : tr.scrollLeft >= max - 2);
 }
 
 // ---------- 🎴 Колекційні картки ----------
@@ -371,6 +383,9 @@ $('#me').addEventListener('input', e => { if (e.target.id === 'petName') plSt.pe
 $('#me').addEventListener('click', e => {
   const t = e.target, d = k => t.closest(`[data-${k}]`);
   let x;
+  if ((x = d('ssgo'))) { const tr = x.closest('.ss').querySelector('.ss-trail'); return tr.scrollBy({ left: x.dataset.ssgo * tr.clientWidth * .7, behavior: 'smooth' }); }
+  if ((x = d('ssrail'))) { const tr = x.closest('.ss').querySelector('.ss-trail'), r = x.getBoundingClientRect();
+    return tr.scrollTo({ left: (e.clientX - r.left) / r.width * tr.scrollWidth - tr.clientWidth / 2, behavior: 'smooth' }); }
   if ((x = d('hmslot'))) { plSt.hmSlot = x.dataset.hmslot; plSt.hmTab = 'item'; return render(); }
   if ((x = d('hmtab'))) { plSt.hmTab = x.dataset.hmtab; return render(); }
   if ((x = d('hmit'))) return hmPick(x.dataset.hmit);

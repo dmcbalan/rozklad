@@ -401,7 +401,7 @@ function kidsRender() {
   }
   // карта навчання і магазин
   const map = $('#tab-me-map');
-  if (map && !map.hidden) { const ss = typeof ssHtml === 'function', h = (ss ? ssHtml() : '') + kMapHtml(), box = $('#meMap'); if (box._html !== h) { box.innerHTML = box._html = h; if (ss) ssScroll(box); } }
+  if (map && !map.hidden) { const ss = typeof ssHtml === 'function', h = (ss ? ssHtml() : '') + kMapHtml(), box = $('#meMap'); if (box._html !== h) { const prev = box.querySelector('.ss-trail')?.scrollLeft; box.innerHTML = box._html = h; if (ss) ssScroll(box, prev); } }
   const av = $('#tab-me-avatar');
   if (av && !av.hidden) {
     let sh = $('#kShopWrap');
