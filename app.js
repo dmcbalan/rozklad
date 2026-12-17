@@ -4247,7 +4247,7 @@ function renderApps() {
     pre.closest('.ah-code').classList.toggle('mine', !!code); });
   // код, змінений з іншого пристрою (якщо тут не редагують)
   box.querySelectorAll('.app-code').forEach(w => { const d = meApps[w.dataset.app], ta = w.querySelector('.nb-code-b textarea');
-    if (d && !w._dirty && ta !== document.activeElement && ta.value !== d.code) { ta.value = d.code; nbCodeSync(w); } });
+    if (d && !w._dirty && ta !== document.activeElement && ta.value !== d.code) { ta.value = d.code; nbCodeSync(w); appDlSync(w); } });
 }
 // Запуск як у справжньому додатку: заставка з іконкою й смужкою завантаження, поки під нею готується редактор
 function appLaunch(id) {
@@ -4285,7 +4285,8 @@ function appShow(id) {
   let el = body.querySelector(`[data-app="${id}"]`);
   if (!el) {
     if (code) { el = nbCodeEl(a.lang || id, meApps[id]?.code ?? a.start); el.classList.add('app-code'); el.querySelector('.nb-code-h select').hidden = true;
-      el.querySelector('.nb-run').insertAdjacentHTML('beforebegin', '<button type="button" class="nb-help" title="Надіслати код (і помилку, якщо є) викладачу в чат">🙋 <span>Показати викладачу</span></button>');
+      el.querySelector('.nb-run').insertAdjacentHTML('beforebegin', `<button type="button" class="nb-dl" title="Завантажити програму файлом ${AH_FILE[id] || ''}">⬇ <span>Файл</span></button><button type="button" class="nb-help" title="Надіслати код (і помилку, якщо є) викладачу в чат">🙋 <span>Показати викладачу</span></button>`);
+      appDlSync(el);
       if (id === 'web') webMount(el); }
     else { el = document.createElement('div'); if (id === 'pix') pixMount(el); else { el.innerHTML = id === 'pal' ? palHtml() : linksHtml(); if (id === 'pal') palDraw(el); } }
     el.dataset.app = id; body.append(el);
@@ -4293,8 +4294,20 @@ function appShow(id) {
   }
   edApply();
 }
+// ⬇ Завантажити програму файлом (main.py, main.cpp…); порожній код завантажити не можна
+function appDlSync(w) { const b = w.querySelector('.nb-dl'); if (b) b.disabled = !w.querySelector('.nb-code-b textarea').value.trim(); }
+function appDownload(w) {
+  const code = w.querySelector('.nb-code-b textarea').value;
+  if (!code.trim()) return toast('Файл порожній — спершу напиши програму');
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([code], { type: 'text/plain;charset=utf-8' }));
+  a.href = url; a.download = AH_FILE[w.dataset.app] || 'program.txt';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`Збережено файл ${a.download} 💾`);
+}
 function appSave(w) {
   w = w?.closest ? w.closest('.app-code') : null;
+  if (w) appDlSync(w);
   if (!w || !token || !F) return;
   const id = w.dataset.app;
   w._dirty = true; w._ver = (w._ver || 0) + 1; $('#appSt').textContent = '✏️';
@@ -4447,6 +4460,8 @@ $('#meApps').addEventListener('click', e => {
   if (ap) return appLaunch(ap.dataset.app);
   if (e.target.closest('.apps-back')) return appHome();
   if (e.target.closest('.web-full')) return e.target.closest('.web-pv').querySelector('iframe').requestFullscreen?.();
+  const dl = e.target.closest('.nb-dl');
+  if (dl) return appDownload(dl.closest('.app-code'));
   const hb = e.target.closest('.nb-help');
   if (hb) return appHelp(hb.closest('.app-code'));
   const t = e.target.closest('[data-ed]'), f = e.target.closest('[data-fs]');

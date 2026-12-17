@@ -2330,11 +2330,14 @@ body.student[data-skin="gold"] .ov-next { background-size: 250% 100% !important;
 .ov-hw .lnk:hover { background: rgba(138, 122, 46, .26); }
 @media (max-width: 760px) { .ov-hw .lnk { font-size: 12.5px; padding: 2px 8px; } }
 /* 🙋 «Показати викладачу» в редакторі; код у чаті й у перегляді викладача */
-.nb-help { margin-left: auto; padding: 4px 11px; border: 0; border-radius: 8px; font: 700 12px Onest, system-ui, sans-serif; color: #fff; background: rgba(255, 255, 255, .12); cursor: pointer; }
-.nb-help:hover { background: rgba(255, 255, 255, .22); } .nb-help:disabled { opacity: .5; cursor: wait; }
+.nb-dl { margin-left: auto; }
+.nb-dl + .nb-help { margin-left: 6px; }
+.nb-help, .nb-dl { padding: 4px 11px; border: 0; border-radius: 8px; font: 700 12px Onest, system-ui, sans-serif; color: #fff; background: rgba(255, 255, 255, .12); cursor: pointer; }
+.nb-help:hover, .nb-dl:hover:not(:disabled) { background: rgba(255, 255, 255, .22); } .nb-help:disabled { opacity: .5; cursor: wait; }
+.nb-dl:disabled { opacity: .4; cursor: not-allowed; }
 .nb-help + .nb-run { margin-left: 6px; }
-.app-code[data-ed="light"] .nb-help { color: #24292F; background: rgba(0, 0, 0, .07); }
-@media (max-width: 420px) { .nb-help span { display: none; } }
+.app-code[data-ed="light"] .nb-help, .app-code[data-ed="light"] .nb-dl { color: #24292F; background: rgba(0, 0, 0, .07); }
+@media (max-width: 420px) { .nb-help span, .nb-dl span { display: none; } }
 .msg.codemsg { width: min(560px, 92%); max-width: none; }
 .msg .mc { margin: 2px 0 6px; text-align: left; }
 .mc .nb-code-h { gap: 6px; } .mc-l { font: 600 12px Onest, system-ui, sans-serif; color: #C9D1F5; }
