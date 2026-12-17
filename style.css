@@ -1303,7 +1303,7 @@ body.parent-mode {
   #me .me-tabs b { position: absolute; top: -4px; left: calc(50% + 12px); right: auto; margin: 0; }
   #me .me-tabs [data-tab="me-home"] { --h: 25; } #me .me-tabs [data-tab="me-chat"] { --h: 200; } #me .me-tabs [data-tab="me-lessons"] { --h: 215; }
   #me .me-tabs [data-tab="me-hw"] { --h: 150; } #me .me-tabs [data-tab="me-notebook"] { --h: 265; } #me .me-tabs [data-tab="me-awards"] { --h: 42; }
-  #me .me-tabs [data-tab="me-avatar"] { --h: 15; } #me .me-tabs [data-tab="me-photos"] { --h: 180; } #me .me-tabs [data-tab="me-friends"] { --h: 335; }
+  #me .me-tabs [data-tab="me-avatar"] { --h: 15; } #me .me-tabs [data-tab="me-board"] { --h: 275; } #me .me-tabs [data-tab="me-photos"] { --h: 180; } #me .me-tabs [data-tab="me-friends"] { --h: 335; }
   #me .me-tabs [data-tab="me-tree"] { --h: 125; } #me .me-tabs [data-tab="me-typing"] { --h: 355; } #me .me-tabs [data-tab="me-apps"] { --h: 285; }
 }
 
