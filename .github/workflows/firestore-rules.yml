@@ -21,10 +21,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - name: Тест правил в емуляторі
-        working-directory: .github/rules-test
         run: |
-          npm install --no-audit --no-fund
-          npx firebase emulators:exec --only firestore --project demo-coins "node coins.test.js"
+          npm install --prefix .github/rules-test --no-audit --no-fund
+          .github/rules-test/node_modules/.bin/firebase emulators:exec --only firestore --project demo-coins "node .github/rules-test/coins.test.js"
       - name: Публікація правил
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
