@@ -2580,3 +2580,20 @@ html.xmas .xhat { display: block; }
 /* Здати ДЗ: довге завдання прокручується всередині, поле відповіді й кнопка «Надіслати» завжди видно */
 #subTask { max-height: 32vh; overflow: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere; }
 #subForm textarea { max-height: 40vh; }
+
+/* Статистика: прогноз абонементів праворуч */
+.sp-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+.sp-main { min-width: 0; }
+.sp-side { position: sticky; top: 12px; background: var(--surf, #fff); border: 1px solid var(--line, #E3E7F0); border-radius: 16px; padding: 16px; }
+.sp-side h4 { margin: 0; font-size: 15px; }
+.sp-hint { margin: 4px 0 12px; font-size: 12px; color: var(--mute, #6B7280); }
+.sp-side ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 70vh; overflow: auto; }
+.sp-side li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: center; padding: 8px; border-radius: 12px; }
+.sp-side li > div { min-width: 0; }
+.sp-side li b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-side li small { display: block; font-size: 12px; color: var(--mute, #6B7280); }
+.sp-due { grid-column: 2; justify-self: start; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(79,107,255,.14); color: #5B74F0; }
+.sp-warn .sp-due { background: rgba(255,176,32,.18); color: #C27F00; }
+.sp-bad { background: rgba(240,68,56,.09); }
+.sp-bad .sp-due { background: rgba(240,68,56,.16); color: #E5484D; }
+@media (max-width: 1100px) { .sp-wrap { grid-template-columns: 1fr; } .sp-side { position: static; } .sp-side ol { max-height: none; } }

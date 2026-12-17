@@ -376,6 +376,22 @@ function myLessons(days, name = me.name) {
   }
   return out;
 }
+// Майбутні заняття за розкладом (з переносами, скасуваннями й заморозкою) для всіх одразу: ім'я → [{dt,h,t}]
+function futureLessons(days = 91) {
+  const out = {}, now = Date.now(), start = tzParts(BASE_TZ, now).date;
+  for (let i = 0; i < days; i++) {
+    const dt = addDays(start, i), s = slotsOn(dt);
+    for (const h of Object.keys(s).map(Number).sort((a, b) => a - b)) {
+      const x = s[h];
+      if (!x.student || x.cancelled || x.frozen || x.kind === 'trial' || x.kind === 'busy') continue;
+      const t = instant(dt, h * 60, BASE_TZ);
+      if (t > now) (out[x.student] ||= []).push({ dt, h, t });
+    }
+  }
+  return out;
+}
+// Прогноз абонемента: last — останнє оплачене заняття, due — перше неоплачене (до нього треба оплатити)
+const payForecast = (r, list = []) => ({ last: r > 0 ? list[r - 1] || null : null, due: list[Math.max(0, r)] || null });
 const whenText = t => { const v = tzParts(tz, t); return `${DAYS[dayIdx(parseIso(v.date))]}, ${longDate(v.date)} · ${hm(v.min)}`; };
 const kyivNote = h => tz === BASE_TZ ? '' : `за Києвом ${pad(h)}:00`;
 const relDay = d => {
@@ -1008,7 +1024,7 @@ function renderTeacher() {
   const rem = n => remaining(students[n]?.paid, recs[n] || []);
   renderMarks(rem);
   if (!$('#tab-students').hidden) renderStudents(recs, rem); // найважча вкладка — лише коли відкрита (showTab сам викликає render)
-  renderStats();
+  renderStats(rem);
   renderRequests();
   renderContestAdmin();
   renderChats();
@@ -1244,7 +1260,17 @@ function monthStats(m) {
 const monthName = m => new Date(m + '-15T12:00').toLocaleDateString('uk', { month: 'long', year: 'numeric' });
 const shiftMonth = (m, n) => { const d = new Date(m + '-15T12:00'); d.setMonth(d.getMonth() + n); return iso(d).slice(0, 7); };
 
-function renderStats() {
+function spSide(rem) {
+  const fl = futureLessons(), rows = allNames().filter(n => !isTest(n) && !isPaused(n) && (students[n]?.paid || 0) > 0)
+    .map(n => { const r = rem(n), f = payForecast(r, fl[n]); return { n, r, ...f, key: r <= 0 ? '0' : f.due ? f.due.dt : f.last ? f.last.dt : '9' }; })
+    .sort((a, b) => a.key.localeCompare(b.key) || a.r - b.r);
+  if (!rows.length) return '';
+  const d = x => { const p = parseIso(x.dt); return `${p.getDate()} ${p.toLocaleDateString('uk', { month: 'short' }).replace('.', '')}`; };
+  return `<aside class="sp-side"><h4>📅 Коли закінчиться абонемент</h4><p class="sp-hint">За поточним розкладом, з переносами й заморозками</p><ol>${rows.map(x => `<li class="${x.r <= 0 ? 'sp-bad' : x.r <= 2 ? 'sp-warn' : ''}">
+    ${faceOf(x.n)}<div><b>${esc(x.n)}</b><small>${x.r <= 0 ? `оплачені заняття закінчились${x.due ? ` · наступне ${d(x.due)}` : ''}` : `залишилось ${x.r} · останнє ${x.last ? d(x.last) : 'поза 3 міс.'}`}</small></div>
+    <span class="sp-due">${x.r <= 0 ? 'оплата зараз' : x.due ? `оплата до ${d(x.due)}` : '—'}</span></li>`).join('')}</ol></aside>`;
+}
+function renderStats(rem = (r => n => remaining(students[n]?.paid, r[n] || []))(recordsBy())) {
   $('#monthLabel').textContent = monthName(statMonth);
   const s = monthStats(statMonth);
   const months = Array.from({ length: 6 }, (_, i) => shiftMonth(statMonth, i - 5));
@@ -1269,7 +1295,7 @@ function renderStats() {
       <div class="pz-who"><b>${esc(x.student)}</b><span class="pz-pk">${x.lessons > 0 ? '+' : ''}${x.lessons || 0} ${plural(Math.abs(x.lessons || 0), 'урок', 'уроки', 'уроків')}</span>${x.disc != null ? `<span class="pz-disc">−${x.disc}%</span>` : ''}</div>
       <button class="pz-sum" data-payfix="${esc(x.id)}" title="Виправити суму">${money(x.amount || 0)}<i>✏️</i></button></li>`; }).join('')}</ul>
   </section>`;
-  $('#statsBody').innerHTML = `
+  $('#statsBody').innerHTML = `<div class="sp-wrap"><div class="sp-main">
     <div class="st-top">
       <div class="hero-num"><small>Дохід за місяць</small><strong>${money(s.income)}</strong>
         <small>оплати, внесені цього місяця</small></div>
@@ -1297,7 +1323,8 @@ function renderStats() {
       <tbody>${rows.slice().reverse().map(r => `<tr${r.m === statMonth ? ' class="cur"' : ''}><td>${monthName(r.m)}</td><td>${money(r.income)}</td><td>${r.held}</td><td>${r.makeup}</td><td>${r.extra}</td><td>${r.absent}</td><td>${r.byMe + r.byStudent}</td><td>${r.rate ? '★ ' + r.rate.toFixed(1) : '—'}</td></tr>`).join('')}</tbody>
     </table></div>
     ${reviewsHtml()}
-    ${absentTop.length ? `<h4 class="sep">Найчастіше пропускають (3 міс.)</h4><p>${absentTop.map(([n, c]) => `<b>${esc(n)}</b> — ${c}`).join(' · ')}</p>` : ''}`;
+    ${absentTop.length ? `<h4 class="sep">Найчастіше пропускають (3 міс.)</h4><p>${absentTop.map(([n, c]) => `<b>${esc(n)}</b> — ${c}`).join(' · ')}</p>` : ''}
+    </div>${spSide(rem)}</div>`;
 }
 
 // Код запрошення дитини (refCode(token)) чи батьків (refCode(ptok)) → хто запросив
@@ -4871,10 +4898,11 @@ function renderParent() {
 function pHome(p) {
   const r = p.remaining ?? 0, next = myLessons(28, p.child).find(x => !x.cancelled), m = monthKey();
   const mon = (p.history || []).filter(x => x.date.startsWith(m)), last = (p.notes || [])[0], nt = next && pTime(next.t);
-  const low = (p.paid || 0) > 0 && r <= 2;
+  const low = (p.paid || 0) > 0 && r <= 3, fc = low ? payForecast(r, myLessons(91, p.child).filter(x => !x.cancelled && x.kind !== 'trial' && x.t > Date.now()).map(x => ({ dt: x.dt, t: x.t }))) : {};
+  const fcDay = x => { const v = tzParts(tz, x.t); return `${longDate(v.date)} (${DAYS[dayIdx(parseIso(v.date))].toLowerCase()})`; };
   const fz = p.freeze && tzParts(BASE_TZ, Date.now()).date < p.freeze.to ? p.freeze : null;
   return `${fz ? `<div class="pc-alert"><b>❄️ Абонемент заморожено до ${longDate(fz.to)}.</b> Заняття відновляться за постійним розкладом, уроки за цей час не списуються.</div>` : ''}${low ? `<div class="pc-alert"><b>${r > 0 ? `В абонементі залишилось ${r} ${lessonsWord(r)}.` : 'Оплачені заняття закінчились.'}</b>
-      Щоб навчання йшло без перерви, поповніть абонемент: ${PACKS.filter(x => x.n > 1).map(x => `${x.n} занять — ${money(x.sum)}`).join(', ')}.
+      ${fc.last ? `Останнє оплачене заняття — <b>${fcDay(fc.last)}</b>. ` : ''}${fc.due ? `Поповніть абонемент до <b>${fcDay(fc.due)}</b>, щоб навчання йшло без перерви: ` : 'Щоб навчання йшло без перерви, поповніть абонемент: '}${PACKS.filter(x => x.n > 1).map(x => `${x.n} занять — ${money(x.sum)}`).join(', ')}.
       <button class="link" data-ptab="chat">Написати викладачу</button></div>` : ''}
     <div class="pc-top">
       <div class="pc-card pc-next"><p class="pc-lbl">Наступне заняття</p>
