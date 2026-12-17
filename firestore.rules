@@ -21,6 +21,11 @@ service cloud.firestore {
       allow write: if isTeacher();
     }
     // Особиста сторінка учня: прочитати можна лише знаючи код, переглянути список не можна
+    // 🏆 Рейтинг: збирає панель викладача (ім'я, персонаж, числа), читає будь-хто з кабінетом
+    match /board/{id} {
+      allow get: if true;
+      allow write: if isTeacher();
+    }
     match /public/{token} {
       allow get: if true;
       allow list, write: if isTeacher();
@@ -361,10 +366,11 @@ service cloud.firestore {
       match /avatar/{id} {
         allow read: if true;
         allow write: if id == 'me' && exists(/databases/$(db)/documents/public/$(token))
-          && request.resource.data.keys().hasOnly(['kind', 'color', 'head', 'face', 'back', 'skin', 'neck', 'hand'])
+          && request.resource.data.keys().hasOnly(['kind', 'color', 'head', 'face', 'back', 'skin', 'neck', 'hand', 'lbOff'])
           && request.resource.data.get('skin', '') is string && request.resource.data.get('skin', '').size() <= 20
           && request.resource.data.get('neck', '') is string && request.resource.data.get('neck', '').size() <= 20
           && request.resource.data.get('hand', '') is string && request.resource.data.get('hand', '').size() <= 20
+          && request.resource.data.get('lbOff', false) is bool
           && request.resource.data.kind is string && request.resource.data.kind.size() <= 20
           && request.resource.data.color is string && request.resource.data.color.size() <= 20
           && request.resource.data.head is string && request.resource.data.head.size() <= 20

@@ -744,6 +744,7 @@ function renderMe() {
   renderMeReport();
   renderAvatarTab(g);
   renderFriends();
+  renderBoard();
   renderContestMe();
   renderTree(g);
   renderRate();
@@ -1568,11 +1569,12 @@ function openProfile(n) {
         <h4>Роботи</h4>${works.length ? `<ul class="pf-l">${works.slice(0, 5).map(w => `<li>${WORK[w.type]?.[0] || '🛠'} ${esc(w.topic || '')} · ${w.sub ? (w.sub.score != null ? `${w.sub.score} з ${w.max || 12}` : ST_LABEL[w.sub.status]) : 'не здано'}</li>`).join('')}</ul>${avg != null ? `<p class="pf-mute">Середній результат ${Math.round(avg * 100)}%</p>` : ''}` : '<p class="pf-mute">Робіт ще не задавали</p>'}</section>
     </div>
     <footer class="pf-ft"><p class="pf-pay"><b>Оплати</b> ${pays.length ? `Усього ${money(pays.reduce((a, p) => a + (p.amount || 0), 0))} · остання ${shortDate(pays[0].date)} (${money(pays[0].amount || 0)}) · уроку в середньому ${money(Math.round(pplOf(n)))}` : 'Оплат ще не було'}</p>
-    <div class="pf-act"><button type="button" class="ghost link-btn" data-pfa="rem">📋 Нагадування про оплату</button><button type="button" class="ghost link-btn" data-pfa="rep">📊 Звіт батькам</button><button type="button" class="ghost link-btn" data-pfa="med">🏅 Медаль</button><button type="button" class="ghost link-btn" data-pfa="cert">🎓 Сертифікат</button></div></footer>
+    <div class="pf-act"><button type="button" class="ghost link-btn" data-pfa="rem">📋 Нагадування про оплату</button><button type="button" class="ghost link-btn" data-pfa="rep">📊 Звіт батькам</button><button type="button" class="ghost link-btn" data-pfa="med">🏅 Медаль</button><button type="button" class="ghost link-btn" data-pfa="cert">🎓 Сертифікат</button><button type="button" class="ghost link-btn" data-pfa="lb">${st.lbHide ? '🏆 Показати в рейтингу' : '🙈 Сховати з рейтингу'}</button></div></footer>
   </form>`;
   dlg.onclick = e => { const a = e.target.closest('[data-pfa]')?.dataset.pfa; if (!a) return;
     if (a === 'rem') return copyText(msgRemind(n), 'Нагадування скопійовано — встав у месенджер');
     if (a === 'rep') return copyText(msgReport(n), 'Звіт скопійовано — встав у месенджер');
+    if (a === 'lb') return run(F.setDoc(F.doc(db, 'students', n), { lbHide: st.lbHide ? F.deleteField() : true }, { merge: true }).then(() => { toast(st.lbHide ? 'Учня знову видно в рейтингу' : 'Учня сховано з рейтингу'); dlg.close(); }));
     dlg.close(); if (a === 'med') openAwards(n); if (a === 'cert') openCertIssue(n); };
   if (!dlg.open) dlg.showModal();
 }
@@ -1773,6 +1775,7 @@ function syncPublic(recs, rem) {
     run(F.setDoc(F.doc(db, 'public', st.token), data));
   }
   syncParents(recs, rem);
+  syncBoard(recs);
 }
 // Кабінет батьків є в кожного учня, крім групи «Дорослі»: код створюється сам (і новим, і тим, хто вже займається)
 function syncParents(recs, rem) {
@@ -2982,6 +2985,99 @@ $('#meAvatar').onclick = e => {
 };
 // порожні «Шия» й «В руці» не пишемо — менше полів у документі
 const avSave = () => { const d = { ...meAvatar }; ['neck', 'hand'].forEach(k => d[k] === 'none' && delete d[k]); return run(F.setDoc(F.doc(db, 'public', token, 'avatar', 'me'), d)); };
+
+// ---------- 🏆 Рейтинг: викладач збирає board/main, учні його читають ----------
+// Чесно для новачків: «Змагання місяця» — усі з нуля 1-го числа (base — XP на старт місяця), «Ліга новачків» — до 90 днів від першого уроку.
+// У документі лише ім'я (без прізвища), персонаж і числа; ідентифікатор — refCode (він і так публічний у посиланнях-запрошеннях), не токен.
+let board = null, boardReady = false;
+const LB_NEW_DAYS = 90;
+function syncBoard(recs) {
+  if (!boardReady) return;
+  const mon = monthKey(), keep = board?.base?.m === mon, old = keep ? board.base.xp || {} : {}, base = {}, list = [];
+  const today = parseIso(tzParts(BASE_TZ, Date.now()).date);
+  const rows = Object.entries(students).filter(([, st]) => st.token && !st.test && !st.archived && !st.lbHide && !avatars[st.token]?.lbOff); // lbOff — учень сам прибрав себе
+  const first = n => n.trim().split(/\s+/)[0], dup = {};
+  rows.forEach(([n]) => dup[first(n)] = (dup[first(n)] || 0) + 1);
+  for (const [n, st] of rows) {
+    const r = recs[n] || [], t = attTotals(r);
+    if (!t.p) continue; // ще не було жодного уроку
+    const g = growthOf(n, recs), id = refCode(st.token), w = n.trim().split(/\s+/);
+    // старт місяця: XP мінус уроки цього місяця (для того, кого ще не було в списку, чи першого запуску)
+    base[id] = id in old ? old[id] : Math.max(0, g.xp - XP.lesson * (t.m[mon] || 0));
+    const av = avatars[st.token];
+    list.push({ id, n: dup[w[0]] > 1 && w[1] ? `${w[0]} ${w[1][0]}.` : w[0], av: av ? Object.fromEntries(Object.keys(AV_DEFAULT).map(k => [k, av[k] || AV_DEFAULT[k]])) : null,
+      lvl: g.lvl, xp: g.xp, mx: Math.max(0, g.xp - base[id]), st: progress(r).streak, md: g.medals.length, nw: (today - parseIso(t.first)) / 864e5 <= LB_NEW_DAYS ? 1 : 0 });
+  }
+  const data = { list, base: { m: mon, xp: base } }, json = JSON.stringify(data);
+  if (synced.board === json) return;
+  synced.board = json;
+  run(F.setDoc(F.doc(db, 'board', 'main'), data));
+}
+const LB_TABS = [['month', '🗓️', 'Змагання місяця'], ['new', '🌱', 'Ліга новачків'], ['all', '⭐', 'Загальний'], ['fire', '🔥', 'Вогник']];
+const LB_KEY = { month: 'mx', new: 'xp', all: 'xp', fire: 'st' };
+let lbTab = 'month';
+// місця за вкладкою (однакові бали — однакове місце)
+function lbRank(list, tab) {
+  const k = LB_KEY[tab], rows = list.filter(x => tab !== 'new' || x.nw).sort((a, b) => b[k] - a[k] || b.xp - a.xp);
+  rows.forEach((x, i) => x.place = i && rows[i - 1][k] === x[k] ? rows[i - 1].place : i + 1);
+  return rows;
+}
+console.assert(lbRank([{ mx: 5, xp: 1 }, { mx: 9, xp: 1 }, { mx: 5, xp: 1 }], 'month').map(x => x.place).join() === '1,2,2', 'lbRank');
+const lbPts = (x, tab) => tab === 'fire' ? `${x.st} ${plural(x.st, 'урок', 'уроки', 'уроків')}` : `${x[LB_KEY[tab]].toLocaleString('uk')} XP`;
+function renderBoard() {
+  const box = $('#meBoard');
+  if (!box || $('#tab-me-board').hidden) return;
+  const off = !!meAv().lbOff, myId = token ? refCode(token) : '', list = (board?.list || []).filter(x => !off || x.id !== myId).map(x => ({ ...x })), tab = lbTab; // своє «прибрати» видно одразу, решті — після синхронізації викладача
+  const rows = lbRank(list, tab), meRow = rows.find(x => x.id === myId), meAny = list.find(x => x.id === myId);
+  const days = (() => { const t = tzParts(BASE_TZ, Date.now()).date, d = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate(); return d - +t.slice(8, 10) + 1; })();
+  const face = (x, px) => avatarSvg(x.av || AV_DEFAULT, x.lvl, px);
+  const note = { month: `Щомісяця всі стартують з нуля — і новачок, і десятий рівень. До фіналу ${days} ${plural(days, 'день', 'дні', 'днів')}.`,
+    new: `Для тих, хто з нами до ${LB_NEW_DAYS} днів. Тут змагаються лише новачки.`, all: 'Увесь досвід за весь час навчання.', fire: 'Скільки уроків поспіль без пропусків.' }[tab];
+  const pod = [rows[1], rows[0], rows[2]].map((x, i) => x ? `<div class="rt-pod p${[2, 1, 3][i]}${x.id === myId ? ' rt-mine' : ''}">
+      <div class="rt-pav">${[2, 1, 3][i] === 1 ? '<span class="rt-crown">👑</span>' : ''}${face(x, 96)}</div>
+      <p class="rt-pn"><b>${esc(x.n)}${x.id === myId ? ' (ти)' : ''}</b><small>${lbPts(x, tab)}</small></p>
+      <div class="rt-ped"><span>${x.place}</span></div></div>` : '<div class="rt-pod empty"></div>').join('');
+  let mine = '';
+  if (off) mine = `<div class="rt-me"><h4>🙈 Тебе немає в рейтингу</h4><p>Ти прибрав(ла) себе з рейтингу. Інші учні тебе не бачать.</p><button type="button" class="rt-off" data-rtoff="0">🏆 Повернутися в рейтинг</button></div>`;
+  else if (meRow) {
+    const k = LB_KEY[tab], third = rows[Math.min(2, rows.length - 1)], gap = meRow.place > 3 ? third[k] - meRow[k] + 1 : 0, top = rows[0][k] || 1;
+    mine = `<div class="rt-me"><h4>👑 Твій рейтинг</h4><div class="rt-mev">${face(meRow, 84)}<div><b>#${meRow.place}</b><span>${lbPts(meRow, tab)}</span></div></div>
+      <div class="rt-bar"><i style="width:${Math.min(100, meRow[k] / top * 100)}%"></i></div>
+      <p>${meRow.place === 1 ? 'Ти лідер! Тримай темп 🚀' : meRow.place <= 3 ? 'Ти в трійці лідерів! 🎉' : `До топ-3 залишилось <b>${gap.toLocaleString('uk')}</b> ${tab === 'fire' ? plural(gap, 'урок', 'уроки', 'уроків') : 'XP'}`}</p><button type="button" class="rt-off" data-rtoff="1">🙈 Прибрати мене з рейтингу</button></div>`;
+  } else if (meAny && tab === 'new') mine = `<div class="rt-me"><h4>🌱 Ліга новачків</h4><p>Ти вже досвідчений учень — твоя арена «Змагання місяця», там усі з нуля 1-го числа.</p></div>`;
+  else if (!meAny) mine = `<div class="rt-me"><h4>👑 Твій рейтинг</h4><p>Тебе ще немає в рейтингу — ти з'явишся після першого уроку.</p></div>`;
+  const best = (k, f = () => true) => list.filter(f).sort((a, b) => b[k] - a[k])[0];
+  const heroes = [['🚀', 'Ривок місяця', best('mx'), x => `${x.mx} XP за місяць`], ['🔥', 'Найдовша серія', best('st'), x => `${x.st} ${plural(x.st, 'урок', 'уроки', 'уроків')} поспіль`],
+    ['🏅', 'Колекціонер медалей', best('md'), x => `${x.md} ${plural(x.md, 'медаль', 'медалі', 'медалей')}`], ['🌱', 'Найкращий новачок', best('xp', x => x.nw), x => `рівень ${x.lvl}`]]
+    .filter(h => h[2] && h[2][{ '🚀': 'mx', '🔥': 'st', '🏅': 'md', '🌱': 'xp' }[h[0]]] > 0);
+  const html = `<div class="rt">
+    <header class="rt-hd"><span class="rt-cup">🏆</span><div><h3>Рейтинг учнів</h3><p>Найактивніші учні Balan Study</p></div></header>
+    <div class="rt-tabs" role="tablist">${LB_TABS.map(([id, ic, t]) => `<button type="button" role="tab" aria-selected="${tab === id}" class="${tab === id ? 'on' : ''}" data-rttab="${id}"><i>${ic}</i>${t}</button>`).join('')}</div>
+    <p class="rt-note">${note}</p>
+    ${!board ? '<p class="rt-empty">Рейтинг завантажується…</p>' : !rows.length ? `<p class="rt-empty">${tab === 'new' ? 'Зараз новачків немає' : 'Поки що тут порожньо'}</p>` : `
+    <div class="rt-grid"><div class="rt-main">
+      <div class="rt-podium">${pod}</div>
+      <table class="rt-tbl"><thead><tr><th>Місце</th><th>Учень</th><th>${tab === 'fire' ? 'Серія' : 'Бали'}</th><th>Рівень</th><th class="rt-hf">🔥</th></tr></thead><tbody>
+      ${rows.slice(0, 50).map(x => `<tr class="${x.id === myId ? 'rt-mine' : ''}"><td><span class="rt-pl p${x.place}">${x.place}</span></td>
+        <td><span class="rt-who">${face(x, 34)}<b>${x.id === myId ? 'Ти' : esc(x.n)}</b>${x.nw && tab !== 'new' ? '<em title="Новачок">🌱</em>' : ''}</span></td>
+        <td class="rt-pts">${lbPts(x, tab)}</td><td><span class="rt-lv">Lv. ${x.lvl}</span></td><td class="rt-hf">🔥 ${x.st}</td></tr>`).join('')}</tbody></table>
+    </div><aside class="rt-side">${mine}
+      ${heroes.length ? `<div class="rt-heroes"><h4>⭐ Герої</h4>${heroes.map(([e, t, x, f]) => `<div class="rt-hero"><span>${e}</span><div><b>${t}</b><small>${esc(x.n)} · ${f(x)}</small></div></div>`).join('')}</div>` : ''}
+    </aside></div>`}
+  </div>`;
+  if (box._html !== html) box.innerHTML = box._html = html;
+}
+$('#meBoard').onclick = e => {
+  const b = e.target.closest('[data-rttab]');
+  if (b) { lbTab = b.dataset.rttab; return renderBoard(); }
+  const o = e.target.closest('[data-rtoff]');
+  if (!o || !token || !F) return;
+  if (o.dataset.rtoff === '1' && !confirm('Прибрати тебе з рейтингу? Інші учні не бачитимуть твоє ім’я і персонажа. Повернутися можна будь-коли.')) return;
+  const { lbOff, ...rest } = meAv();
+  meAvatar = o.dataset.rtoff === '1' ? { ...rest, lbOff: true } : rest;
+  render(); avSave();
+  toast(meAvatar.lbOff ? 'Тебе прибрано з рейтингу' : 'Ти знову в рейтингу 🏆');
+};
 
 // ---------- «Приведи друга»: посилання, доріжка з подарунками, друзі й виплати ----------
 const refUrl = () => location.origin + location.pathname + '?ref=' + refCode(token);
@@ -6447,6 +6543,7 @@ if (!configured) {
       mine('tree', m => { if (m.me) meTree = m.me; });
       if (token) F.onSnapshot(F.collection(db, 'reviews'), s => { reviewsPub = {}; s.forEach(d => reviewsPub[d.id] = d.data()); render(); }, () => {});
       mine('ratings', m => { meRatings = m; meRatingsReady = true; });
+      if (token) F.onSnapshot(F.doc(db, 'board', 'main'), d => { board = d.data() || { list: [] }; render(); }, () => {});
       // «я в мережі»: раз на хвилину, поки кабінет відкритий на екрані
       const beat = () => document.visibilityState === 'visible' && (token && me || parentId && parent)
         && F.setDoc(F.doc(db, ...(token ? ['public', token] : ['parents', parentId]), 'presence', 'me'), { at: F.serverTimestamp() }).catch(() => {});
@@ -6507,6 +6604,7 @@ if (!configured) {
               render();
             }, e => toast(e.message))),
             F.onSnapshot(F.collection(db, 'reviews'), s => { reviewsPub = {}; s.forEach(d => reviewsPub[d.id] = d.data()); render(); }, e => toast(e.message)),
+            F.onSnapshot(F.doc(db, 'board', 'main'), d => { board = d.data() || null; boardReady = true; render(); }, e => toast(e.message)),
             F.onSnapshot(F.collectionGroup(db, 'messages'), s => {
               msgs = {}; s.forEach(d => msgs[d.id] = { ...d.data({ serverTimestamps: 'estimate' }), token: (d.ref.parent.parent.parent.id === 'parents' ? 'g:' : '') + d.ref.parent.parent.id }); render();
             }, e => toast(e.message)),
