@@ -3052,7 +3052,8 @@ function renderBoard() {
       ${pl === 1 ? '<i class="rt-rays" aria-hidden="true"></i>' + ['s1', 's2', 's3', 's4', 's5'].map(c => `<i class="rt-spk ${c}" aria-hidden="true">✦</i>`).join('') : ''}
       ${pl === 1 ? '<i class="rt-spot" aria-hidden="true"></i>' : ''}
       <button type="button" class="rt-pav av-live" data-rtpet="${(x.av || AV_DEFAULT).kind}" aria-label="${esc(x.n)} — натисни, щоб озвався">${pl === 1 ? '<span class="rt-crown">👑</span>' : ''}${face(x, pl === 1 ? 150 : 118)}</button>
-      <div class="rt-ped"><i class="rt-lip"></i><p class="rt-pn"><b>${esc(x.n)}${x.id === myId ? ' (ти)' : ''}</b><small>${lbCnt(x, tab)}</small></p>${pl === 1 ? laurel + laurel.replace('class="rt-laur"', 'class="rt-laur r"') : ''}<span>${x.place}</span></div></div>` : '<div class="rt-pod empty"></div>'; }).join('');
+      <div class="rt-ped"><i class="rt-top"></i><div class="rt-ribbon"><b>${esc(x.n)}${x.id === myId ? ' (ти)' : ''}</b><small>${lbCnt(x, tab)}</small></div>
+        <div class="rt-mwrap">${pl === 1 ? laurel + laurel.replace('class="rt-laur"', 'class="rt-laur r"') : ''}${lbMedal(pl, x.place)}<i class="rt-gl a">✦</i><i class="rt-gl b">✦</i></div><i class="rt-trim"></i></div></div>` : '<div class="rt-pod empty"></div>'; }).join('');
   let mine = '';
   if (off) mine = `<div class="rt-me"><h4>🙈 Тебе немає в рейтингу</h4><p>Ти прибрав(ла) себе з рейтингу. Інші учні тебе не бачать.</p><button type="button" class="rt-off" data-rtoff="0">🏆 Повернутися в рейтинг</button></div>`;
   else if (meRow) {
@@ -3094,6 +3095,22 @@ function renderBoard() {
   // конфеті, якщо ти в трійці (раз на вкладку за відкриття сторінки)
   const k = tab + ':' + (meRow?.place || 0);
   if (meRow && meRow.place <= 3 && renderBoard.cheered !== k) { renderBoard.cheered = k; setTimeout(() => burst(box.querySelector('.rt'), ['🎉', '⭐', '👑', '✨']), 900); }
+}
+// блискуча медаль п'єдесталу: зубчастий край, метал, стрічки кольору теми, відблиск (SMIL)
+const LB_METAL = { 1: ['#FFF6C8', '#F7C948', '#C98A12', '#7A4E00'], 2: ['#FFFFFF', '#DCE4EF', '#8E9BB3', '#3F4A63'], 3: ['#FFE4C8', '#E3A36C', '#A85E2E', '#55280F'] };
+function lbMedal(pl, num) {
+  const M = LB_METAL[pl], id = 'rtm' + pl;
+  const edge = 'M' + Array.from({ length: 36 }, (_, i) => { const t = Math.PI * 2 * i / 36, r = i % 2 ? 38 : 42; return `${(50 + r * Math.cos(t)).toFixed(1)} ${(78 + r * Math.sin(t)).toFixed(1)}`; }).join('L') + 'Z';
+  return `<svg class="rt-medal" viewBox="0 0 100 124" aria-hidden="true"><defs>
+    <radialGradient id="${id}g" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="${M[0]}"/><stop offset=".45" stop-color="${M[1]}"/><stop offset=".8" stop-color="${M[2]}"/><stop offset="1" stop-color="${M[3]}"/></radialGradient>
+    <linearGradient id="${id}s" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <clipPath id="${id}c"><circle cx="50" cy="78" r="36"/></clipPath></defs>
+    <path d="M28 0h17l15 44H43Z" style="fill:var(--rt2)"/><path d="M55 0h17L57 44H40Z" style="fill:var(--rt1)"/><path d="M28 0h17l15 44H43Z" fill="#000" opacity=".18"/>
+    <path d="${edge}" fill="${M[2]}"/><circle cx="50" cy="78" r="36" fill="url(#${id}g)" stroke="${M[3]}" stroke-width="1.2"/>
+    <circle cx="50" cy="79" r="27" fill="none" stroke="${M[3]}" stroke-width="1.4" opacity=".35"/><circle cx="50" cy="78" r="27" fill="none" stroke="${M[0]}" stroke-width="1.6" opacity=".8"/>
+    <text x="50" y="92" text-anchor="middle" font-size="38" font-weight="900" font-family="Onest, system-ui, sans-serif" fill="${M[0]}" opacity=".9">${num}</text>
+    <text x="50" y="90.5" text-anchor="middle" font-size="38" font-weight="900" font-family="Onest, system-ui, sans-serif" fill="${M[3]}">${num}</text>
+    <g clip-path="url(#${id}c)"><rect x="-40" y="30" width="20" height="100" fill="url(#${id}s)" transform="skewX(-18)"><animate attributeName="x" values="-40;150;150" keyTimes="0;.45;1" dur="3.4s" begin="${pl * .7}s" repeatCount="indefinite"/></rect></g></svg>`;
 }
 // кінець місяця за Києвом (мс) і живий таймер «до фіналу»
 const lbEnd = () => { const t = tzParts(BASE_TZ, Date.now()).date, y = +t.slice(0, 4), m = +t.slice(5, 7); return instant(`${m === 12 ? y + 1 : y}-${pad(m === 12 ? 1 : m + 1)}-01`, 0, BASE_TZ); };
