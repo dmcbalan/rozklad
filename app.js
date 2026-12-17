@@ -461,6 +461,7 @@ function renderWorkday(rem, recs) {
   const notes2 = [
     fresh.length ? `<button class="wd-n wd-n-hw" data-wdgo="hw"><b>📚 ${fresh.length} ${plural(fresh.length, 'робота чекає', 'роботи чекають', 'робіт чекають')} перевірки</b><small>найдовше — ${wdDur(now - oldest)}</small></button>` : '',
     ...soonB.map(x => `<div class="wd-n wd-n-bd"><b>🎂 ${esc(x.n)}${x.in === 0 ? ' — сьогодні день народження' : ` — день народження ${x.in === 1 ? 'завтра' : `через ${x.in} дн.`}`}</b><small>${wdBday(x.b)}</small></div>`),
+    ...allNames().filter(certDue).map(n => `<button class="wd-n wd-n-cert" data-wdcert="${esc(n)}"><b>🎓 ${esc(n)} склав(ла) екзамен</b><small>Видати сертифікат курсу${students[n].course ? ` «${esc(students[n].course)}»` : ''} →</small></button>`),
     ...risks.map(x => `<div class="wd-n wd-n-risk"><b>⚠️ ${esc(x.n)}</b><small>${x.why}</small></div>`),
     off.length ? `<div class="wd-n wd-n-off"><b>🏖 Вихідні: скасовано ${off.length} ${plural(off.length, 'заняття', 'заняття', 'занять')}</b><small>до ${shortDate(off.reduce((a, c) => c.date > a ? c.date : a, today))}</small></div>` : ''
   ].filter(Boolean);
@@ -1646,6 +1647,7 @@ function syncPublic(recs, rem) {
       history: (recs[n] || []).slice(0, 30).map(x => ({ id: x.id, date: x.date, hour: x.hour ?? null, status: x.status, kind: x.kind || 'regular' })),
       notes: notesOf(n).slice(0, 20).map(x => ({ date: x.date, topic: x.topic || '', homework: x.homework || '' })),
       streak: pr.streak, present: pr.present, best: pr.best, yr: yearSum(recs[n] || []), tot: attTotals(recs[n] || []), badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', pubWorks: st.pubWorks || [], refPaid: st.refPaid || 0, aud: st.aud || '', course: st.course || '', freeze: st.freeze || null, test: !!st.test, map: st.map || null,
+      xpc: Math.floor(growthOf(n, recs).xp / 5) + (st.test ? 100000 : 0), // Balan Coins за досвід (1 за 5 XP) — рахує викладач, правила гаманця їм довіряють
       works: Object.entries(st.works || {}).sort((a, b) => b[1].date.localeCompare(a[1].date)).map(([id, w]) => ({ id, ...w })), reports: Object.keys(st.reports || {}).sort().slice(-3) };
     const json = JSON.stringify(data);
     if (synced[st.token] === json) continue;
@@ -2203,6 +2205,7 @@ $('#wd').onclick = e => {
   if (t.closest('[data-wdnote]')) return openNote(t.closest('[data-wdnote]').dataset.wdnote, tzParts(BASE_TZ, Date.now()).date);
   if (t.closest('[data-wdfloat]')) return wdFloat();
   if (t.closest('[data-wdoff]')) return openDayOff();
+  if (t.closest('[data-wdcert]')) return openCertIssue(t.closest('[data-wdcert]').dataset.wdcert);
   if (t.closest('[data-wdgo]')) return setView('tab:' + t.closest('[data-wdgo]').dataset.wdgo);
 };
 $('#marks').onclick = e => {
@@ -4693,8 +4696,16 @@ $('#subsList').onsubmit = e => {
     const what = wk ? WORK[wk[0]][1] : 'ДЗ', xp = wk ? XP[WORK[wk[0]][2]] : XP.hw;
     notifyStudent(n, 'review', st === 'ok' ? `${wk ? { p: 'Практичну роботу', e: 'Екзаменаційну роботу' }[wk[0]] : 'ДЗ'} зараховано ✅ +${xp} XP${sc ? ` · оцінка ${sc}` : ''}${comment ? ` · ${comment}` : ''}` : `${what}: треба доопрацювати ↩${comment ? `: ${comment}` : ''}`);
     toast(`${n}: ${ST_LABEL[st].toLowerCase()}`);
+    // 👾 екзамен зараховано = бос переможений: одразу пропонуємо сертифікат курсу
+    if (st === 'ok' && wk?.[0] === 'e' && certDue(n)) setTimeout(() => { if (confirm(`👾 ${n} переміг(ла) фінального боса!\nВидати сертифікат курсу «${students[n].course || 'без курсу'}»?`)) openCertIssue(n); }, 400);
   }));
 };
+// Екзамен зараховано, а сертифіката за поточний курс ще немає
+function certDue(n) {
+  const st = students[n] || {}, tok = st.token;
+  if (!tok || (st.certs || []).some(c => c.course === (st.course || ''))) return false;
+  return Object.values(subs).some(x => x.token === tok && x.status === 'ok' && isWork(x.hw) && x.hw[0] === 'e');
+}
 $('#subsList').onclick = e => {
   const b = e.target.closest('[data-file]');
   if (!b) return;
@@ -6026,6 +6037,9 @@ if (!configured) {
       mine('notifs', m => meNotifs = m);
       mine('avatar', m => meAvatar = m.me || {});
       mine('shop', m => { if (typeof meShop !== 'undefined') meShop = m.me || {}; });
+      // захищений гаманець: якщо правила дозволяють читати — працюємо через нього (kSrv), інакше kids.js лишається в локальному режимі
+      mine('wallet', m => { if (typeof meWallet !== 'undefined') meWallet = m.me || null; });
+      mine('claims', m => { if (typeof meClaims !== 'undefined') { meClaims = m; kSrv = true; } });
       mine('apps', m => { meApps = m; meAppsReady = true; });
       mine('tree', m => { if (m.me) meTree = m.me; });
       if (token) F.onSnapshot(F.collection(db, 'reviews'), s => { reviewsPub = {}; s.forEach(d => reviewsPub[d.id] = d.data()); render(); }, () => {});

@@ -33,11 +33,13 @@ const kCurUrl = c => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="
 const kCurImg = c => c[4] ? `<svg viewBox="0 0 32 32" aria-hidden="true">${c[4]}</svg>` : '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 2v24l6-6 4 9 4-2-4-9h9z" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 
 // ---------- Сховище: shop/me + локальна копія ----------
-let meShop = {};
+let meShop = {}, meWallet = null, meClaims = {}, kSrv = false, kBusy = false;
 const kLocKey = () => 'rozklad-shop-' + token;
 function kShop() {
   let l = {}; try { l = JSON.parse(localStorage.getItem(kLocKey())) || {}; } catch {}
   const r = meShop || {};
+  if (kSrv) return { bought: meWallet?.bought || [], claimed: Object.fromEntries(Object.entries(meClaims).map(([k, v]) => [k, v.n || 0])),
+    cursor: r.cursor ?? l.cursor ?? '', pins: r.pins || l.pins || [], home: r.home || l.home || [] };
   return { bought: [...new Set([...(l.bought || []), ...(r.bought || [])])], claimed: { ...l.claimed, ...r.claimed },
     cursor: r.cursor ?? l.cursor ?? '', pins: r.pins || l.pins || [], home: r.home || l.home || [] };
 }
@@ -45,16 +47,26 @@ function kSave(patch) {
   const s = { ...kShop(), ...patch };
   try { localStorage.setItem(kLocKey(), JSON.stringify(s)); } catch {}
   meShop = s;
-  if (token && F && db) F.setDoc(F.doc(db, 'public', token, 'shop', 'me'), s).catch(() => {}); // правила ще не опубліковані — лишається локально
+  const { bought, claimed, ...view } = s; // у захищеному режимі покупки й нагороди живуть у wallet/claims, тут лише вигляд
+  if (token && F && db) F.setDoc(F.doc(db, 'public', token, 'shop', 'me'), kSrv ? view : s).catch(() => {}); // правила ще не опубліковані — лишається локально
   render();
 }
 const kSum = o => Object.values(o || {}).reduce((a, v) => a + (+v || 0), 0);
-const kCoins = (g = myGrowth(), s = kShop()) => (me?.test ? 100000 : 0) + Math.floor((g.xp - (me?.test ? TEST_XP : 0)) / K_COIN_XP) + kSum(s.claimed) - s.bought.reduce((a, id) => a + (K_CURSORS.find(c => c[0] === id)?.[2] || 0), 0);
+const kCoins = (g = myGrowth(), s = kShop()) => kSrv
+  ? (me?.xpc ?? Math.floor((g.xp - (me?.test ? TEST_XP : 0)) / K_COIN_XP) + (me?.test ? 100000 : 0)) + (meWallet?.earned || 0) - (meWallet?.spent || 0)
+  : (me?.test ? 100000 : 0) + Math.floor((g.xp - (me?.test ? TEST_XP : 0)) / K_COIN_XP) + kSum(s.claimed) - s.bought.reduce((a, id) => a + (K_CURSORS.find(c => c[0] === id)?.[2] || 0), 0);
 function kClaim(id, n) {
   const s = kShop();
-  if (s.claimed[id]) return;
-  kSave({ claimed: { ...s.claimed, [id]: n } });
-  kFx(`+${n} 🪙`);
+  if (s.claimed[id] || kBusy) return;
+  if (!kSrv) { kSave({ claimed: { ...s.claimed, [id]: n } }); return kFx(`+${n} 🪙`); }
+  // захищено: документ нагороди + гаманець одним записом; правила перевіряють, що нагорода справжня
+  const w = meWallet || {}, bt = F.writeBatch(db);
+  bt.set(F.doc(db, 'public', token, 'claims', id), { n, created: F.serverTimestamp() });
+  bt.set(F.doc(db, 'public', token, 'wallet', 'me'), { earned: (w.earned || 0) + n, spent: w.spent || 0, bought: w.bought || [], last: id });
+  kBusy = true;
+  bt.commit().then(() => { meClaims = { ...meClaims, [id]: { n } }; meWallet = { earned: (w.earned || 0) + n, spent: w.spent || 0, bought: w.bought || [], last: id }; kFx(`+${n} 🪙`); })
+    .catch(() => toast('Нагороду поки не зараховано. Онови сторінку й спробуй ще раз'))
+    .finally(() => { kBusy = false; render(); });
 }
 function kFx(text) {
   const el = document.createElement('div');
@@ -198,8 +210,14 @@ function kCursorClick(id) {
   if (!c[2] || s.bought.includes(id)) return kSave({ cursor: id });
   if (kCoins() < c[2]) return toast(`Потрібно ще ${c[2] - kCoins()} 🪙. Виконуй місії й заробляй досвід`);
   if (!confirm(`Купити курсор «${c[1]}» за ${c[2]} 🪙?`)) return;
-  kSave({ bought: [...s.bought, id], cursor: id });
-  kFx('🖱️ Новий курсор');
+  if (!kSrv) { kSave({ bought: [...s.bought, id], cursor: id }); return kFx('🖱️ Новий курсор'); }
+  if (kBusy) return;
+  const w = meWallet || {}, nw = { earned: w.earned || 0, spent: (w.spent || 0) + c[2], bought: [...(w.bought || []), id], last: id };
+  kBusy = true;
+  F.setDoc(F.doc(db, 'public', token, 'wallet', 'me'), nw)
+    .then(() => { meWallet = nw; kSave({ cursor: id }); kFx('🖱️ Новий курсор'); })
+    .catch(() => toast('Покупка не пройшла. Можливо, монети ще не оновились — зайди пізніше'))
+    .finally(() => { kBusy = false; render(); });
 }
 
 // ---------- Карта навчання ----------
@@ -229,7 +247,7 @@ const kMapLessons = (m = me) => m.test ? Math.max(m.present || 0, 7 * K_LPW)
   : m.map ? m.map.w * K_LPW + Math.max(0, (m.present || 0) - (m.map.p || 0)) : m.present || 0;
 console.assert(kMapLessons({ present: 20 }) === 20 && kMapLessons({ present: 20, map: { w: 3, p: 18 } }) === 20 && kMapLessons({ present: 5, map: { w: 5, p: 5 } }) === 30, 'kMapLessons');
 function kMapHtml() {
-  const g = myGrowth(), present = kMapLessons(), worlds = kMapOf(me.course), s = kShop(), ck = (me.course || 'base').replace(/[^a-zA-Zа-яіїєґА-ЯІЇЄҐ0-9+]/g, '').slice(0, 12);
+  const g = myGrowth(), present = kMapLessons(), worlds = kMapOf(me.course), s = kShop();
   const works = (me.works || []).slice().sort((a, b) => a.date.localeCompare(b.date)), prac = works.filter(w => w.type !== 'e'), exam = works.filter(w => w.type === 'e').at(-1);
   const subOf = w => w && Object.values(meSubs).filter(x => x.hw === w.id).sort((a, b) => ms(b.created) - ms(a.created))[0];
   const cur = Math.min(Math.floor(present / K_LPW), worlds.length), stars = [];
@@ -237,7 +255,7 @@ function kMapHtml() {
     const done = present >= (i + 1) * K_LPW, now = i === cur, p = now ? (present - i * K_LPW) / K_LPW : done ? 1 : 0;
     const w = prac[i], sb = subOf(w), okW = sb?.status === 'ok', top = okW && (sb.score == null || +sb.score >= (w.max || 12) * .8);
     const st = [done, okW, top]; stars.push(st.filter(Boolean).length);
-    const chest = `map:${ck}:${i}`, got = s.claimed[chest];
+    const chest = `map:${i}`, got = s.claimed[chest];
     return `<li class="kmap-w ${done ? 'done' : now ? 'now' : 'lock'}" style="--i:${i}">
       <span class="kmap-ic">${done || now ? K_WORLD_IC[i] : '🔒'}</span>
       <div class="kmap-b"><small>Світ ${i + 1}</small><b>${esc(t)}</b>
@@ -248,7 +266,7 @@ function kMapHtml() {
         ${now ? `<span class="kmap-me">${avatarSvg(meAv(), g.lvl, 44)}</span>` : ''}
       </div></li>`;
   }).join('');
-  const bossDone = subOf(exam)?.status === 'ok', bossOpen = cur >= worlds.length, bk = `map:${ck}:boss`;
+  const bossDone = subOf(exam)?.status === 'ok', bossOpen = cur >= worlds.length, bk = 'map:boss';
   const total = stars.reduce((a, x) => a + x, 0);
   return `<div class="kmap"><header class="kmap-hd"><div><h3>🗺️ Карта навчання</h3><p>${me.course ? esc(me.course) : 'Твій курс'} · ${worlds.length} світів і фінальний бос</p></div><span class="k-coin">⭐ ${total} з ${worlds.length * 3}</span></header>
     <p class="ksh-hint">Кожні ${K_LPW} уроків — новий світ. Зірки: пройти світ, здати практичну, отримати 80% балів. Наприкінці — екзамен-бос.</p>
