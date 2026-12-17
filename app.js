@@ -3045,10 +3045,13 @@ function renderBoard() {
   const face = (x, px) => avatarSvg(x.av || AV_DEFAULT, x.lvl, px);
   const note = { month: `Щомісяця всі стартують з нуля — і новачок, і десятий рівень. До фіналу ${days} ${plural(days, 'день', 'дні', 'днів')}.`,
     new: `Для тих, хто з нами до ${LB_NEW_DAYS} днів. Тут змагаються лише новачки.`, all: 'Увесь досвід за весь час навчання.', fire: 'Скільки уроків поспіль без пропусків.' }[tab];
-  const pod = [rows[1], rows[0], rows[2]].map((x, i) => x ? `<div class="rt-pod p${[2, 1, 3][i]}${x.id === myId ? ' rt-mine' : ''}">
-      <div class="rt-pav">${[2, 1, 3][i] === 1 ? '<span class="rt-crown">👑</span>' : ''}${face(x, 96)}</div>
+  // лаврова гілка (дзеркальна пара) навколо «1»
+  const laurel = '<svg class="rt-laur" viewBox="0 0 40 80" aria-hidden="true"><path d="M30 76Q6 56 12 10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>' + [[13, 18, -40], [11, 30, -30], [12, 42, -20], [15, 54, -10], [21, 65, 5]].map(([x, y, r]) => `<ellipse cx="${x + 5}" cy="${y}" rx="7" ry="3.2" transform="rotate(${r} ${x} ${y})" fill="currentColor"/><ellipse cx="${x - 5}" cy="${y + 3}" rx="6" ry="2.8" transform="rotate(${r + 50} ${x} ${y})" fill="currentColor" opacity=".8"/>`).join('') + '</svg>';
+  const pod = [rows[1], rows[0], rows[2]].map((x, i) => { const pl = [2, 1, 3][i]; return x ? `<div class="rt-pod p${pl}${x.id === myId ? ' rt-mine' : ''}">
+      ${pl === 1 ? '<i class="rt-rays" aria-hidden="true"></i>' + ['s1', 's2', 's3', 's4', 's5'].map(c => `<i class="rt-spk ${c}" aria-hidden="true">✦</i>`).join('') : ''}
+      <div class="rt-pav">${pl === 1 ? '<span class="rt-crown">👑</span>' : ''}${face(x, 96)}</div>
       <p class="rt-pn"><b>${esc(x.n)}${x.id === myId ? ' (ти)' : ''}</b><small>${lbPts(x, tab)}</small></p>
-      <div class="rt-ped"><span>${x.place}</span></div></div>` : '<div class="rt-pod empty"></div>').join('');
+      <div class="rt-ped"><i class="rt-lip"></i>${pl === 1 ? laurel + laurel.replace('class="rt-laur"', 'class="rt-laur r"') : ''}<span>${x.place}</span></div></div>` : '<div class="rt-pod empty"></div>'; }).join('');
   let mine = '';
   if (off) mine = `<div class="rt-me"><h4>🙈 Тебе немає в рейтингу</h4><p>Ти прибрав(ла) себе з рейтингу. Інші учні тебе не бачать.</p><button type="button" class="rt-off" data-rtoff="0">🏆 Повернутися в рейтинг</button></div>`;
   else if (meRow) {
@@ -3070,7 +3073,7 @@ function renderBoard() {
     <div class="rt-grid"><div class="rt-main">
       <div class="rt-podium">${pod}</div>
       <table class="rt-tbl"><thead><tr><th>Місце</th><th>Учень</th><th>${tab === 'fire' ? 'Серія' : 'Бали'}</th><th>Рівень</th><th class="rt-hf">🔥</th></tr></thead><tbody>
-      ${rows.slice(0, 50).map(x => `<tr class="${x.id === myId ? 'rt-mine' : ''}"><td><span class="rt-pl p${x.place}">${x.place}</span></td>
+      ${rows.slice(0, 50).map(x => `<tr class="${x.id === myId ? 'rt-mine' : ''}${x.place <= 3 ? ' rt-top' + x.place : ''}"><td><span class="rt-pl p${x.place}">${x.place}</span></td>
         <td><span class="rt-who">${face(x, 34)}<b>${x.id === myId ? 'Ти' : esc(x.n)}</b>${x.nw && tab !== 'new' ? '<em title="Новачок">🌱</em>' : ''}</span></td>
         <td class="rt-pts">${lbPts(x, tab)}</td><td><span class="rt-lv">Lv. ${x.lvl}</span></td><td class="rt-hf">🔥 ${x.st}</td></tr>`).join('')}</tbody></table>
     </div><aside class="rt-side">${mine}
