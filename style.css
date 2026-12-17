@@ -3145,3 +3145,22 @@ body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
   .rt-ped { font-size: 28px; } .rt-pod.p1 .rt-ped { height: 88px; font-size: 38px; } .rt-pod.p2 .rt-ped { height: 64px; } .rt-pod.p3 .rt-ped { height: 50px; }
 }
 @media (prefers-reduced-motion: reduce) { .rt-cup, .rt-crown { animation: none; } }
+
+/* 🖥 Розширений вигляд кабінету учня (body.ui-pro, ≥1000px): бокове меню зліва, вміст справа. Лише розкладка — ті самі дані */
+.k-ui { display: none; }
+@media (min-width: 1000px) {
+  body.student .k-ui { display: inline-flex; }
+  body.student.ui-pro main { max-width: none; }
+  body.student.ui-pro #me { display: grid; grid-template-columns: 232px minmax(0, 1fr); column-gap: 26px; align-items: start; padding: 22px 26px 26px 18px; }
+  body.student.ui-pro #me > * { grid-column: 2; min-width: 0; }
+  body.student.ui-pro #me > .me-tabs { grid-column: 1; grid-row: 1 / 40; position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: 24px;
+    background: rgb(0 0 0 / .14); box-shadow: inset 0 0 0 1px var(--line); }
+  body.student.ui-pro #me > .me-tabs button { flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 10px 14px; border-radius: 15px; font-size: 15px; font-weight: 600; text-align: left; }
+  body.student.ui-pro #me > .me-tabs button i { font-size: 20px; width: 26px; text-align: center; }
+  body.student.ui-pro #me > .me-tabs button:hover i { transform: scale(1.12); }
+  body.student.ui-pro #me > .me-tabs button.on { color: #fff; background: linear-gradient(135deg, var(--acc), var(--acc2)); box-shadow: 0 8px 22px rgb(0 0 0 / .25); }
+  body.student.ui-pro #me > .me-tabs b { position: static; margin-left: auto; }
+  body.student.ui-pro #me > .me-tabs::after { content: '👑\A Навчайся.\A Досягай.\A Перемагай!'; white-space: pre; display: block; margin-top: 12px; padding: 18px 14px; border-radius: 18px; text-align: center; font-weight: 700; font-size: 15px; line-height: 1.45; color: #fff;
+    background: #2A1F6B; background: linear-gradient(160deg, color-mix(in srgb, var(--acc) 70%, #000), color-mix(in srgb, var(--acc2) 55%, #000)); }
+  body.student.ui-pro #me > .me-hi { margin-bottom: 18px; }
+}

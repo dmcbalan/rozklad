@@ -279,6 +279,7 @@ function kMapHtml() {
 }
 
 // ---------- Усі розділи, закріплені, налаштування Огляду ----------
+const kUiPro = () => { try { return localStorage.getItem('rozklad-ui') === 'pro'; } catch { return false; } };
 const kTabs = () => [...document.querySelectorAll('#me .me-tabs button[data-tab]')].filter(b => !b.hidden).map(b => ({ id: b.dataset.tab, ic: b.querySelector('i')?.textContent || '•', t: [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() }));
 function kOpenAll() {
   const dlg = $('#kDlg'), pins = kShop().pins;
@@ -338,11 +339,12 @@ function kidsRender() {
   b.classList.toggle('kcur', !!c);
   if (c) b.style.setProperty('--kcur', kCurUrl(c)); else b.style.removeProperty('--kcur');
   for (const a of ['kids', 'teens', 'adults']) b.classList.toggle('aud-' + a, me.aud === a);
+  b.classList.toggle('ui-pro', kUiPro()); // розширений вигляд (лише CSS, ≥1000px)
   // шапка: монети, «Усі розділи», «Що нового»
   const hi = $('#meHi');
   if (hi && !hi.querySelector('.k-hi')) hi.insertAdjacentHTML('beforeend', '<div class="k-hi"></div>');
   const kh = hi?.querySelector('.k-hi');
-  const khHtml = `<button class="k-coin" data-gotab="me-avatar" title="Balan Coins — магазин у «Персонаж»">🪙 ${kCoins()}</button><button class="k-hb" data-kall>▦ Усі розділи</button><button class="k-hb${kNewsSeen() ? '' : ' k-new'}" data-knews>✨ Що нового</button>`;
+  const khHtml = `<button class="k-coin" data-gotab="me-avatar" title="Balan Coins — магазин у «Персонаж»">🪙 ${kCoins()}</button><button class="k-hb k-ui" data-kui title="${kUiPro() ? 'Повернути звичний вигляд' : 'Бокове меню і широкий кабінет'}">${kUiPro() ? '▭ Спрощений вигляд' : '🖥 Розширений вигляд'}</button><button class="k-hb" data-kall>▦ Усі розділи</button><button class="k-hb${kNewsSeen() ? '' : ' k-new'}" data-knews>✨ Що нового</button>`;
   if (kh && kh._html !== khHtml) kh.innerHTML = kh._html = khHtml;
   // Огляд: закріплені + місії + порядок блоків
   const home = $('#tab-me-home');
@@ -375,6 +377,7 @@ $('#me').addEventListener('click', e => {
   const cur = t.closest('[data-kcur]');
   if (cur) return kCursorClick(cur.dataset.kcur);
   if (t.closest('[data-kall]')) return kOpenAll();
+  if (t.closest('[data-kui]')) { try { localStorage.setItem('rozklad-ui', kUiPro() ? 'simple' : 'pro'); } catch {} return render(); }
   if (t.closest('[data-knews]')) return kOpenNews();
   if (t.closest('[data-khome]')) return kOpenHome();
 });
