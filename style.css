@@ -3324,3 +3324,29 @@ body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
   .rt-pod .rt-laur { width: 22px; height: 46px; margin-left: -62px; } .rt-pod .rt-laur.r { margin-left: 40px; }
 }
 @media (prefers-reduced-motion: reduce) { .rt-medal, .rt-gl, .rt-ribbon { animation: none !important; } }
+
+/* ✨ Відблиски на кнопках: активні вкладки й головні кнопки — сам раз на кілька секунд, решта — при наведенні/натисканні.
+   ::before на всю кнопку (border-radius: inherit) — без overflow, тож бейджі-лічильники не обрізаються */
+:is(.btn, .k-hb, .k-coin, .rt-tabs button, .avx-tabs button, .snav button, .skin-opt, .avx-it, .link-btn, .rt-off) { position: relative; }
+:is(.btn, .k-hb, .k-coin, .rt-tabs button, .avx-tabs button, .snav button, .skin-opt, .avx-it, .link-btn, .rt-off)::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / .55) 50%, transparent 60%) no-repeat 160% 0 / 250% 100%; }
+:is(.btn, .k-hb, .k-coin, .rt-tabs button, .avx-tabs button, .snav button, .skin-opt, .avx-it, .link-btn, .rt-off):is(:hover, :active, :focus-visible)::before { animation: glSweep .75s ease-out; }
+/* самі блищать: активні вкладки, головні кнопки (зсув за порядком — не всі разом) */
+:is(.rt-tabs button.on, .avx-tabs button.on, .snav button.on, .btn:not(.ghost):not(.sm))::before { animation: glAuto 5s ease-in-out infinite; }
+.k-coin::before { animation: glAuto 6s ease-in-out infinite 2s; background-image: linear-gradient(105deg, transparent 40%, rgb(255 246 200 / .8) 50%, transparent 60%); }
+:is(.btn, .rt-tabs button, .avx-tabs button):nth-child(2n)::before { animation-delay: 1.3s; }
+:is(.btn, .rt-tabs button, .avx-tabs button):nth-child(3n)::before { animation-delay: 2.6s; }
+@media (min-width: 761px) {
+  #me .me-tabs button::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / .45) 50%, transparent 60%) no-repeat 160% 0 / 250% 100%; }
+  #me .me-tabs button:hover::before { animation: glSweep .75s ease-out; }
+  #me .me-tabs button.on::before { animation: glAuto 5s ease-in-out infinite; }
+}
+/* телефон: блищить плитка-іконка активної вкладки */
+@media (max-width: 760px) {
+  #me .me-tabs button.on i { position: relative; overflow: hidden; }
+  #me .me-tabs button.on i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / .6) 50%, transparent 60%) no-repeat 160% 0 / 250% 100%; animation: glAuto 4s ease-in-out infinite; }
+}
+@keyframes glSweep { from { background-position: 160% 0; } to { background-position: -60% 0; } }
+@keyframes glAuto { 0%, 62% { background-position: 160% 0; } 84%, 100% { background-position: -60% 0; } }
+@media (prefers-reduced-motion: reduce) { :is(.btn, .k-hb, .rt-tabs button, .avx-tabs button, .snav button, .skin-opt, .avx-it, .link-btn, .rt-off, #me .me-tabs button)::before, #me .me-tabs button.on i::after { animation: none !important; } }
