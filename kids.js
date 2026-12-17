@@ -224,8 +224,12 @@ const K_MAP = {
   'Графічний': ['Композиція', 'Колір', 'Шрифти', 'Логотип', 'Банери й пости', 'Айдентика', 'Портфоліо'],
 };
 const kMapOf = course => (Object.entries(K_MAP).find(([k]) => (course || '').includes(k)) || [, ['Старт', 'Основи', 'Практика', 'Творчість', 'Проєкти', 'Майстерність', 'Великий проєкт']])[1];
+// Уроки для карти: якщо викладач вказав пройдені світи — від них плюс нові уроки після цього, інакше всі відвідані
+const kMapLessons = (m = me) => m.test ? Math.max(m.present || 0, 7 * K_LPW)
+  : m.map ? m.map.w * K_LPW + Math.max(0, (m.present || 0) - (m.map.p || 0)) : m.present || 0;
+console.assert(kMapLessons({ present: 20 }) === 20 && kMapLessons({ present: 20, map: { w: 3, p: 18 } }) === 20 && kMapLessons({ present: 5, map: { w: 5, p: 5 } }) === 30, 'kMapLessons');
 function kMapHtml() {
-  const g = myGrowth(), present = me.test ? Math.max(me.present || 0, 7 * K_LPW) : me.present || 0, worlds = kMapOf(me.course), s = kShop(), ck = (me.course || 'base').replace(/[^a-zA-Zа-яіїєґА-ЯІЇЄҐ0-9+]/g, '').slice(0, 12);
+  const g = myGrowth(), present = kMapLessons(), worlds = kMapOf(me.course), s = kShop(), ck = (me.course || 'base').replace(/[^a-zA-Zа-яіїєґА-ЯІЇЄҐ0-9+]/g, '').slice(0, 12);
   const works = (me.works || []).slice().sort((a, b) => a.date.localeCompare(b.date)), prac = works.filter(w => w.type !== 'e'), exam = works.filter(w => w.type === 'e').at(-1);
   const subOf = w => w && Object.values(meSubs).filter(x => x.hw === w.id).sort((a, b) => ms(b.created) - ms(a.created))[0];
   const cur = Math.min(Math.floor(present / K_LPW), worlds.length), stars = [];

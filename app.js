@@ -1339,6 +1339,7 @@ function renderStudents(recs, rem) {
           </form>
           <button class="ghost link-btn${st.price20 ? ' has' : ''}" data-price20="${esc(n)}" title="Індивідуальна ціна пакета 20 уроків">🏷 ${st.price20 ? `Своя ціна +20: ${money(st.price20)}` : 'Своя ціна +20'}</button>
           ${r <= 3 && (st.paid || 0) > 0 && !st.paused ? `<button class="ghost link-btn warnbtn" data-msg="remind" data-name="${esc(n)}">💬 Нагадати про оплату</button>` : ''}
+          <button class="ghost link-btn${st.map ? ' has' : ''}" data-kmap="${esc(n)}" title="Скільки світів карти навчання учень уже пройшов">🗺 ${st.map ? `Світ ${Math.min(st.map.w + 1, 7)}${st.map.w >= 7 ? ' ✓' : ''}` : 'Карта'}</button>
           <button class="ghost link-btn${st.bday ? ' has' : ''}" data-bday="${esc(n)}" title="День народження — нагадаю за тиждень">🎂 ${st.bday ? wdBday(st.bday) : 'ДН'}</button>
           <button class="ghost link-btn${st.paused ? ' has' : ''}" data-pause="${esc(n)}" title="Тимчасово не займається — перенести в кінець списку">${st.paused ? '▶ Повернути з паузи' : '⏸ Пауза'}</button>
           <button class="ghost link-btn${st.freeze && iso(new Date()) < st.freeze.to ? ' has' : ''}" data-freeze="${esc(n)}">❄️ ${st.freeze && iso(new Date()) < st.freeze.to ? `Заморожено до ${shortDate(st.freeze.to)}` : 'Заморозити'}</button>
@@ -1644,7 +1645,7 @@ function syncPublic(recs, rem) {
     const data = { name: n, paid: st.paid || 0, remaining: rem(n),
       history: (recs[n] || []).slice(0, 30).map(x => ({ id: x.id, date: x.date, hour: x.hour ?? null, status: x.status, kind: x.kind || 'regular' })),
       notes: notesOf(n).slice(0, 20).map(x => ({ date: x.date, topic: x.topic || '', homework: x.homework || '' })),
-      streak: pr.streak, present: pr.present, best: pr.best, yr: yearSum(recs[n] || []), tot: attTotals(recs[n] || []), badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', pubWorks: st.pubWorks || [], refPaid: st.refPaid || 0, aud: st.aud || '', course: st.course || '', freeze: st.freeze || null, test: !!st.test,
+      streak: pr.streak, present: pr.present, best: pr.best, yr: yearSum(recs[n] || []), tot: attTotals(recs[n] || []), badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', pubWorks: st.pubWorks || [], refPaid: st.refPaid || 0, aud: st.aud || '', course: st.course || '', freeze: st.freeze || null, test: !!st.test, map: st.map || null,
       works: Object.entries(st.works || {}).sort((a, b) => b[1].date.localeCompare(a[1].date)).map(([id, w]) => ({ id, ...w })), reports: Object.keys(st.reports || {}).sort().slice(-3) };
     const json = JSON.stringify(data);
     if (synced[st.token] === json) continue;
@@ -2378,6 +2379,15 @@ $('#students').onclick = async e => {
     .then(() => toast(`Виплату ${money(+rp.dataset.sum)} записано`)));
   const wkb = e.target.closest('[data-works]');
   if (wkb) return openWorks(wkb.dataset.works);
+  const kmb = e.target.closest('[data-kmap]');
+  if (kmb) {
+    const n = kmb.dataset.kmap, cur = students[n]?.map, v = prompt(`Карта навчання ${n}: скільки світів уже пройдено (0–7)? 7 — усі світи, відкрито бос-екзамен. Порожньо — рахувати автоматично з уроків (кожні 6 уроків — світ)`, cur ? cur.w : '');
+    if (v == null) return;
+    const w = parseInt(v, 10);
+    if (v.trim() && !(w >= 0 && w <= 7)) return toast('Введи число від 0 до 7');
+    const p = progress(recordsBy()[n] || []).present; // від цієї кількості уроків далі рахуються нові
+    return run(F.setDoc(F.doc(db, 'students', n), { map: v.trim() ? { w, p } : F.deleteField() }, { merge: true }).then(() => toast(v.trim() ? `🗺 ${n}: пройдено світів — ${w}` : `🗺 ${n}: карта знову рахується з уроків`)));
+  }
   const bdb = e.target.closest('[data-bday]');
   if (bdb) {
     const n = bdb.dataset.bday, v = prompt(`День народження ${n} (ДД.ММ). Порожньо — прибрати`, wdBday(students[n]?.bday));
