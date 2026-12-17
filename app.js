@@ -4020,8 +4020,10 @@ function zmApply(anim) {
   vp.classList.toggle('zoomed', zm.s > 1);
 }
 // масштаб до s навколо точки (cx, cy) у координатах екрана
+// html{zoom} на широких екранах: координати миші в екранних px, а translate — у px сторінки
+const zmK = () => $('#zmVp').getBoundingClientRect().width / ($('#zmVp').clientWidth || 1) || 1;
 function zmTo(s, cx, cy, anim) {
-  const r = $('#zmVp').getBoundingClientRect(), px = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), py = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+  const r = $('#zmVp').getBoundingClientRect(), k = zmK(), px = ((cx ?? r.left + r.width / 2) - (r.left + r.width / 2)) / k, py = ((cy ?? r.top + r.height / 2) - (r.top + r.height / 2)) / k;
   s = Math.max(1, Math.min(ZM_MAX, s));
   zm.x = px - (px - zm.x) * s / zm.s; zm.y = py - (py - zm.y) * s / zm.s; zm.s = s;
   zmApply(anim);
@@ -4053,7 +4055,7 @@ function openZoom(src, alt) {
     if (!zm.last) return;
     const dx = e.clientX - zm.last.x, dy = e.clientY - zm.last.y;
     if (Math.abs(dx) + Math.abs(dy) > 3) zm.last.moved = true;
-    if (zm.s > 1) { zm.x += dx; zm.y += dy; zmApply(); }
+    if (zm.s > 1) { const k = zmK(); zm.x += dx / k; zm.y += dy / k; zmApply(); }
     zm.last.x = e.clientX; zm.last.y = e.clientY;
   });
   const up = e => {

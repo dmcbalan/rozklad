@@ -2952,13 +2952,13 @@ body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
   .pf-act{display:grid;grid-template-columns:1fr 1fr}.pf-act button{justify-content:center;text-align:center}
 }
 
-/* 🔍 Перегляд фото з чату (zm-) */
+/* 🔍 Перегляд фото з чату (zm-): розміри у %, не vw/dvh — html{zoom} на широких екранах множить vw */
 .msg-zoom { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 12px; }
-.zm-dlg { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border-radius: 0; background: rgb(6 8 16 / .96); color: #fff; overflow: hidden; box-shadow: none; }
+.zm-dlg { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border-radius: 0; background: rgb(6 8 16 / .96); color: #fff; overflow: hidden; box-shadow: none; }
 .zm-dlg::backdrop { background: rgb(0 0 0 / .6); }
-.zm-vp { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; touch-action: none; cursor: zoom-in; user-select: none; -webkit-user-select: none; }
+.zm-vp { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; cursor: zoom-in; user-select: none; -webkit-user-select: none; }
 .zm-vp.zoomed { cursor: grab; } .zm-vp.zoomed:active { cursor: grabbing; }
-.zm-vp img { max-width: calc(100vw - 32px); max-height: calc(100dvh - 120px); transform-origin: center; will-change: transform; pointer-events: none; -webkit-user-drag: none; }
+.zm-vp img { max-width: calc(100% - 32px); max-height: calc(100% - 150px); transform-origin: center; will-change: transform; pointer-events: none; -webkit-user-drag: none; }
 .zm-bar { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 16px; background: rgb(24 28 44 / .9); box-shadow: 0 8px 28px rgb(0 0 0 / .4); backdrop-filter: blur(8px); }
 .zm-bar button { min-width: 44px; height: 40px; padding: 0 12px; border: 0; border-radius: 11px; background: none; color: #fff; font: 600 18px/1 Onest, system-ui, sans-serif; cursor: pointer; }
 .zm-bar button:hover:not(:disabled) { background: rgb(255 255 255 / .1); }
