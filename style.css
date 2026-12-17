@@ -734,7 +734,9 @@ button.medal.on { background: color-mix(in srgb, var(--mint) 12%, transparent); 
 .sub-line.st-redo b { color: var(--warn); }
 .sub { display: grid; grid-template-columns: 40px 1fr; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
 .sub.st-new { background: linear-gradient(90deg, color-mix(in srgb, var(--acc) 7%, transparent), transparent 70%); }
-.sub-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: var(--bg); }
+.sub-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: var(--bg); max-height: 320px; overflow: auto; overscroll-behavior: contain; }
+/* велике ДЗ (код, довгі посилання) не розтягує картку: кнопки «Зарахувати / Доопрацювати» завжди на екрані */
+.sub > * { min-width: 0; } .sub .who, .sub .nprev { overflow-wrap: anywhere; }
 .sub-att { display: flex; flex-wrap: wrap; gap: 6px; }
 .sub-res { margin: 8px 0 0; font-size: 14px; }
 .sub.st-ok .sub-res b { color: var(--ok); }
@@ -2574,3 +2576,7 @@ html.xmas .xhat { display: block; }
   .ah-pix { grid-template-columns: repeat(8, 9px); padding: 6px; } .ah-pix i { width: 9px; height: 9px; }
   .ah-pal { height: 70px; } .ah-pal i small { display: none; }
 }
+
+/* Здати ДЗ: довге завдання прокручується всередині, поле відповіді й кнопка «Надіслати» завжди видно */
+#subTask { max-height: 32vh; overflow: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere; }
+#subForm textarea { max-height: 40vh; }

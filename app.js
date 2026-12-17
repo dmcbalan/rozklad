@@ -2382,7 +2382,7 @@ function applySkin(id) {
   b.style.setProperty('--skin-e', id === 'classic' ? 'none' : `"${k[2]}"`);
 }
 $('#meAvatar').onclick = e => {
-  const sk = e.target.closest('[data-skin]');
+  const sk = e.target.closest('.skin-opt[data-skin]'); // не просто [data-skin]: його має і <body> (поточний стиль), і тоді кожен клік по персонажу «ловився» як вибір стилю
   if (sk && !sk.disabled && token && F) {
     meAvatar = { ...meAv(), skin: sk.dataset.skin };
     render();
@@ -3689,6 +3689,22 @@ const nbNoPaste = e => { e.preventDefault(); toast('✍️ Вставляти н
 $('#nbText').addEventListener('dragstart', e => e.preventDefault());
 // Блок коду: підсвітка під час набору, Tab — 4 пробіли, Enter — зберігає відступ (+4 після «:» чи «{»), мова, видалення
 const nbType = (ta, text) => { ta.focus(); if (!document.execCommand('insertText', false, text)) ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end'); };
+// Пари: ( [ { " ' ` — друга з'являється сама, курсор між ними; виділений текст обгортається; «)» перед «)» просто перескакує; Backspace між порожньою парою видаляє обидві
+const NB_PAIRS = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'", '`': '`' };
+const NB_CLOSE = new Set([')', ']', '}', '"', "'", '`']);
+function nbPairKey(e, ta) {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return false;
+  const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd, prev = v[a - 1] || '', next = v[b] || '';
+  if (e.key === 'Backspace' && a === b && a > 0 && NB_PAIRS[prev] === next) { ta.setSelectionRange(a - 1, a + 1); nbType(ta, ''); return true; }
+  if (a === b && NB_CLOSE.has(e.key) && next === e.key) { ta.setSelectionRange(a + 1, a + 1); return true; } // закриваюча вже стоїть — перескочити
+  const close = NB_PAIRS[e.key];
+  if (!close) return false;
+  if (a !== b) { const sel = v.slice(a, b); nbType(ta, e.key + sel + close); ta.setSelectionRange(a + 1, a + 1 + sel.length); return true; }
+  const quote = close === e.key;
+  if (quote && (/\w/.test(prev) || prev === '\\')) return false; // don't, it's — апостроф усередині слова
+  if (next && !/[\s)\]};,:]/.test(next)) return false; // перед словом пару не додаємо
+  nbType(ta, e.key + close); ta.setSelectionRange(a + 1, a + 1); return true;
+}
 // Блок коду (зошит і «Додатки»): підсвітка, мова, запуск, видалення, Tab/Enter з відступами; save — як зберігати
 function codeEvents(root, save) {
   root.addEventListener('input', e => { const w = e.target.closest?.('.nb-code'); if (w) nbCodeSync(w); });
@@ -3711,9 +3727,15 @@ function codeEvents(root, save) {
     const ta = e.target.closest?.('.nb-code-b textarea');
     if (!ta) return;
     const v = ta.value, a = ta.selectionStart, ls = v.lastIndexOf('\n', a - 1) + 1, line = v.slice(ls, a);
-    if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); nbType(ta, '    '); }
+    if (nbPairKey(e, ta)) e.preventDefault();
+    else if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); nbType(ta, '    '); }
     else if (e.key === 'Tab') { e.preventDefault(); const sp = v.slice(ls).match(/^ {1,4}/)?.[0].length || 0; if (sp) { ta.setSelectionRange(ls, ls + sp); nbType(ta, ''); } }
-    else if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); nbType(ta, '\n' + line.match(/^\s*/)[0] + (/[:{]\s*$/.test(line) ? '    ' : '')); }
+    else if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey) {
+      e.preventDefault();
+      const ind = line.match(/^\s*/)[0], open = /[:{([]\s*$/.test(line), nx = v[a] || '';
+      if (open && /[)\]}]/.test(nx) && NB_PAIRS[line.trimEnd().slice(-1)] === nx) { nbType(ta, '\n' + ind + '    \n' + ind); ta.setSelectionRange(a + 1 + ind.length + 4, a + 1 + ind.length + 4); }
+      else nbType(ta, '\n' + ind + (/[:{]\s*$/.test(line) ? '    ' : ''));
+    }
     else return;
     nbCodeSync(ta.closest('.nb-code')); save();
   }, true);
@@ -3785,7 +3807,7 @@ function renderApps() {
     pre.closest('.ah-code').classList.toggle('mine', !!code); });
   // код, змінений з іншого пристрою (якщо тут не редагують)
   box.querySelectorAll('.app-code').forEach(w => { const d = meApps[w.dataset.app], ta = w.querySelector('.nb-code-b textarea');
-    if (d && !w._dirty && ta.value !== d.code) { ta.value = d.code; nbCodeSync(w); } });
+    if (d && !w._dirty && ta !== document.activeElement && ta.value !== d.code) { ta.value = d.code; nbCodeSync(w); } });
 }
 // Запуск як у справжньому додатку: заставка з іконкою й смужкою завантаження, поки під нею готується редактор
 function appLaunch(id) {
@@ -3835,12 +3857,12 @@ function appSave(w) {
   w = w?.closest ? w.closest('.app-code') : null;
   if (!w || !token || !F) return;
   const id = w.dataset.app;
-  w._dirty = true; $('#appSt').textContent = '✏️';
+  w._dirty = true; w._ver = (w._ver || 0) + 1; $('#appSt').textContent = '✏️';
   clearTimeout(w._t);
   w._t = setTimeout(() => {
-    const code = w.querySelector('.nb-code-b textarea').value.slice(0, 100000);
+    const code = w.querySelector('.nb-code-b textarea').value.slice(0, 100000), ver = w._ver;
     F.setDoc(F.doc(db, 'public', token, 'apps', id), { code, updated: F.serverTimestamp() })
-      .then(() => { w._dirty = false; if (appOpen === id) $('#appSt').textContent = '✓ збережено'; }, e => { $('#appSt').textContent = ''; toast(errText(e)); });
+      .then(() => { if (w._ver === ver) w._dirty = false; if (appOpen === id && w._ver === ver) $('#appSt').textContent = '✓ збережено'; }, e => { $('#appSt').textContent = ''; toast(errText(e)); });
   }, 900);
 }
 codeEvents($('#meApps'), () => appSave(document.activeElement));
