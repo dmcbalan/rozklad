@@ -2822,3 +2822,13 @@ body.aud-teens .me .ov > section, body.aud-adults .me .ov > section { border-rad
 body.aud-adults { --skin-pat: none !important; }
 body.aud-adults .ov-egg, body.aud-adults .kadv { display: none; }
 body.aud-adults .me-tabs button i { filter: grayscale(.6); }
+
+/* ---------- unslop · polish (Damir Sokolovsky @heydamir, CC BY 4.0) ----------
+   Спокійніший інтерфейс: підписи розділів без КАПСу й розрядки, текст без градієнтів і «вічної» анімації.
+   Яскравість лишається в моментах (нагороди, монети, карта), а не в оформленні. */
+.label, .sep, .ov-k, .mp-k, .pc-kick, .pc-lbl, .pause-since, .ci-kick, .ci-lbl, .ah-sec, th, .pc-t th, .act-lbl, .contest-me small, .contest-hero small, .praise-card small, .wr-k, .dchip small, .dots small {
+  text-transform: none !important; letter-spacing: 0 !important; font-weight: 600 !important;
+}
+.label, .sep, .ov-k, .mp-k, .ci-lbl, .ah-sec { font-size: 13px !important; }
+.grad, .lw span, .ty-res-big, .mp-big b { background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; color: var(--acc) !important; animation: none !important; }
+.ci-kick { color: var(--acc) !important; }
