@@ -1644,7 +1644,7 @@ function syncPublic(recs, rem) {
     const data = { name: n, paid: st.paid || 0, remaining: rem(n),
       history: (recs[n] || []).slice(0, 30).map(x => ({ id: x.id, date: x.date, hour: x.hour ?? null, status: x.status, kind: x.kind || 'regular' })),
       notes: notesOf(n).slice(0, 20).map(x => ({ date: x.date, topic: x.topic || '', homework: x.homework || '' })),
-      streak: pr.streak, present: pr.present, best: pr.best, yr: yearSum(recs[n] || []), tot: attTotals(recs[n] || []), badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', pubWorks: st.pubWorks || [], refPaid: st.refPaid || 0, aud: st.aud || '', course: st.course || '', freeze: st.freeze || null,
+      streak: pr.streak, present: pr.present, best: pr.best, yr: yearSum(recs[n] || []), tot: attTotals(recs[n] || []), badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', pubWorks: st.pubWorks || [], refPaid: st.refPaid || 0, aud: st.aud || '', course: st.course || '', freeze: st.freeze || null, test: !!st.test,
       works: Object.entries(st.works || {}).sort((a, b) => b[1].date.localeCompare(a[1].date)).map(([id, w]) => ({ id, ...w })), reports: Object.keys(st.reports || {}).sort().slice(-3) };
     const json = JSON.stringify(data);
     if (synced[st.token] === json) continue;
@@ -2467,7 +2467,10 @@ setInterval(render, 30_000); // оновлює підсвітку поточно
 // ---------- Рівні й медалі ----------
 // Зараховані відгуки: 5★ з текстом від REVIEW_MIN символів, якщо викладач не сховав їх з сайту
 const goodReviews = list => list.filter(x => revOk(x) && !reviewsPub?.[revId(x)]?.hidden).map(x => x.date || ''); // дати — для reviewXp
-const myGrowth = () => growth({ present: me.present || 0, best: me.best || 0, manual: (me.badges || []).filter(isManual),
+// 🧪 Тестовий учень: рівень 50 — відкрито всі скіни й предмети (лише показ, справжні дані не змінюються)
+const TEST_XP = xpForLevel(50);
+const myGrowth = () => { const g = myGrowth0(); return me.test ? { ...g, xp: g.xp + TEST_XP, ...levelOf(g.xp + TEST_XP) } : g; };
+const myGrowth0 = () => growth({ present: me.present || 0, best: me.best || 0, manual: (me.badges || []).filter(isManual),
   subsList: Object.values(meSubs), spinsList: Object.values(meSpins), certs: me.certs || [], gifts: Object.entries(meGifts), eggList: Object.keys(meEggs).map(id => ({ id, token })), typList: Object.keys(meTyp), msList: Object.keys(meMs), trainList: Object.values(meTrain),
   reviews: goodReviews(Object.entries(meRatings).map(([id, x]) => ({ ...x, id, token }))) });
 // 📊 «Мій шлях» в «Огляді»: відвідування за весь час (me.tot рахує панель викладача з усіх відміток;

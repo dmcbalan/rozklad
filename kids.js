@@ -49,7 +49,7 @@ function kSave(patch) {
   render();
 }
 const kSum = o => Object.values(o || {}).reduce((a, v) => a + (+v || 0), 0);
-const kCoins = (g = myGrowth(), s = kShop()) => Math.floor(g.xp / K_COIN_XP) + kSum(s.claimed) - s.bought.reduce((a, id) => a + (K_CURSORS.find(c => c[0] === id)?.[2] || 0), 0);
+const kCoins = (g = myGrowth(), s = kShop()) => (me?.test ? 100000 : 0) + Math.floor((g.xp - (me?.test ? TEST_XP : 0)) / K_COIN_XP) + kSum(s.claimed) - s.bought.reduce((a, id) => a + (K_CURSORS.find(c => c[0] === id)?.[2] || 0), 0);
 function kClaim(id, n) {
   const s = kShop();
   if (s.claimed[id]) return;
@@ -225,7 +225,7 @@ const K_MAP = {
 };
 const kMapOf = course => (Object.entries(K_MAP).find(([k]) => (course || '').includes(k)) || [, ['Старт', 'Основи', 'Практика', 'Творчість', 'Проєкти', 'Майстерність', 'Великий проєкт']])[1];
 function kMapHtml() {
-  const g = myGrowth(), present = me.present || 0, worlds = kMapOf(me.course), s = kShop(), ck = (me.course || 'base').replace(/[^a-zA-Zа-яіїєґА-ЯІЇЄҐ0-9+]/g, '').slice(0, 12);
+  const g = myGrowth(), present = me.test ? Math.max(me.present || 0, 7 * K_LPW) : me.present || 0, worlds = kMapOf(me.course), s = kShop(), ck = (me.course || 'base').replace(/[^a-zA-Zа-яіїєґА-ЯІЇЄҐ0-9+]/g, '').slice(0, 12);
   const works = (me.works || []).slice().sort((a, b) => a.date.localeCompare(b.date)), prac = works.filter(w => w.type !== 'e'), exam = works.filter(w => w.type === 'e').at(-1);
   const subOf = w => w && Object.values(meSubs).filter(x => x.hw === w.id).sort((a, b) => ms(b.created) - ms(a.created))[0];
   const cur = Math.min(Math.floor(present / K_LPW), worlds.length), stars = [];
