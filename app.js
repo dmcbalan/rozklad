@@ -423,8 +423,8 @@ function wdWeekHtml(today) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i)), sel = days.includes(wdDay) ? wdDay : null;
   const n = d => Object.values(slotsOn(d)).filter(x => x.student && x.kind !== 'busy' && !x.cancelled && !x.frozen).length;
   const SH = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
-  return `<div class="wd-wk"><p class="wd-wk-h">Тиждень · вільні години ${pad(+(tPrefs().from || 9))}:00–${pad(+(tPrefs().to || 21))}:00</p>
-    <div class="wd-wk-g">${days.map(d => { const f = wdFree(d).length; return `<button class="wd-wd${d === sel ? ' on' : ''}${f ? '' : ' full'}" data-wdday="${d}"><b>${SH[dayIdx(parseIso(d))]}</b><small>${parseIso(d).getDate()}</small><span>${n(d)} зан.</span><em>${f ? `${f} віл.` : 'повно'}</em></button>`; }).join('')}</div>
+  return `<div class="wd-wk"><p class="wd-wk-h"><b>Тиждень</b><span>вільних годин (${pad(+(tPrefs().from || 9))}–${pad(+(tPrefs().to || 21))}) · <s class="wd-dot"></s> заняття</span></p>
+    <div class="wd-wk-g">${days.map(d => { const f = wdFree(d).length, k = n(d); return `<button class="wd-wd${d === sel ? ' on' : ''}${f ? '' : ' full'}" data-wdday="${d}" aria-label="${DAYS[dayIdx(parseIso(d))]} ${parseIso(d).getDate()}: ${k} зан., ${f} вільних год."><b>${SH[dayIdx(parseIso(d))]} <small>${parseIso(d).getDate()}</small></b><em>${f || '—'}</em><i>${'<s></s>'.repeat(Math.min(k, 6))}${k > 6 ? '+' : ''}</i></button>`; }).join('')}</div>
     ${sel ? (() => { const fr = wdFree(sel); return `<div class="wd-wk-free"><p>${DAYS[dayIdx(parseIso(sel))]}, ${longDate(sel)}: ${fr.length ? `вільно <b>${wdRanges(fr)}</b>` : 'вільних годин немає'}</p>${fr.length ? `<button class="ghost link-btn" data-wdcopy="${sel}">📋 Скопіювати для батьків</button>` : ''}</div>`; })() : ''}
   </div>`;
 }
@@ -449,7 +449,7 @@ function renderWorkday(rem, recs) {
   wdNext = next;
   const rows = []; let prev = null;
   for (const [i, x] of list.entries()) {
-    if (prev && !x.cancelled && x.h > prev.h + 1) rows.push(`<li class="wd-brk">☕ Перерва ${x.h - prev.h - 1} год</li>`);
+    if (prev && !x.cancelled && x.h > prev.h + 1) rows.push(`<li class="wd-brk"><span>☕ перерва ${x.h - prev.h - 1} год</span></li>`);
     const [c, t] = stat[i];
     rows.push(`<li class="wd-r wd-${c}${next === x ? ' wd-cur' : ''}"><time>${pad(x.h)}:00</time><b>${esc(x.student)}</b>${x.kind !== 'regular' ? `<i class="tag k-${x.kind}">${KIND[x.kind]}</i>` : ''}<span>${t}</span></li>`);
     if (!x.cancelled) prev = x;
@@ -1535,7 +1535,7 @@ function spSide(rem) {
   const d = x => { const p = parseIso(x.dt); return `${p.getDate()} ${p.toLocaleDateString('uk', { month: 'short' }).replace('.', '')}`; };
   return `<aside class="sp-side"><h4>📅 Коли закінчиться абонемент</h4><p class="sp-hint">За поточним розкладом, з переносами й заморозками</p><ol>${rows.map(x => `<li class="${x.r <= 0 ? 'sp-bad' : x.r <= 2 ? 'sp-warn' : ''}">
     ${faceOf(x.n)}<div><b><button class="sp-name" data-prof="${esc(x.n)}">${esc(x.n)}</button></b><small>${x.r <= 0 ? `оплачені заняття закінчились${x.due ? ` · наступне ${d(x.due)}` : ''}` : `залишилось ${x.r} · останнє ${x.last ? d(x.last) : 'поза 3 міс.'}`}</small></div>
-    <span class="sp-due">${x.r <= 0 ? 'оплата зараз' : x.due ? `оплата до ${d(x.due)}` : '—'}</span>${x.r <= 3 ? `<button class="sp-rem" data-sprem="${esc(x.n)}" title="Скопіювати нагадування батькам з датою й сумою">📋 Нагадати</button>` : ''}</li>`).join('')}</ol></aside>`;
+    <div class="sp-act"><span class="sp-due">${x.r <= 0 ? 'оплата зараз' : x.due ? `оплата до ${d(x.due)}` : '—'}</span>${x.r <= 3 ? `<button class="sp-rem" data-sprem="${esc(x.n)}" title="Скопіювати нагадування батькам з датою й сумою">Нагадати</button>` : ''}</div></li>`).join('')}</ol></aside>`;
 }
 // 👤 Профіль учня одним екраном: відвідування за пів року, ДЗ і роботи, карта, теми, важкі теми, оплати
 function openProfile(n) {
@@ -1560,15 +1560,15 @@ function openProfile(n) {
       <div><small>ДЗ за пів року</small><b>${given.length ? Math.round(sent.length / given.length * 100) : 0}%</b><span>здано ${sent.length} з ${given.length}, зараховано ${okHw.length}</span></div>
       <div><small>Карта</small><b>${wi >= 7 ? '👾' : 'Світ ' + (wi + 1)}</b><span>${wi >= 7 ? 'бос-екзамен' : esc(worlds[wi] || '')}</span></div>
     </div>
-    <section><h4>Відвідування за пів року</h4><div class="pf-bars">${mo.map(x => `<div title="був ${x.p}, пропуски ${x.a}, перенесено ${x.e}"><div class="pf-col"><i class="p" style="height:${x.p / mx * 100}%"></i><i class="a" style="height:${x.a / mx * 100}%"></i><i class="e" style="height:${x.e / mx * 100}%"></i></div><small>${new Date(x.m + '-15T12:00').toLocaleDateString('uk', { month: 'short' }).replace('.', '')}</small><b>${x.p}</b></div>`).join('')}</div>
-      <p class="pf-leg"><span class="p"></span>був <span class="a"></span>пропуск <span class="e"></span>перенос</p></section>
+    <section class="pf-att"><h4>Відвідування за пів року</h4>${mo.every(x => !(x.p + x.a + x.e)) ? '<p class="pf-mute">Відміток за пів року ще немає</p>' : `<div class="pf-bars">${mo.map(x => `<div title="був ${x.p}, пропуски ${x.a}, перенесено ${x.e}"><div class="pf-col"><i class="p" style="height:${x.p / mx * 100}%"></i><i class="a" style="height:${x.a / mx * 100}%"></i><i class="e" style="height:${x.e / mx * 100}%"></i></div><small>${new Date(x.m + '-15T12:00').toLocaleDateString('uk', { month: 'short' }).replace('.', '')}</small><b>${x.p}</b></div>`).join('')}</div>
+      <p class="pf-leg"><span class="p"></span>був <span class="a"></span>пропуск <span class="e"></span>перенос</p>`}</section>
     <div class="pf-two">
       <section><h4>Останні теми</h4>${ns.length ? `<ol class="pf-l">${ns.slice(0, 8).map(x => `<li><time>${shortDate(x.date)}</time>${esc(x.topic || '—')}${x.homework ? ` <em class="pf-hw pf-hw-${byHw[x.date]?.status || 'none'}">${byHw[x.date] ? ST_LABEL[byHw[x.date].status] : 'ДЗ не здано'}</em>` : ''}</li>`).join('')}</ol>` : '<p class="pf-mute">Нотаток ще немає</p>'}</section>
       <section><h4>Даються важче</h4>${hard.length ? `<ul class="pf-l">${[...new Set(hard)].slice(0, 6).map(t => `<li>⚠️ ${esc(t)}</li>`).join('')}</ul>` : '<p class="pf-mute">Усе йде рівно: ні доопрацювань, ні низьких балів</p>'}
         <h4>Роботи</h4>${works.length ? `<ul class="pf-l">${works.slice(0, 5).map(w => `<li>${WORK[w.type]?.[0] || '🛠'} ${esc(w.topic || '')} · ${w.sub ? (w.sub.score != null ? `${w.sub.score} з ${w.max || 12}` : ST_LABEL[w.sub.status]) : 'не здано'}</li>`).join('')}</ul>${avg != null ? `<p class="pf-mute">Середній результат ${Math.round(avg * 100)}%</p>` : ''}` : '<p class="pf-mute">Робіт ще не задавали</p>'}</section>
     </div>
-    <section><h4>Оплати</h4><p class="pf-pay">${pays.length ? `Усього ${money(pays.reduce((a, p) => a + (p.amount || 0), 0))} · остання ${shortDate(pays[0].date)} (${money(pays[0].amount || 0)}) · уроку в середньому ${money(Math.round(pplOf(n)))}` : 'Оплат ще не було'}</p></section>
-    <div class="pf-act"><button type="button" class="ghost link-btn" data-pfa="rem">📋 Нагадування про оплату</button><button type="button" class="ghost link-btn" data-pfa="rep">📊 Звіт батькам</button><button type="button" class="ghost link-btn" data-pfa="med">🏅 Медаль</button><button type="button" class="ghost link-btn" data-pfa="cert">🎓 Сертифікат</button></div>
+    <footer class="pf-ft"><p class="pf-pay"><b>Оплати</b> ${pays.length ? `Усього ${money(pays.reduce((a, p) => a + (p.amount || 0), 0))} · остання ${shortDate(pays[0].date)} (${money(pays[0].amount || 0)}) · уроку в середньому ${money(Math.round(pplOf(n)))}` : 'Оплат ще не було'}</p>
+    <div class="pf-act"><button type="button" class="ghost link-btn" data-pfa="rem">📋 Нагадування про оплату</button><button type="button" class="ghost link-btn" data-pfa="rep">📊 Звіт батькам</button><button type="button" class="ghost link-btn" data-pfa="med">🏅 Медаль</button><button type="button" class="ghost link-btn" data-pfa="cert">🎓 Сертифікат</button></div></footer>
   </form>`;
   dlg.onclick = e => { const a = e.target.closest('[data-pfa]')?.dataset.pfa; if (!a) return;
     if (a === 'rem') return copyText(msgRemind(n), 'Нагадування скопійовано — встав у месенджер');
@@ -1623,13 +1623,19 @@ function renderStats(rem = (r => n => remaining(students[n]?.paid, r[n] || []))(
       </dl>
     </div>
     ${(() => { const cur = statMonth === monthKey(), fc = cur ? incomeForecast(rem) : null, hr = hourRate(statMonth);
+      const dd = x => x ? `до ${parseIso(x).getDate()}.${pad(parseIso(x).getMonth() + 1)}` : 'зараз';
+      const tot = cur ? s.income + fc.sum : 0, gp = tot ? Math.round(s.income / tot * 100) : 0;
+      const dlt = hr.nominal ? Math.round((hr.rate / hr.nominal - 1) * 100) : 0, top = Math.max(hr.rate, hr.nominal) * 1.2 || 1;
       return `<div class="sx">
-        ${cur ? `<section class="sx-c"><small>Очікується до кінця місяця</small><strong>${fc.sum ? '+' + money(fc.sum) : '—'}</strong>
-          <p>${fc.list.length ? fc.list.map(x => `<button class="sx-n" data-prof="${esc(x.n)}">${esc(x.n)}</button> ${money(x.sum)}${x.due ? ` до ${parseIso(x.due).getDate()}.${pad(parseIso(x.due).getMonth() + 1)}` : ' зараз'}`).join(' · ') : 'За розкладом цього місяця ніхто не має поповнювати абонемент'}</p>
-          ${cur ? `<small class="sx-t">Разом за місяць буде ≈ ${money(s.income + fc.sum)}</small>` : ''}</section>` : ''}
-        <section class="sx-c"><small>Реальна ціна години</small><strong>${hr.hours ? money(Math.round(hr.rate)) : '—'}</strong>
-          <p>${hr.hours ? `${hr.hours} ${plural(hr.hours, 'година', 'години', 'годин')} роботи${hr.trials ? `, з них ${hr.trials} ${plural(hr.trials, 'пробний', 'пробні', 'пробних')} безкоштовно` : ''} · уроки за ціною абонементів зі знижками` : 'Ще немає проведених уроків'}</p>
-          ${hr.hours && hr.nominal ? `<small class="sx-t ${hr.rate < hr.nominal ? 'sx-down' : 'sx-up'}">Номінал ${money(hr.nominal)} · ${hr.rate < hr.nominal ? '−' : '+'}${Math.abs(Math.round((hr.rate / hr.nominal - 1) * 100))}%</small>` : ''}</section>
+        ${cur ? `<section class="sx-c sx-fc"><div class="sx-hd"><small>Очікується до кінця місяця</small><strong>${fc.sum ? '+' + money(fc.sum) : '—'}</strong></div>
+          ${tot ? `<div class="sx-bar" role="img" aria-label="Отримано ${money(s.income)} з ≈ ${money(tot)}"><i style="width:${gp}%"></i><i class="sx-exp" style="width:${100 - gp}%"></i></div>
+          <p class="sx-leg"><span><i></i>отримано ${money(s.income)}</span><span><i class="sx-exp"></i>очікується ${money(fc.sum)}</span><span class="sx-tot">разом ≈ ${money(tot)}</span></p>` : ''}
+          ${fc.list.length ? `<ul class="sx-who">${[...fc.list].sort((x, y) => (x.due || '').localeCompare(y.due || '')).map(x => `<li><button class="sx-n" data-prof="${esc(x.n)}">${faceOf(x.n)}<span>${esc(x.n)}</span></button><em class="${x.due ? '' : 'now'}">${dd(x.due)}</em><b>${money(x.sum)}</b></li>`).join('')}</ul>`
+            : '<p class="sx-empty">За розкладом цього місяця ніхто не має поповнювати абонемент</p>'}</section>` : ''}
+        <section class="sx-c sx-hr"><div class="sx-hd"><small>Реальна ціна години</small><strong>${hr.hours ? money(Math.round(hr.rate)) : '—'}${hr.hours && hr.nominal ? ` <span class="sx-pill ${dlt < 0 ? 'down' : 'up'}">${dlt < 0 ? '−' : '+'}${Math.abs(dlt)}%</span>` : ''}</strong></div>
+          ${hr.hours ? `${hr.nominal ? `<div class="sx-scale"><i style="width:${hr.rate / top * 100}%"></i><b style="left:${hr.nominal / top * 100}%"><span>номінал ${money(hr.nominal)}</span></b></div>` : ''}
+          <dl class="sx-kv"><div><dt>годин роботи</dt><dd>${hr.hours}</dd></div><div><dt>пробних</dt><dd>${hr.trials}</dd></div><div><dt>зароблено</dt><dd>${money(Math.round(hr.earned))}</dd></div></dl>
+          <p class="sx-note">Уроки за ціною абонементів зі знижками; пробні — безкоштовні години</p>` : '<p class="sx-empty">Ще немає проведених уроків</p>'}</section>
       </div>`; })()}
     ${payLog}
     <h4 class="sep">Дохід за 6 місяців</h4>
