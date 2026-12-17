@@ -1,0 +1,39 @@
+# Публікує firestore.rules у Firebase при кожному пуші, що їх змінює.
+# Спершу правила перевіряються в емуляторі (.github/rules-test): зламані правила в базу не потраплять.
+# Потрібен секрет репозиторію FIREBASE_SERVICE_ACCOUNT — JSON ключа сервісного акаунта з роллю «Firebase Rules Admin».
+name: Firestore rules
+
+on:
+  push:
+    branches: [main]
+    paths: [firestore.rules, firebase.json, .github/rules-test/**, .github/workflows/firestore-rules.yml]
+  workflow_dispatch:
+
+concurrency: firestore-rules
+
+jobs:
+  test-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Тест правил в емуляторі
+        working-directory: .github/rules-test
+        run: |
+          npm install --no-audit --no-fund
+          npx firebase emulators:exec --only firestore --project demo-coins "node coins.test.js"
+      - name: Публікація правил
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::warning::Немає секрету FIREBASE_SERVICE_ACCOUNT — правила перевірено, але не опубліковано"
+            exit 0
+          fi
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@13 deploy --only firestore:rules --project rozklad-zanyat-fe37b --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
