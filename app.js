@@ -319,7 +319,7 @@ function renderGrid(q, v, on) {
       const s = on(c.date)[c.h], past = now >= c.t;
       const isFree = free && !past && (!s || s.cancelled || s.frozen);
       const cls = `cell slot${dt === cur.date ? ' today' : ''}${past && now < c.t + HOUR ? ' live' : ''}${isFree ? ' open' : ''}`;
-      html += `<${tag} class="${cls}" data-date="${c.date}" data-hour="${c.h}"${tag === 'button' && free && !isFree && !isTeacher ? ' disabled' : ''}>${s ? chip(s, q) : ''}</${tag}>`;
+      html += `<${tag} class="${cls}" data-date="${c.date}" data-hour="${c.h}"${tag === 'button' && free && !isFree && !isTeacher ? ' disabled' : ''}${isTeacher && !past && ddOk(s) ? ' draggable="true"' : ''}>${s ? chip(s, q) : ''}</${tag}>`;
     }
   }
   $('#grid').innerHTML = html;
@@ -399,7 +399,35 @@ function wdRisks(today) {
   }
   return out;
 }
-const wdSeen = new Set(); let wdNext = null;
+const wdSeen = new Set(); let wdNext = null, wdDay = null;
+// Хто старається, але давно без медалі: ≥ 2 зарахованих роботи за 3 тижні, а медаль давно (або ніколи) — до 3 учнів
+function wdPraise(today) {
+  const d21 = Date.parse(addDays(today, -21) + 'T00:00'), out = [];
+  for (const n of allNames()) {
+    const st = students[n] || {};
+    if (isTest(n) || isPaused(n) || !st.token || (st.praisedAt && st.praisedAt >= addDays(today, -21))) continue;
+    const ok = Object.values(subs).filter(x => x.token === st.token && x.status === 'ok' && (ms(x.reviewed) || ms(x.created)) >= d21).length;
+    if (ok >= 2) out.push({ n, ok, why: `${ok} ${plural(ok, 'зарахована робота', 'зараховані роботи', 'зарахованих робіт')} за 3 тижні${st.praisedAt ? `, остання медаль ${shortDate(st.praisedAt)}` : ''}` });
+  }
+  return out.sort((a, b) => b.ok - a.ok).slice(0, 3);
+}
+// Тиждень одним поглядом: скільки занять і які години вільні (у робочі години з налаштувань)
+function wdFree(date) {
+  const p = tPrefs(), from = +(p.from || 9), to = +(p.to || 21), s = slotsOn(date), now = Date.now();
+  return HOURS.filter(h => h >= from && h < to && instant(date, h * 60, BASE_TZ) > now && (!s[h] || s[h].cancelled || s[h].frozen));
+}
+const wdRanges = hs => { const out = []; for (const h of hs) { const l = out.at(-1); if (l && l[1] === h) l[1] = h + 1; else out.push([h, h + 1]); }
+  return out.map(([a, b]) => b - a > 1 ? `${pad(a)}:00–${pad(b)}:00` : `${pad(a)}:00`).join(', '); };
+console.assert(wdRanges([10, 11, 12, 15]) === '10:00–13:00, 15:00', 'wdRanges');
+function wdWeekHtml(today) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i)), sel = days.includes(wdDay) ? wdDay : null;
+  const n = d => Object.values(slotsOn(d)).filter(x => x.student && x.kind !== 'busy' && !x.cancelled && !x.frozen).length;
+  const SH = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+  return `<div class="wd-wk"><p class="wd-wk-h">Тиждень · вільні години ${pad(+(tPrefs().from || 9))}:00–${pad(+(tPrefs().to || 21))}:00</p>
+    <div class="wd-wk-g">${days.map(d => { const f = wdFree(d).length; return `<button class="wd-wd${d === sel ? ' on' : ''}${f ? '' : ' full'}" data-wdday="${d}"><b>${SH[dayIdx(parseIso(d))]}</b><small>${parseIso(d).getDate()}</small><span>${n(d)} зан.</span><em>${f ? `${f} віл.` : 'повно'}</em></button>`; }).join('')}</div>
+    ${sel ? (() => { const fr = wdFree(sel); return `<div class="wd-wk-free"><p>${DAYS[dayIdx(parseIso(sel))]}, ${longDate(sel)}: ${fr.length ? `вільно <b>${wdRanges(fr)}</b>` : 'вільних годин немає'}</p>${fr.length ? `<button class="ghost link-btn" data-wdcopy="${sel}">📋 Скопіювати для батьків</button>` : ''}</div>`; })() : ''}
+  </div>`;
+}
 function renderWorkday(rem, recs) {
   const box = $('#wd');
   if (!box || $('#tab-marks').hidden) return;
@@ -462,6 +490,7 @@ function renderWorkday(rem, recs) {
     fresh.length ? `<button class="wd-n wd-n-hw" data-wdgo="hw"><b>📚 ${fresh.length} ${plural(fresh.length, 'робота чекає', 'роботи чекають', 'робіт чекають')} перевірки</b><small>найдовше — ${wdDur(now - oldest)}</small></button>` : '',
     ...soonB.map(x => `<div class="wd-n wd-n-bd"><b>🎂 ${esc(x.n)}${x.in === 0 ? ' — сьогодні день народження' : ` — день народження ${x.in === 1 ? 'завтра' : `через ${x.in} дн.`}`}</b><small>${wdBday(x.b)}</small></div>`),
     ...allNames().filter(certDue).map(n => `<button class="wd-n wd-n-cert" data-wdcert="${esc(n)}"><b>🎓 ${esc(n)} склав(ла) екзамен</b><small>Видати сертифікат курсу${students[n].course ? ` «${esc(students[n].course)}»` : ''} →</small></button>`),
+    ...wdPraise(today).map(x => `<button class="wd-n wd-n-praise" data-wdaward="${esc(x.n)}"><b>💛 ${esc(x.n)} — давно без медалі</b><small>${x.why} → видати медаль</small></button>`),
     ...risks.map(x => `<div class="wd-n wd-n-risk"><b>⚠️ ${esc(x.n)}</b><small>${x.why}</small></div>`),
     off.length ? `<div class="wd-n wd-n-off"><b>🏖 Вихідні: скасовано ${off.length} ${plural(off.length, 'заняття', 'заняття', 'занять')}</b><small>до ${shortDate(off.reduce((a, c) => c.date > a ? c.date : a, today))}</small></div>` : ''
   ].filter(Boolean);
@@ -469,6 +498,7 @@ function renderWorkday(rem, recs) {
     <div class="wd-main">
       <header class="wd-hd"><div><h2>${hi}</h2><p>${sum}</p></div><button class="ghost link-btn" data-wdoff>🤒 Вихідний / захворів</button></header>
       ${list.length ? `<ol class="wd-list">${rows.join('')}</ol>` : '<p class="wd-empty">Вільний день. Можна перевірити ДЗ або підготувати матеріали.</p>'}
+      ${wdWeekHtml(today)}
     </div>
     ${card || notes2.length ? `<div class="wd-side">${card}${notes2.length ? `<div class="wd-notes">${notes2.join('')}</div>` : ''}</div>` : ''}
   </section>`;
@@ -560,6 +590,7 @@ function openTSet() {
     <section><h4>Акцентний колір</h4><div class="ts-acc">${TS_ACC.map(([c, t]) => `<label title="${t}"><input type="radio" name="acc" value="${c}"${(p.acc || '') === c ? ' checked' : ''}><i style="${c ? `background:${c}` : ''}" class="${c ? '' : 'ts-def'}"></i><span class="sr">${t}</span></label>`).join('')}</div></section>
     <section><h4>Фон</h4>${seg('bg', TS_BG)}</section>
     <section><h4>Розклад</h4>${seg('compact', [['', 'Просторий'], ['1', 'Компактний']])}</section>
+    <section><h4>Робочі години (для вільних вікон у «Робочому дні»)</h4><div class="ts-hrs"><select name="from" aria-label="З">${HOURS.map(h => `<option value="${h}"${+(p.from || 9) === h ? ' selected' : ''}>з ${pad(h)}:00</option>`).join('')}</select><select name="to" aria-label="До">${[...HOURS.slice(1), 24].map(h => `<option value="${h}"${+(p.to || 21) === h ? ' selected' : ''}>до ${pad(h)}:00</option>`).join('')}</select></div></section>
     <section><h4>Звук нагадувань</h4>${seg('sound', TS_SND.map(([v, t]) => [v === 'bell' ? '' : v, t]))}<p class="ts-hint">Звучить за 5 хвилин до заняття</p></section>
     <section class="ts-row"><label class="ts-sw"><input type="checkbox" name="hide"${p.hide ? ' checked' : ''}><span></span>Сховати фінанси від сторонніх очей</label><p class="ts-hint">Суми в статистиці розмиті, поки не наведеш чи не торкнешся</p></section>
     ${isWinter() ? `<section class="ts-row"><label class="ts-sw"><input type="checkbox" name="snow"${snowOn() ? ' checked' : ''}><span></span>Святкові анімації (сніг)</label></section>` : ''}
@@ -1340,6 +1371,7 @@ function renderStudents(recs, rem) {
           </form>
           <button class="ghost link-btn${st.price20 ? ' has' : ''}" data-price20="${esc(n)}" title="Індивідуальна ціна пакета 20 уроків">🏷 ${st.price20 ? `Своя ціна +20: ${money(st.price20)}` : 'Своя ціна +20'}</button>
           ${r <= 3 && (st.paid || 0) > 0 && !st.paused ? `<button class="ghost link-btn warnbtn" data-msg="remind" data-name="${esc(n)}">💬 Нагадати про оплату</button>` : ''}
+          <button class="ghost link-btn" data-prof="${esc(n)}" title="Усе про учня на одному екрані">👤 Профіль</button>
           <button class="ghost link-btn${st.map ? ' has' : ''}" data-kmap="${esc(n)}" title="Скільки світів карти навчання учень уже пройшов">🗺 ${st.map ? `Світ ${Math.min(st.map.w + 1, 7)}${st.map.w >= 7 ? ' ✓' : ''}` : 'Карта'}</button>
           <button class="ghost link-btn${st.bday ? ' has' : ''}" data-bday="${esc(n)}" title="День народження — нагадаю за тиждень">🎂 ${st.bday ? wdBday(st.bday) : 'ДН'}</button>
           <button class="ghost link-btn${st.paused ? ' has' : ''}" data-pause="${esc(n)}" title="Тимчасово не займається — перенести в кінець списку">${st.paused ? '▶ Повернути з паузи' : '⏸ Пауза'}</button>
@@ -1471,6 +1503,30 @@ function monthStats(m) {
 const monthName = m => new Date(m + '-15T12:00').toLocaleDateString('uk', { month: 'long', year: 'numeric' });
 const shiftMonth = (m, n) => { const d = new Date(m + '-15T12:00'); d.setMonth(d.getMonth() + n); return iso(d).slice(0, 7); };
 
+// Середня ціна одного уроку учня за його оплатами (зі знижками, своєю ціною й безкоштовними); немає оплат — пакет на 10
+const pplOf = n => { const ps = Object.values(payments).filter(p => p.student === n && p.lessons > 0), l = ps.reduce((a, p) => a + p.lessons, 0);
+  const p10 = PACKS.find(p => p.n === 10); return l ? ps.reduce((a, p) => a + (p.amount || 0), 0) / l : p10 ? packSum(n, p10) / 10 : 0; };
+// Скільки учень, найімовірніше, заплатить наступного разу: як минулого разу (абонемент), інакше пакет на 10
+const nextPayOf = n => { const last = Object.values(payments).filter(p => p.student === n && p.lessons > 1).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const p10 = PACKS.find(p => p.n === 10); return last ? last.amount || 0 : p10 ? packSum(n, p10) : 0; };
+// Хто за розкладом має поповнити абонемент до кінця місяця і на яку суму
+function incomeForecast(rem, fl = futureLessons()) {
+  const list = [];
+  for (const n of allNames()) {
+    if (isTest(n) || isPaused(n) || !(students[n]?.paid > 0)) continue;
+    const r = rem(n), f = payForecast(r, fl[n]);
+    if (r <= 0 || f.due?.dt.startsWith(monthKey())) list.push({ n, sum: nextPayOf(n), due: r <= 0 ? null : f.due.dt });
+  }
+  return { list, sum: list.reduce((a, x) => a + x.sum, 0) };
+}
+// Реальна ціна години за місяць: вартість проведених і списаних уроків ÷ години роботи (пробні — безкоштовні години)
+function hourRate(m) {
+  const att = Object.values(attendance).filter(x => x.date.startsWith(m) && !isTest(x.student));
+  const earned = att.filter(x => CHARGED.includes(x.status)).reduce((a, x) => a + pplOf(x.student), 0);
+  const trials = Object.values(changes).filter(c => c.kind === 'trial' && c.done && (c.date || '').startsWith(m)).length;
+  const hours = att.filter(x => x.status === 'present').length + trials, p10 = PACKS.find(p => p.n === 10);
+  return { earned, hours, trials, rate: hours ? earned / hours : 0, nominal: p10 ? p10.sum / 10 : 0 };
+}
 function spSide(rem) {
   const fl = futureLessons(), rows = allNames().filter(n => !isTest(n) && !isPaused(n) && (students[n]?.paid || 0) > 0)
     .map(n => { const r = rem(n), f = payForecast(r, fl[n]); return { n, r, ...f, key: r <= 0 ? '0' : f.due ? f.due.dt : f.last ? f.last.dt : '9' }; })
@@ -1478,9 +1534,54 @@ function spSide(rem) {
   if (!rows.length) return '';
   const d = x => { const p = parseIso(x.dt); return `${p.getDate()} ${p.toLocaleDateString('uk', { month: 'short' }).replace('.', '')}`; };
   return `<aside class="sp-side"><h4>📅 Коли закінчиться абонемент</h4><p class="sp-hint">За поточним розкладом, з переносами й заморозками</p><ol>${rows.map(x => `<li class="${x.r <= 0 ? 'sp-bad' : x.r <= 2 ? 'sp-warn' : ''}">
-    ${faceOf(x.n)}<div><b>${esc(x.n)}</b><small>${x.r <= 0 ? `оплачені заняття закінчились${x.due ? ` · наступне ${d(x.due)}` : ''}` : `залишилось ${x.r} · останнє ${x.last ? d(x.last) : 'поза 3 міс.'}`}</small></div>
-    <span class="sp-due">${x.r <= 0 ? 'оплата зараз' : x.due ? `оплата до ${d(x.due)}` : '—'}</span></li>`).join('')}</ol></aside>`;
+    ${faceOf(x.n)}<div><b><button class="sp-name" data-prof="${esc(x.n)}">${esc(x.n)}</button></b><small>${x.r <= 0 ? `оплачені заняття закінчились${x.due ? ` · наступне ${d(x.due)}` : ''}` : `залишилось ${x.r} · останнє ${x.last ? d(x.last) : 'поза 3 міс.'}`}</small></div>
+    <span class="sp-due">${x.r <= 0 ? 'оплата зараз' : x.due ? `оплата до ${d(x.due)}` : '—'}</span>${x.r <= 3 ? `<button class="sp-rem" data-sprem="${esc(x.n)}" title="Скопіювати нагадування батькам з датою й сумою">📋 Нагадати</button>` : ''}</li>`).join('')}</ol></aside>`;
 }
+// 👤 Профіль учня одним екраном: відвідування за пів року, ДЗ і роботи, карта, теми, важкі теми, оплати
+function openProfile(n) {
+  const st = students[n] || {}, recs = recordsBy()[n] || [], r = remaining(st.paid, recs), f = payForecast(r, futureLessons()[n]), pr = progress(recs);
+  const months = Array.from({ length: 6 }, (_, i) => shiftMonth(monthKey(), i - 5));
+  const mo = months.map(m => { const xs = recs.filter(x => x.date.startsWith(m)); return { m, p: xs.filter(x => x.status === 'present').length, a: xs.filter(x => x.status === 'absent').length, e: xs.filter(x => x.status === 'excused').length }; });
+  const mx = Math.max(1, ...mo.map(x => x.p + x.a + x.e));
+  const ns = notesOf(n), mine = Object.values(subs).filter(x => x.token === st.token), byHw = {};
+  for (const x of mine) if (!byHw[x.hw] || ms(x.created) > ms(byHw[x.hw].created)) byHw[x.hw] = x;
+  const given = ns.filter(x => x.homework && x.date >= months[0]), sent = given.filter(x => byHw[x.date]), okHw = given.filter(x => byHw[x.date]?.status === 'ok');
+  const works = Object.entries(st.works || {}).map(([id, w]) => ({ id, ...w, sub: byHw[id] })).sort((a, b) => b.date.localeCompare(a.date));
+  const scored = works.filter(w => w.sub?.score != null), avg = scored.length ? scored.reduce((a, w) => a + w.sub.score / (w.max || 12), 0) / scored.length : null;
+  const hard = [...ns.filter(x => byHw[x.date]?.status === 'redo' && x.topic).map(x => x.topic), ...works.filter(w => w.sub && (w.sub.status === 'redo' || (w.sub.score != null && w.sub.score < (w.max || 12) * .7))).map(w => w.topic || 'Робота')];
+  const ml = typeof kMapLessons === 'function' ? kMapLessons({ present: pr.present, map: st.map, test: st.test }) : pr.present, wi = Math.min(Math.floor(ml / 6), 7), worlds = typeof kMapOf === 'function' ? kMapOf(st.course) : [];
+  const pays = Object.values(payments).filter(p => p.student === n).sort((a, b) => b.date.localeCompare(a.date));
+  const dlg = $('#profDlg');
+  dlg.innerHTML = `<form method="dialog" class="pf">
+    <header class="pf-hd">${faceOf(n)}<div><h3>${esc(n)}</h3><p>${st.course ? esc(st.course) : 'Курс не вказано'}${st.aud ? ' · ' + esc(AUDS.find(a => a[0] === st.aud)?.[1] || '') : ''}${st.bday ? ` · 🎂 ${wdBday(st.bday)}` : ''}</p></div><button class="x" value="close" aria-label="Закрити">✕</button></header>
+    <div class="pf-kpi">
+      <div><small>Абонемент</small><b class="${r <= 0 ? 'bad' : r <= 2 ? 'warn' : ''}">${r}</b><span>${f.due ? `оплата до ${shortDate(f.due.dt)}` : r <= 0 ? 'оплата зараз' : 'залишилось'}</span></div>
+      <div><small>Уроків усього</small><b>${pr.present}</b><span>поспіль ${pr.streak}, рекорд ${pr.best}</span></div>
+      <div><small>ДЗ за пів року</small><b>${given.length ? Math.round(sent.length / given.length * 100) : 0}%</b><span>здано ${sent.length} з ${given.length}, зараховано ${okHw.length}</span></div>
+      <div><small>Карта</small><b>${wi >= 7 ? '👾' : 'Світ ' + (wi + 1)}</b><span>${wi >= 7 ? 'бос-екзамен' : esc(worlds[wi] || '')}</span></div>
+    </div>
+    <section><h4>Відвідування за пів року</h4><div class="pf-bars">${mo.map(x => `<div title="був ${x.p}, пропуски ${x.a}, перенесено ${x.e}"><div class="pf-col"><i class="p" style="height:${x.p / mx * 100}%"></i><i class="a" style="height:${x.a / mx * 100}%"></i><i class="e" style="height:${x.e / mx * 100}%"></i></div><small>${new Date(x.m + '-15T12:00').toLocaleDateString('uk', { month: 'short' }).replace('.', '')}</small><b>${x.p}</b></div>`).join('')}</div>
+      <p class="pf-leg"><span class="p"></span>був <span class="a"></span>пропуск <span class="e"></span>перенос</p></section>
+    <div class="pf-two">
+      <section><h4>Останні теми</h4>${ns.length ? `<ol class="pf-l">${ns.slice(0, 8).map(x => `<li><time>${shortDate(x.date)}</time>${esc(x.topic || '—')}${x.homework ? ` <em class="pf-hw pf-hw-${byHw[x.date]?.status || 'none'}">${byHw[x.date] ? ST_LABEL[byHw[x.date].status] : 'ДЗ не здано'}</em>` : ''}</li>`).join('')}</ol>` : '<p class="pf-mute">Нотаток ще немає</p>'}</section>
+      <section><h4>Даються важче</h4>${hard.length ? `<ul class="pf-l">${[...new Set(hard)].slice(0, 6).map(t => `<li>⚠️ ${esc(t)}</li>`).join('')}</ul>` : '<p class="pf-mute">Усе йде рівно: ні доопрацювань, ні низьких балів</p>'}
+        <h4>Роботи</h4>${works.length ? `<ul class="pf-l">${works.slice(0, 5).map(w => `<li>${WORK[w.type]?.[0] || '🛠'} ${esc(w.topic || '')} · ${w.sub ? (w.sub.score != null ? `${w.sub.score} з ${w.max || 12}` : ST_LABEL[w.sub.status]) : 'не здано'}</li>`).join('')}</ul>${avg != null ? `<p class="pf-mute">Середній результат ${Math.round(avg * 100)}%</p>` : ''}` : '<p class="pf-mute">Робіт ще не задавали</p>'}</section>
+    </div>
+    <section><h4>Оплати</h4><p class="pf-pay">${pays.length ? `Усього ${money(pays.reduce((a, p) => a + (p.amount || 0), 0))} · остання ${shortDate(pays[0].date)} (${money(pays[0].amount || 0)}) · уроку в середньому ${money(Math.round(pplOf(n)))}` : 'Оплат ще не було'}</p></section>
+    <div class="pf-act"><button type="button" class="ghost link-btn" data-pfa="rem">📋 Нагадування про оплату</button><button type="button" class="ghost link-btn" data-pfa="rep">📊 Звіт батькам</button><button type="button" class="ghost link-btn" data-pfa="med">🏅 Медаль</button><button type="button" class="ghost link-btn" data-pfa="cert">🎓 Сертифікат</button></div>
+  </form>`;
+  dlg.onclick = e => { const a = e.target.closest('[data-pfa]')?.dataset.pfa; if (!a) return;
+    if (a === 'rem') return copyText(msgRemind(n), 'Нагадування скопійовано — встав у месенджер');
+    if (a === 'rep') return copyText(msgReport(n), 'Звіт скопійовано — встав у месенджер');
+    dlg.close(); if (a === 'med') openAwards(n); if (a === 'cert') openCertIssue(n); };
+  if (!dlg.open) dlg.showModal();
+}
+document.addEventListener('click', e => {
+  const pf = e.target.closest('[data-prof]');
+  if (pf && isTeacher) { e.preventDefault(); return openProfile(pf.dataset.prof); }
+  const rm = e.target.closest('[data-sprem]');
+  if (rm && isTeacher) return copyText(msgRemind(rm.dataset.sprem), `Нагадування для ${rm.dataset.sprem} скопійовано — встав у месенджер батькам`);
+});
 function renderStats(rem = (r => n => remaining(students[n]?.paid, r[n] || []))(recordsBy())) {
   $('#monthLabel').textContent = monthName(statMonth);
   const s = monthStats(statMonth);
@@ -1521,6 +1622,15 @@ function renderStats(rem = (r => n => remaining(students[n]?.paid, r[n] || []))(
         <div><dt>⭐ Оцінка уроків</dt><dd>${s.rate ? s.rate.toFixed(1) : '—'}<small> · ${s.rated} ${plural(s.rated, 'відгук', 'відгуки', 'відгуків')}</small></dd></div>
       </dl>
     </div>
+    ${(() => { const cur = statMonth === monthKey(), fc = cur ? incomeForecast(rem) : null, hr = hourRate(statMonth);
+      return `<div class="sx">
+        ${cur ? `<section class="sx-c"><small>Очікується до кінця місяця</small><strong>${fc.sum ? '+' + money(fc.sum) : '—'}</strong>
+          <p>${fc.list.length ? fc.list.map(x => `<button class="sx-n" data-prof="${esc(x.n)}">${esc(x.n)}</button> ${money(x.sum)}${x.due ? ` до ${parseIso(x.due).getDate()}.${pad(parseIso(x.due).getMonth() + 1)}` : ' зараз'}`).join(' · ') : 'За розкладом цього місяця ніхто не має поповнювати абонемент'}</p>
+          ${cur ? `<small class="sx-t">Разом за місяць буде ≈ ${money(s.income + fc.sum)}</small>` : ''}</section>` : ''}
+        <section class="sx-c"><small>Реальна ціна години</small><strong>${hr.hours ? money(Math.round(hr.rate)) : '—'}</strong>
+          <p>${hr.hours ? `${hr.hours} ${plural(hr.hours, 'година', 'години', 'годин')} роботи${hr.trials ? `, з них ${hr.trials} ${plural(hr.trials, 'пробний', 'пробні', 'пробних')} безкоштовно` : ''} · уроки за ціною абонементів зі знижками` : 'Ще немає проведених уроків'}</p>
+          ${hr.hours && hr.nominal ? `<small class="sx-t ${hr.rate < hr.nominal ? 'sx-down' : 'sx-up'}">Номінал ${money(hr.nominal)} · ${hr.rate < hr.nominal ? '−' : '+'}${Math.abs(Math.round((hr.rate / hr.nominal - 1) * 100))}%</small>` : ''}</section>
+      </div>`; })()}
     ${payLog}
     <h4 class="sep">Дохід за 6 місяців</h4>
     <div class="bars" role="img" aria-label="Дохід по місяцях">
@@ -1602,10 +1712,12 @@ $('#trials').onclick = e => { const t = e.target.closest('[data-trial]'); if (t)
 // ----- Готові повідомлення батькам (копіюються в буфер) -----
 const lessonsWord = n => plural(n, 'заняття', 'заняття', 'занять');
 function msgRemind(n) {
-  const r = remaining(students[n]?.paid, recordsBy()[n] || []);
+  const r = remaining(students[n]?.paid, recordsBy()[n] || []), f = payForecast(r, futureLessons()[n]);
+  const dd = x => `${DAYS[dayIdx(parseIso(x.dt))].toLowerCase()}, ${longDate(x.dt)}`;
   return `Добрий день! 😊\nНагадую, що в абонементі ${n} ${r > 0 ? `залишилось ${r} ${lessonsWord(r)}` : 'заняття вже закінчились'}.\n` +
-    `Щоб продовжити навчання без перерви, можна оплатити наступний абонемент:\n` +
-    PACKS.filter(p => p.n > 1).map(p => `• ${p.n} занять — ${money(p.sum)} (${money(p.sum / p.n)} за заняття)`).join('\n') +
+    (f.last ? `Останнє оплачене заняття — ${dd(f.last)}.\n` : '') +
+    (f.due ? `Щоб наступне заняття (${dd(f.due)}) відбулося без перерви, оплатіть, будь ласка, абонемент до цього дня:\n` : `Щоб продовжити навчання без перерви, можна оплатити наступний абонемент:\n`) +
+    PACKS.filter(p => p.n > 1).map(p => `• ${p.n} занять — ${money(packSum(n, p))} (${money(packSum(n, p) / p.n)} за заняття)`).join('\n') +
     `\nДякую! 🙌`;
 }
 function msgReport(n, m = iso(new Date()).slice(0, 7)) {
@@ -2151,6 +2263,42 @@ $('#trialBtn').onclick = () => {
   $('#freeHint').scrollIntoView({ block: 'center', behavior: 'smooth' });
 };
 
+// ↔ Перенесення перетягуванням (сітка викладача): постійний урок → скасування з «→ новий час» + новий урок; разовий — просто пересуваємо
+const ddOk = s => !!(s && s.student && !s.cancelled && !s.frozen && s.kind !== 'busy' && s.kind !== 'trial');
+let ddFrom = null;
+$('#grid').addEventListener('dragstart', e => {
+  const c = e.target.closest?.('[draggable][data-date]'); if (!c || !isTeacher) return;
+  ddFrom = { date: c.dataset.date, h: +c.dataset.hour }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', c.dataset.date);
+  document.body.classList.add('dd-on');
+});
+$('#grid').addEventListener('dragend', () => { ddFrom = null; document.body.classList.remove('dd-on'); document.querySelectorAll('.dd-over').forEach(x => x.classList.remove('dd-over')); });
+$('#grid').addEventListener('dragover', e => {
+  const c = ddFrom && e.target.closest('.slot[data-date]'); if (!c) return;
+  const s = slotsOn(c.dataset.date)[+c.dataset.hour], ok = (!s || s.cancelled || s.frozen) && instant(c.dataset.date, +c.dataset.hour * 60, BASE_TZ) > Date.now();
+  if (!ok) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+  document.querySelectorAll('.dd-over').forEach(x => x !== c && x.classList.remove('dd-over')); c.classList.add('dd-over');
+});
+$('#grid').addEventListener('drop', e => {
+  const c = e.target.closest('.slot[data-date]'), f = ddFrom; if (!c || !f) return;
+  e.preventDefault(); ddDrop(f.date, f.h, c.dataset.date, +c.dataset.hour);
+});
+function ddDrop(date, h, to, th) {
+  const s = slotsOn(date)[h], busy = slotsOn(to)[th];
+  if (!ddOk(s) || (date === to && h === th)) return;
+  if (busy && !busy.cancelled && !busy.frozen) return toast(`Цей час уже зайнятий: ${busy.student || 'зайнято'}`);
+  const n = s.student, a = `${date} ${h}`, b = `${to} ${th}`;
+  if (!confirm(`Перенести ${n}: ${shortSlot(a)} → ${shortSlot(b)}?\n\nOK — учень попросив (перенос)\nСкасувати — нічого не міняти`)) return;
+  const bt = F.writeBatch(db);
+  if (s.kind === 'regular') {
+    const cRef = F.doc(F.collection(db, 'changes')), oRef = F.doc(F.collection(db, 'changes'));
+    bt.set(cRef, { date, hour: h, student: n, kind: 'cancel', to: b, link: oRef.id });
+    bt.set(oRef, { date: to, hour: th, student: n, kind: 'moved', from: a, link: cRef.id });
+  } else {
+    bt.update(F.doc(db, 'changes', s.id), { date: to, hour: th });
+    const link = changes[s.id]?.link; if (link && changes[link]) bt.update(F.doc(db, 'changes', link), { to: b });
+  }
+  run(bt.commit().then(() => { toast(`${n}: перенесено на ${shortSlot(b)}`); notifyStudent(n, 'sched', `Заняття ${shortSlot(a)} перенесено на ${shortSlot(b)} (за Києвом).`); }));
+}
 $('#grid').onclick = $('#agenda').onclick = e => {
   const day = e.target.closest('.dchip');
   if (day) { mDay = +day.dataset.i; return render(); }
@@ -2205,6 +2353,11 @@ $('#wd').onclick = e => {
   if (t.closest('[data-wdnote]')) return openNote(t.closest('[data-wdnote]').dataset.wdnote, tzParts(BASE_TZ, Date.now()).date);
   if (t.closest('[data-wdfloat]')) return wdFloat();
   if (t.closest('[data-wdoff]')) return openDayOff();
+  const wday = t.closest('[data-wdday]');
+  if (wday) { wdDay = wdDay === wday.dataset.wdday ? null : wday.dataset.wdday; return render(); }
+  const wc = t.closest('[data-wdcopy]');
+  if (wc) { const d = wc.dataset.wdcopy; return copyText(`Вільний час ${longDate(d)} (${DAYS[dayIdx(parseIso(d))].toLowerCase()}), за Києвом: ${wdRanges(wdFree(d))}. Який час вам зручніше?`, 'Скопійовано — встав у месенджер'); }
+  if (t.closest('[data-wdaward]')) return openAwards(t.closest('[data-wdaward]').dataset.wdaward);
   if (t.closest('[data-wdcert]')) return openCertIssue(t.closest('[data-wdcert]').dataset.wdcert);
   if (t.closest('[data-wdgo]')) return setView('tab:' + t.closest('[data-wdgo]').dataset.wdgo);
 };
@@ -4729,7 +4882,7 @@ $('#awardGrid').onclick = e => {
   const b = e.target.closest('[data-medal]');
   if (!b) return;
   const n = $('#awardDlg').dataset.name, m = b.dataset.medal, has = (students[n]?.badges || []).includes(m);
-  run(F.setDoc(F.doc(db, 'students', n), { badges: has ? F.arrayRemove(m) : F.arrayUnion(m) }, { merge: true }).then(() => {
+  run(F.setDoc(F.doc(db, 'students', n), { badges: has ? F.arrayRemove(m) : F.arrayUnion(m), ...(has ? {} : { praisedAt: iso(new Date()) }) }, { merge: true }).then(() => {
     if (!has) { notifyStudent(n, 'badge', `Нова медаль: ${m} (+${XP.medal} XP)`); toast(`${n} отримує медаль ${m}`); }
   }));
 };

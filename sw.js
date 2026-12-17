@@ -1,14 +1,13 @@
 // Спочатку мережа (щоб оновлення одразу доходили), без мережі — збережена копія сторінки
-const CACHE = 'rozklad-v59';
+const CACHE = 'rozklad-v60';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(
-    fetch(e.request)
-      .then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }))
-  );
+  const net = fetch(e.request).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; });
+  // точний збіг (з ?v=), щоб нова сторінка не взяла старий скрипт; без мережі — будь-яка збережена копія
+  const slow = new Promise(ok => setTimeout(ok, 3000)).then(() => caches.match(e.request)).then(r => r || net);
+  e.respondWith(Promise.race([net, slow]).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
 // Push від FCM (нагадування про урок): дані в data — показуємо самі
 self.addEventListener('push', e => {

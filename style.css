@@ -2832,3 +2832,65 @@ body.aud-adults .me-tabs button i { filter: grayscale(.6); }
 .label, .sep, .ov-k, .mp-k, .ci-lbl, .ah-sec { font-size: 13px !important; }
 .grad, .lw span, .ty-res-big, .mp-big b { background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; color: var(--acc) !important; animation: none !important; }
 .ci-kick { color: var(--acc) !important; }
+
+/* ---------- Кабінет викладача: прогноз доходу, ціна години (sx-), нагадування в «Коли закінчиться» ---------- */
+.sx{display:grid;grid-template-columns:1.4fr 1fr;gap:12px;margin:14px 0}
+.sx-c{padding:14px 16px;border-radius:14px;background:rgba(127,127,127,.07)}
+.sx-c:first-child:last-child{grid-column:1/-1}
+.sx-c>small{display:block;font-size:13px;opacity:.7}
+.sx-c strong{display:block;font-size:26px;line-height:1.2;margin:2px 0 6px;font-variant-numeric:tabular-nums}
+.sx-c p{margin:0;font-size:13px;line-height:1.5}
+.sx-n{all:unset;cursor:pointer;font-weight:600;text-decoration:underline dotted;text-underline-offset:3px}
+.sx-t{display:block;margin-top:6px;font-size:12px;opacity:.75}
+.sx-down{color:#D97706;opacity:1}.sx-up{color:#16A34A;opacity:1}
+@media (max-width:640px){.sx{grid-template-columns:1fr}}
+.sp-name{all:unset;cursor:pointer}.sp-name:hover{text-decoration:underline}
+.sp-rem{margin-left:auto;padding:3px 8px;border:1px solid rgba(127,127,127,.3);border-radius:8px;background:none;color:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.sp-rem:hover{border-color:var(--acc)}
+/* похвала й тиждень у «Робочому дні» */
+.wd-n-praise{border:0;text-align:left;font:inherit;color:inherit;cursor:pointer;background:rgba(234,179,8,.12)}
+.wd-wk{margin-top:14px}
+.wd-wk-h{margin:0 0 6px;font-size:13px;opacity:.7}
+.wd-wk-g{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.wd-wd{display:grid;justify-items:center;gap:1px;padding:6px 2px;border:1px solid rgba(127,127,127,.2);border-radius:10px;background:none;color:inherit;font:inherit;cursor:pointer;min-width:0}
+.wd-wd b{font-size:13px}.wd-wd small{font-size:11px;opacity:.6}
+.wd-wd span{font-size:11px;opacity:.8}
+.wd-wd em{font-style:normal;font-size:11px;font-weight:600;color:#16A34A}
+.wd-wd.full em{color:inherit;opacity:.5}
+.wd-wd.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.wd-wk-free{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:8px;font-size:14px}
+.wd-wk-free p{margin:0}
+.ts-hrs{display:flex;gap:8px}.ts-hrs select{flex:1}
+/* перетягування в сітці */
+.slot[draggable=true]{cursor:grab}
+body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
+/* профіль учня (pf-) */
+.pf-dlg{width:min(760px,96vw)}
+.pf{display:grid;gap:16px}
+.pf-hd{display:flex;align-items:center;gap:12px}
+.pf-hd h3{margin:0}.pf-hd p{margin:2px 0 0;font-size:13px;opacity:.7}
+.pf-hd .x{margin-left:auto}
+.pf h4{margin:0 0 8px;font-size:14px}
+.pf-kpi{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:8px}
+.pf-kpi>div{display:grid;gap:2px;padding:12px;border-radius:12px;background:rgba(127,127,127,.09)}
+.pf-kpi small{font-size:12px;opacity:.65}
+.pf-kpi b{font-size:22px;line-height:1.15}
+.pf-kpi b.bad{color:#DC2626}.pf-kpi b.warn{color:#D97706}
+.pf-kpi span{font-size:12px;opacity:.75}
+.pf-bars{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;align-items:end}
+.pf-bars>div{display:grid;justify-items:center;gap:3px;font-size:12px}
+.pf-col{display:flex;flex-direction:column-reverse;width:100%;max-width:38px;height:90px;border-radius:6px;overflow:hidden;background:rgba(127,127,127,.08)}
+.pf-col i{display:block;width:100%}
+.pf-col .p,.pf-leg .p{background:#22C55E}.pf-col .a,.pf-leg .a{background:#EF4444}.pf-col .e,.pf-leg .e{background:#94A3B8}
+.pf-leg{margin:6px 0 0;font-size:12px;opacity:.75}
+.pf-leg span{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 4px 0 10px}
+.pf-leg span:first-child{margin-left:0}
+.pf-two{display:grid;grid-template-columns:1.3fr 1fr;gap:20px}
+.pf-l{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:5px;font-size:14px}
+.pf-l time{display:inline-block;min-width:58px;opacity:.6;font-size:12px}
+.pf-hw{font-style:normal;font-size:11px;padding:1px 6px;border-radius:6px;background:rgba(127,127,127,.12);white-space:nowrap}
+.pf-hw-ok{background:rgba(34,197,94,.15)}.pf-hw-redo{background:rgba(234,179,8,.18)}.pf-hw-none{background:rgba(239,68,68,.12)}
+.pf-mute{margin:0 0 12px;font-size:13px;opacity:.7}
+.pf-pay{margin:0;font-size:14px}
+.pf-act{display:flex;flex-wrap:wrap;gap:8px}
+@media (max-width:640px){.pf-kpi{grid-template-columns:1fr 1fr}.pf-two{grid-template-columns:1fr}.pf-bars{gap:6px}}
