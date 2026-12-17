@@ -285,7 +285,7 @@ function chip(s, q) {
   const dim = q && !s.student.toLowerCase().includes(q) ? ' dim' : '';
   const tag = s.cancelled ? `<em>${s.to ? '→ ' + shortSlot(s.to) : 'скасовано'}</em>`
     : s.kind !== 'regular' ? `<em>${KIND[s.kind]}</em>` : '';
-  return `<span class="chip k-${s.kind}${s.cancelled ? ' off' : ''}${dim}" style="--h:${hue(s.student)}"><span>${esc(s.student)}</span>${tag}</span>`;
+  return `<span class="chip k-${s.kind}${s.cancelled ? ' off' : ''}${dim}" style="--h:${hue(s.student)};${s.kind === 'regular' ? subjColor(s.student) : ''}"><span>${esc(s.student)}</span>${tag}</span>`;
 }
 
 // ---------- Публічна частина ----------
@@ -532,6 +532,52 @@ function dayOffSlots(from, to) {
   return out;
 }
 const WD_WHY = { sick: 'Викладач захворів', vac: 'Викладач у відпустці', other: 'Заняття не відбудеться' };
+
+// ---------- ⚙️ Налаштування викладача (зберігаються на цьому пристрої) ----------
+const TS_ACC = [['', 'Стандартний'], ['#3D5AFE', 'Синій'], ['#7C3AED', 'Фіолетовий'], ['#0E9F7E', "М'ятний"], ['#E8590C', 'Помаранчевий'], ['#D6336C', 'Малиновий'], ['#0891B2', 'Бірюзовий']];
+const TS_SUBJ = ['#4F6BFF', '#12B886', '#F59F00', '#E64980', '#7950F2', '#15AABF', '#FA5252', '#82C91E'];
+const TS_BG = [['', 'Аврора'], ['calm', 'Приглушений'], ['none', 'Без фону']];
+const TS_SND = [['bell', 'Дзвіночок'], ['soft', "М'який акорд"], ['pop', 'Клік'], ['off', 'Без звуку']];
+const tSave = p => { try { localStorage.setItem('rozklad-tprefs', JSON.stringify(p)); } catch {} applyTPrefs(); render(); };
+function applyTPrefs() {
+  const p = isTeacher ? tPrefs() : {}, b = document.body;
+  b.style.setProperty('--acc', p.acc || ''); b.style.setProperty('--acc2', p.acc || '');
+  if (!p.acc) { b.style.removeProperty('--acc'); b.style.removeProperty('--acc2'); }
+  b.classList.toggle('t-hidemoney', !!p.hide);
+  b.classList.toggle('t-compact', !!p.compact);
+  b.classList.toggle('t-bg-calm', p.bg === 'calm');
+  b.classList.toggle('t-bg-none', p.bg === 'none');
+}
+// колір предмета для клітинки розкладу (лише у викладача, якщо задано)
+const subjColor = n => { if (!isTeacher) return ''; const c = tPrefs().subj?.[students[n]?.course]; return c ? `--k:${c};` : ''; };
+function openTSet() {
+  const p = tPrefs(), dlg = $('#tSet'), courses = [...new Set(allNames().map(n => students[n]?.course).filter(Boolean))].sort();
+  const seg = (k, opts) => `<div class="ts-seg">${opts.map(([v, t]) => `<label><input type="radio" name="${k}" value="${v}"${(p[k] || '') === v ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div>`;
+  dlg.innerHTML = `<form method="dialog" class="ts">
+    <header><h3>Налаштування</h3><button class="x" value="close" aria-label="Закрити">✕</button></header>
+    <section><h4>Тема</h4>${seg('theme', [['light', 'Світла'], ['dark', 'Темна']])}</section>
+    <section><h4>Акцентний колір</h4><div class="ts-acc">${TS_ACC.map(([c, t]) => `<label title="${t}"><input type="radio" name="acc" value="${c}"${(p.acc || '') === c ? ' checked' : ''}><i style="${c ? `background:${c}` : ''}" class="${c ? '' : 'ts-def'}"></i><span class="sr">${t}</span></label>`).join('')}</div></section>
+    <section><h4>Фон</h4>${seg('bg', TS_BG)}</section>
+    <section><h4>Розклад</h4>${seg('compact', [['', 'Просторий'], ['1', 'Компактний']])}</section>
+    <section><h4>Звук нагадувань</h4>${seg('sound', TS_SND.map(([v, t]) => [v === 'bell' ? '' : v, t]))}<p class="ts-hint">Звучить за 5 хвилин до заняття</p></section>
+    <section class="ts-row"><label class="ts-sw"><input type="checkbox" name="hide"${p.hide ? ' checked' : ''}><span></span>Сховати фінанси від сторонніх очей</label><p class="ts-hint">Суми в статистиці розмиті, поки не наведеш чи не торкнешся</p></section>
+    ${isWinter() ? `<section class="ts-row"><label class="ts-sw"><input type="checkbox" name="snow"${snowOn() ? ' checked' : ''}><span></span>Святкові анімації (сніг)</label></section>` : ''}
+    ${courses.length ? `<section><h4>Кольори предметів у розкладі</h4><div class="ts-subj">${courses.map(c => `<div><span>${esc(c)}</span><div class="ts-dots">${['', ...TS_SUBJ].map(col => `<label><input type="radio" name="s:${esc(c)}" value="${col}"${(p.subj?.[c] || '') === col ? ' checked' : ''}><i style="${col ? `background:${col}` : ''}" class="${col ? '' : 'ts-def'}"></i></label>`).join('')}</div></div>`).join('')}</div></section>` : ''}
+  </form>`;
+  const th = dlg.querySelector(`[name=theme][value=${darkNow() ? 'dark' : 'light'}]`); if (th) th.checked = true;
+  dlg.onchange = e => {
+    const t = e.target, q = tPrefs();
+    if (t.name === 'theme') { if ((t.value === 'dark') !== darkNow()) $('#theme').click(); return render(); }
+    if (t.name === 'snow') return toggleSnow();
+    if (t.name === 'hide') q.hide = t.checked;
+    else if (t.name.startsWith('s:')) { q.subj = { ...q.subj, [t.name.slice(2)]: t.value }; if (!t.value) delete q.subj[t.name.slice(2)]; }
+    else { q[t.name] = t.value; if (!t.value) delete q[t.name]; }
+    tSave(q);
+    if (t.name === 'sound') tSound(t.value || 'bell');
+  };
+  if (!dlg.open) dlg.showModal();
+}
+$('#tSetBtn').onclick = openTSet;
 
 // Майбутні заняття за розкладом (з переносами, скасуваннями й заморозкою) для всіх одразу: ім'я → [{dt,h,t}]
 function futureLessons(days = 91) {
@@ -972,6 +1018,7 @@ function renderNav() {
     teacherNav && ['go:tab:trials', '🎁', 'Пробні уроки', cnt('#trialCount') ? `заплановано ${cnt('#trialCount')}` : ''],
     teacherNav && ['go:tab:contest', '🏆', 'Челендж місяця', contest[monthKey()] ? contest[monthKey()].title : 'не оголошено'],
     teacherNav && ['go:tab:stats', '📊', 'Статистика', ''],
+    teacherNav && ['tset', '⚙️', 'Налаштування кабінету', 'тема, колір, звук, фінанси'],
     teacherNav && ['backup', '⬇️', 'Завантажити копію даних', lastBackupText()],
     ['notif', '🔔', 'Сповіщення на пристрої', perm],
     ['theme', '🌓', 'Тема', darkNow() ? 'Темна' : 'Світла'],
@@ -1177,6 +1224,7 @@ function recordsBy() {
 function renderTeacher() {
   $('#seed').hidden = Object.keys(lessons).length > 0;
   $('#names').innerHTML = allNames().map(n => `<option value="${esc(n)}">`).join('');
+  applyTPrefs();
   const recs = recordsBy();
   const rem = n => remaining(students[n]?.paid, recs[n] || []);
   renderMarks(rem);
@@ -5880,6 +5928,7 @@ $('#setList').onclick = e => {
   if (a === 'tg') window.open(TG, '_blank', 'noopener');
   if (a === 'logout') forget();
   if (a === 'backup') downloadBackup();
+  if (a === 'tset') openTSet();
   if (a === 'teacher') $('#login').click();
 };
 $('#signinForm').onsubmit = e => {

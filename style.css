@@ -2649,3 +2649,40 @@ button.wd-n { cursor: pointer; } button.wd-n:hover { border-color: var(--acc, #4
 #wdFloat button { position: absolute; top: 6px; right: 6px; background: none; border: 0; color: #fff; opacity: .7; cursor: pointer; font-size: 14px; }
 @media (max-width: 900px) { .wd-box { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .wd-r { grid-template-columns: 44px minmax(0, 1fr) auto; } .wd-r > .tag { display: none; } .wd-brk { padding-left: 64px; } }
+
+/* Налаштування викладача */
+.ts-dlg { width: min(520px, 94vw); padding: 0; border: 0; border-radius: 20px; background: var(--surf, #fff); color: var(--ink); }
+.ts { padding: 20px; display: grid; gap: 16px; max-height: 86vh; overflow: auto; }
+.ts header { display: flex; justify-content: space-between; align-items: center; }
+.ts header h3 { margin: 0; font-size: 20px; font-weight: 600; }
+.ts h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--mute); }
+.ts-hint { margin: 4px 0 0; font-size: 12px; color: var(--mute); }
+.ts input[type=radio], .ts input[type=checkbox] { position: absolute; opacity: 0; pointer-events: none; }
+.ts-seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(120,130,160,.1); width: fit-content; max-width: 100%; }
+.ts-seg span { display: block; padding: 6px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; color: var(--mute); }
+.ts-seg input:checked + span { background: var(--surf, #fff); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.ts-seg input:focus-visible + span, .ts-acc input:focus-visible + i, .ts-dots input:focus-visible + i { outline: 2px solid var(--acc); outline-offset: 2px; }
+.ts-acc, .ts-dots { display: flex; flex-wrap: wrap; gap: 8px; }
+.ts-acc i, .ts-dots i { display: block; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.1); }
+.ts-dots i { width: 24px; height: 24px; }
+.ts-def { background: conic-gradient(#3D5AFE, #7C3AED, #0E9F7E, #3D5AFE); }
+.ts-dots .ts-def { background: none; box-shadow: inset 0 0 0 2px var(--line); }
+.ts-acc input:checked + i, .ts-dots input:checked + i { box-shadow: 0 0 0 2px var(--surf, #fff), 0 0 0 4px var(--ink); }
+.ts-sw { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.ts-sw span { flex: none; width: 40px; height: 24px; border-radius: 12px; background: rgba(120,130,160,.3); position: relative; transition: background .15s; }
+.ts-sw span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.ts-sw input:checked + span { background: var(--acc); } .ts-sw input:checked + span::after { transform: translateX(16px); }
+.ts-sw input:focus-visible + span { outline: 2px solid var(--acc); outline-offset: 2px; }
+.ts-subj { display: grid; gap: 10px; }
+.ts-subj > div { display: grid; gap: 6px; } .ts-subj > div > span { font-size: 13px; }
+.ts .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+/* приховані фінанси */
+body.t-hidemoney .hero-num strong, body.t-hidemoney .pz-hd strong, body.t-hidemoney .pz-sum, body.t-hidemoney .pz-leg, body.t-hidemoney .bars .tip, body.t-hidemoney #statsBody td:nth-child(2) { filter: blur(7px); transition: filter .2s; }
+body.t-hidemoney .hero-num:hover strong, body.t-hidemoney .pz:hover .pz-hd strong, body.t-hidemoney .pz:hover .pz-sum, body.t-hidemoney .pz:hover .pz-leg, body.t-hidemoney .bars:hover .tip, body.t-hidemoney #statsBody tr:hover td:nth-child(2) { filter: none; }
+/* компактний розклад */
+body.t-compact .cell { min-height: 30px; padding: 2px 4px; }
+body.t-compact .chip { padding: 3px 6px; font-size: 13px; }
+body.t-compact .chip em { display: inline; margin: 0 0 0 4px; }
+/* фон */
+body.t-bg-calm { --aur: .2; }
+body.t-bg-none { --aur: 0; }
