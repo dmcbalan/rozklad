@@ -646,7 +646,7 @@ function renderMe() {
           <p class="ov-time">${hm(nv.min)}<span class="ov-cd">⏳ ${cd}</span></p>
           <p class="ov-meta">${next.kind !== 'regular' ? `<span class="ov-tag">${KIND[next.kind]}</span>` : ''}${tz !== BASE_TZ ? `<span>${esc(tzName(tz))} · ${kyivNote(next.h)}</span>` : ''}${me.course ? `<span>📘 ${esc(me.course)}</span>` : ''}</p>
           ${live ? `<a class="ov-join" href="${MEET}" target="_blank" rel="noopener">🎥 ${mins > 0 ? `Приєднатися · старт через ${Math.ceil(mins)} хв` : 'Приєднатися до уроку'}</a>` : '<p class="ov-hint">Кнопка входу на урок з\'явиться тут за 10 хв до початку</p>'}`
-          : '<p class="ov-day">Поки не заплановано</p><p class="ov-hint">Щойно викладач поставить заняття — воно з\'явиться тут</p>'}
+          : '<p class="ov-day">Поки не заплановано</p><p class="ov-hint">Щойно викладач поставить заняття — воно з\'явиться тут. А поки:</p><div class="ov-empty-go"><button data-gotab="me-typing">🎯 Пройти тренажер</button><button data-gotab="me-map">🗺️ Продовжити навчання</button></div>'}
         ${pushBtn()}
       </section>
       <section class="ov-bal${r <= 0 ? ' bad' : r <= 2 ? ' warn' : ''}">
@@ -1196,6 +1196,7 @@ function render() {
   renderGrid(q, v, on);
   renderAgenda(q, v, on);
   renderMe();
+  if (me && typeof kidsRender === 'function') kidsRender(); // kids.js: монети, місії, карта, магазин
   if (isTeacher) renderTeacher();
   renderNav();
   renderBell();
@@ -6008,6 +6009,7 @@ if (!configured) {
       mine('praise', m => mePraise = m);
       mine('notifs', m => meNotifs = m);
       mine('avatar', m => meAvatar = m.me || {});
+      mine('shop', m => { if (typeof meShop !== 'undefined') meShop = m.me || {}; });
       mine('apps', m => { meApps = m; meAppsReady = true; });
       mine('tree', m => { if (m.me) meTree = m.me; });
       if (token) F.onSnapshot(F.collection(db, 'reviews'), s => { reviewsPub = {}; s.forEach(d => reviewsPub[d.id] = d.data()); render(); }, () => {});

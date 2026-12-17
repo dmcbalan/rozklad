@@ -279,6 +279,18 @@ service cloud.firestore {
           && request.resource.data.updated == request.time;
         allow delete: if isTeacher();
       }
+      // Balan Coins: куплені курсори, отримані нагороди місій, обраний курсор, закріплені розділи, порядок блоків Огляду
+      match /shop/{id} {
+        allow read: if true;
+        allow write: if id == 'me' && exists(/databases/$(db)/documents/public/$(token))
+          && request.resource.data.keys().hasOnly(['bought', 'claimed', 'cursor', 'pins', 'home'])
+          && request.resource.data.get('bought', []) is list && request.resource.data.get('bought', []).size() <= 100
+          && request.resource.data.get('claimed', {}) is map && request.resource.data.get('claimed', {}).size() <= 3000
+          && request.resource.data.get('cursor', '') is string && request.resource.data.get('cursor', '').size() <= 20
+          && request.resource.data.get('pins', []) is list && request.resource.data.get('pins', []).size() <= 12
+          && request.resource.data.get('home', []) is list && request.resource.data.get('home', []).size() <= 12;
+        allow delete: if isTeacher();
+      }
       // Персонаж учня (+ skin — стиль кабінету, відкривається з рівнем)
       match /avatar/{id} {
         allow read: if true;
