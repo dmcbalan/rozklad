@@ -3035,29 +3035,30 @@ function lbRank(list, tab) {
   return rows;
 }
 console.assert(lbRank([{ mx: 5, xp: 1 }, { mx: 9, xp: 1 }, { mx: 5, xp: 1 }], 'month').map(x => x.place).join() === '1,2,2', 'lbRank');
-const lbPts = (x, tab) => tab === 'fire' ? `${x.st} ${plural(x.st, 'урок', 'уроки', 'уроків')}` : `${x[LB_KEY[tab]].toLocaleString('uk')} XP`;
+const lbUnit = (x, tab) => tab === 'fire' ? plural(x.st, 'урок', 'уроки', 'уроків') : 'XP';
+const lbPts = (x, tab) => `${x[LB_KEY[tab]].toLocaleString('uk')} ${lbUnit(x, tab)}`;
+const lbCnt = (x, tab) => `<span data-count="${x[LB_KEY[tab]]}">${x[LB_KEY[tab]].toLocaleString('uk')}</span> ${lbUnit(x, tab)}`;
 function renderBoard() {
   const box = $('#meBoard');
   if (!box || $('#tab-me-board').hidden) return;
   const off = !!meAv().lbOff, myId = token ? refCode(token) : '', list = (board?.list || []).filter(x => !off || x.id !== myId).map(x => ({ ...x })), tab = lbTab; // своє «прибрати» видно одразу, решті — після синхронізації викладача
   const rows = lbRank(list, tab), meRow = rows.find(x => x.id === myId), meAny = list.find(x => x.id === myId);
-  const days = (() => { const t = tzParts(BASE_TZ, Date.now()).date, d = new Date(+t.slice(0, 4), +t.slice(5, 7), 0).getDate(); return d - +t.slice(8, 10) + 1; })();
   const face = (x, px) => avatarSvg(x.av || AV_DEFAULT, x.lvl, px);
-  const note = { month: `Щомісяця всі стартують з нуля — і новачок, і десятий рівень. До фіналу ${days} ${plural(days, 'день', 'дні', 'днів')}.`,
+  const note = { month: 'Щомісяця всі стартують з нуля — і новачок, і десятий рівень.',
     new: `Для тих, хто з нами до ${LB_NEW_DAYS} днів. Тут змагаються лише новачки.`, all: 'Увесь досвід за весь час навчання.', fire: 'Скільки уроків поспіль без пропусків.' }[tab];
   // лаврова гілка (дзеркальна пара) навколо «1»
   const laurel = '<svg class="rt-laur" viewBox="0 0 40 80" aria-hidden="true"><path d="M30 76Q6 56 12 10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>' + [[13, 18, -40], [11, 30, -30], [12, 42, -20], [15, 54, -10], [21, 65, 5]].map(([x, y, r]) => `<ellipse cx="${x + 5}" cy="${y}" rx="7" ry="3.2" transform="rotate(${r} ${x} ${y})" fill="currentColor"/><ellipse cx="${x - 5}" cy="${y + 3}" rx="6" ry="2.8" transform="rotate(${r + 50} ${x} ${y})" fill="currentColor" opacity=".8"/>`).join('') + '</svg>';
   const pod = [rows[1], rows[0], rows[2]].map((x, i) => { const pl = [2, 1, 3][i]; return x ? `<div class="rt-pod p${pl}${x.id === myId ? ' rt-mine' : ''}">
       ${pl === 1 ? '<i class="rt-rays" aria-hidden="true"></i>' + ['s1', 's2', 's3', 's4', 's5'].map(c => `<i class="rt-spk ${c}" aria-hidden="true">✦</i>`).join('') : ''}
-      <div class="rt-pav">${pl === 1 ? '<span class="rt-crown">👑</span>' : ''}${face(x, 96)}</div>
-      <p class="rt-pn"><b>${esc(x.n)}${x.id === myId ? ' (ти)' : ''}</b><small>${lbPts(x, tab)}</small></p>
-      <div class="rt-ped"><i class="rt-lip"></i>${pl === 1 ? laurel + laurel.replace('class="rt-laur"', 'class="rt-laur r"') : ''}<span>${x.place}</span></div></div>` : '<div class="rt-pod empty"></div>'; }).join('');
+      ${pl === 1 ? '<i class="rt-spot" aria-hidden="true"></i>' : ''}
+      <button type="button" class="rt-pav av-live" data-rtpet="${(x.av || AV_DEFAULT).kind}" aria-label="${esc(x.n)} — натисни, щоб озвався">${pl === 1 ? '<span class="rt-crown">👑</span>' : ''}${face(x, pl === 1 ? 150 : 118)}</button>
+      <div class="rt-ped"><i class="rt-lip"></i><p class="rt-pn"><b>${esc(x.n)}${x.id === myId ? ' (ти)' : ''}</b><small>${lbCnt(x, tab)}</small></p>${pl === 1 ? laurel + laurel.replace('class="rt-laur"', 'class="rt-laur r"') : ''}<span>${x.place}</span></div></div>` : '<div class="rt-pod empty"></div>'; }).join('');
   let mine = '';
   if (off) mine = `<div class="rt-me"><h4>🙈 Тебе немає в рейтингу</h4><p>Ти прибрав(ла) себе з рейтингу. Інші учні тебе не бачать.</p><button type="button" class="rt-off" data-rtoff="0">🏆 Повернутися в рейтинг</button></div>`;
   else if (meRow) {
     const k = LB_KEY[tab], third = rows[Math.min(2, rows.length - 1)], gap = meRow.place > 3 ? third[k] - meRow[k] + 1 : 0, top = rows[0][k] || 1;
-    mine = `<div class="rt-me"><h4>👑 Твій рейтинг</h4><div class="rt-mev">${face(meRow, 84)}<div><b>#${meRow.place}</b><span>${lbPts(meRow, tab)}</span></div></div>
-      <div class="rt-bar"><i style="width:${Math.min(100, meRow[k] / top * 100)}%"></i></div>
+    const pc = Math.min(1, meRow[k] / top);
+    mine = `<div class="rt-me"><h4>👑 Твій рейтинг</h4><div class="rt-mev"><span class="rt-ring" style="--p:${(pc * 100).toFixed(1)}">${face(meRow, 84)}<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle class="on" cx="50" cy="50" r="46" pathLength="100"/></svg></span><div><b>#${meRow.place}</b><span>${lbCnt(meRow, tab)}</span><small>${Math.round(pc * 100)}% від лідера</small></div></div>
       <p>${meRow.place === 1 ? 'Ти лідер! Тримай темп 🚀' : meRow.place <= 3 ? 'Ти в трійці лідерів! 🎉' : `До топ-3 залишилось <b>${gap.toLocaleString('uk')}</b> ${tab === 'fire' ? plural(gap, 'урок', 'уроки', 'уроків') : 'XP'}`}</p><button type="button" class="rt-off" data-rtoff="1">🙈 Прибрати мене з рейтингу</button></div>`;
   } else if (meAny && tab === 'new') mine = `<div class="rt-me"><h4>🌱 Ліга новачків</h4><p>Ти вже досвідчений учень — твоя арена «Змагання місяця», там усі з нуля 1-го числа.</p></div>`;
   else if (!meAny) mine = `<div class="rt-me"><h4>👑 Твій рейтинг</h4><p>Тебе ще немає в рейтингу — ти з'явишся після першого уроку.</p></div>`;
@@ -3068,21 +3069,45 @@ function renderBoard() {
   const html = `<div class="rt">
     <header class="rt-hd"><span class="rt-cup">🏆</span><div><h3>Рейтинг учнів</h3><p>Найактивніші учні Balan Study</p></div></header>
     <div class="rt-tabs" role="tablist">${LB_TABS.map(([id, ic, t]) => `<button type="button" role="tab" aria-selected="${tab === id}" class="${tab === id ? 'on' : ''}" data-rttab="${id}"><i>${ic}</i>${t}</button>`).join('')}</div>
-    <p class="rt-note">${note}</p>
+    <p class="rt-note">${tab === 'month' ? `<span class="rt-cd" data-rtend="${lbEnd()}">⏳ <b>—</b></span>` : ''}${note}</p>
     ${!board ? '<p class="rt-empty">Рейтинг завантажується…</p>' : !rows.length ? `<p class="rt-empty">${tab === 'new' ? 'Зараз новачків немає' : 'Поки що тут порожньо'}</p>` : `
     <div class="rt-grid"><div class="rt-main">
       <div class="rt-podium">${pod}</div>
       <table class="rt-tbl"><thead><tr><th>Місце</th><th>Учень</th><th>${tab === 'fire' ? 'Серія' : 'Бали'}</th><th>Рівень</th><th class="rt-hf">🔥</th></tr></thead><tbody>
       ${rows.slice(0, 50).map(x => `<tr class="${x.id === myId ? 'rt-mine' : ''}${x.place <= 3 ? ' rt-top' + x.place : ''}"><td><span class="rt-pl p${x.place}">${x.place}</span></td>
-        <td><span class="rt-who">${face(x, 34)}<b>${x.id === myId ? 'Ти' : esc(x.n)}</b>${x.nw && tab !== 'new' ? '<em title="Новачок">🌱</em>' : ''}</span></td>
+        <td class="rt-wtd"><span class="rt-who">${face(x, 34)}<b>${x.id === myId ? 'Ти' : esc(x.n)}</b>${x.nw && tab !== 'new' ? '<em title="Новачок">🌱</em>' : ''}</span><i class="rt-rb" style="--w:${Math.round(x[LB_KEY[tab]] / (rows[0][LB_KEY[tab]] || 1) * 100)}%"></i></td>
         <td class="rt-pts">${lbPts(x, tab)}</td><td><span class="rt-lv">Lv. ${x.lvl}</span></td><td class="rt-hf">🔥 ${x.st}</td></tr>`).join('')}</tbody></table>
     </div><aside class="rt-side">${mine}
       ${heroes.length ? `<div class="rt-heroes"><h4>⭐ Герої</h4>${heroes.map(([e, t, x, f]) => `<div class="rt-hero"><span>${e}</span><div><b>${t}</b><small>${esc(x.n)} · ${f(x)}</small></div></div>`).join('')}</div>` : ''}
     </aside></div>`}
   </div>`;
-  if (box._html !== html) box.innerHTML = box._html = html;
+  if (box._html === html) return;
+  box.innerHTML = box._html = html;
+  lbTick();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // бали «набігають» від нуля, поки тумби виростають
+  box.querySelectorAll('[data-count]').forEach(el => {
+    const to = +el.dataset.count, t0 = performance.now();
+    const step = t => { const q = Math.min(1, (t - t0) / 1200); el.textContent = Math.round(to * (1 - Math.pow(1 - q, 3))).toLocaleString('uk'); if (q < 1) requestAnimationFrame(step); };
+    el.textContent = '0'; requestAnimationFrame(step);
+  });
+  // конфеті, якщо ти в трійці (раз на вкладку за відкриття сторінки)
+  const k = tab + ':' + (meRow?.place || 0);
+  if (meRow && meRow.place <= 3 && renderBoard.cheered !== k) { renderBoard.cheered = k; setTimeout(() => burst(box.querySelector('.rt'), ['🎉', '⭐', '👑', '✨']), 900); }
+}
+// кінець місяця за Києвом (мс) і живий таймер «до фіналу»
+const lbEnd = () => { const t = tzParts(BASE_TZ, Date.now()).date, y = +t.slice(0, 4), m = +t.slice(5, 7); return instant(`${m === 12 ? y + 1 : y}-${pad(m === 12 ? 1 : m + 1)}-01`, 0, BASE_TZ); };
+function lbTick() {
+  const el = document.querySelector('#meBoard [data-rtend]');
+  clearTimeout(lbTick.t);
+  if (!el || $('#tab-me-board').hidden) return;
+  const s = Math.max(0, Math.floor((+el.dataset.rtend - Date.now()) / 1000)), d = Math.floor(s / 86400);
+  el.querySelector('b').textContent = `${d} ${plural(d, 'день', 'дні', 'днів')} ${pad(Math.floor(s / 3600) % 24)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+  lbTick.t = setTimeout(lbTick, 1000);
 }
 $('#meBoard').onclick = e => {
+  const pet = e.target.closest('[data-rtpet]');
+  if (pet) { avSound(pet.dataset.rtpet); pet.classList.remove('hop'); void pet.offsetWidth; pet.classList.add('hop'); return; }
   const b = e.target.closest('[data-rttab]');
   if (b) { lbTab = b.dataset.rttab; return renderBoard(); }
   const o = e.target.closest('[data-rtoff]');
@@ -3127,11 +3152,11 @@ function renderFriends() {
   let seen = 0; try { seen = +localStorage.getItem('rozklad-refseen-' + token) || 0; } catch {}
   if (joined > seen && !$('#tab-me-friends').hidden) { try { localStorage.setItem('rozklad-refseen-' + token, joined); } catch {} burst(box); }
 }
-function burst(box) {
+function burst(box, set = ['🎉', '💸', '⭐', '🎁']) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   for (let i = 0; i < 36; i++) {
     const s = document.createElement('i');
-    s.className = 'confetti'; s.textContent = ['🎉', '💸', '⭐', '🎁'][i % 4];
+    s.className = 'confetti'; s.textContent = set[i % set.length];
     s.style.left = Math.random() * 100 + '%'; s.style.animationDelay = Math.random() * .5 + 's';
     box.append(s); setTimeout(() => s.remove(), 3000);
   }

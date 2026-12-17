@@ -3170,7 +3170,7 @@ body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
 .rt-podium::after { content: ''; position: absolute; z-index: -1; left: 4%; right: 4%; bottom: -14px; height: 40px; border-radius: 50%;
   background: radial-gradient(closest-side, rgb(255 255 255 / .22), transparent); filter: blur(6px); }
 .rt-pod { position: relative; }
-.rt-pod > :not(.rt-rays):not(.rt-spk) { position: relative; z-index: 1; }
+.rt-pod > :not(.rt-rays):not(.rt-spk):not(.rt-spot) { position: relative; z-index: 1; }
 .rt-rays { position: absolute; z-index: 0; left: 50%; top: -60px; width: 440px; height: 440px; margin-left: -220px; pointer-events: none;
   background: repeating-conic-gradient(from 0deg, rgb(255 236 170 / .16) 0deg 7deg, transparent 7deg 20deg);
   -webkit-mask: radial-gradient(circle, #000 8%, transparent 62%); mask: radial-gradient(circle, #000 8%, transparent 62%); animation: rtRays 40s linear infinite; }
@@ -3217,3 +3217,74 @@ body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
 @keyframes rtShine { 0%, 55% { left: -70%; } 80%, 100% { left: 130%; } }
 @media (max-width: 560px) { .rt-rays { width: 300px; height: 300px; margin-left: -150px; top: -40px; } .rt-laur { width: 20px; height: 42px; margin: -18px 0 0 -44px; } .rt-laur.r { margin-left: 24px; } }
 @media (prefers-reduced-motion: reduce) { .rt-rays, .rt-spk, .rt-pav::before, .rt-pav::after, .rt-ped::after, .rt-me::after { animation: none !important; } }
+
+/* 🏆 Рейтинг — «церемонія»: персонажі стоять на тумбах, прожектор, вихід на сцену, таймер, кільце прогресу, вогники */
+.rt::before, .rt::after { content: ''; position: absolute; z-index: 0; width: 320px; height: 320px; border-radius: 50%; filter: blur(60px); opacity: .45; pointer-events: none; }
+.rt::before { left: -80px; top: 30%; background: var(--rt1); animation: rtOrb 14s ease-in-out infinite alternate; }
+.rt::after { right: -100px; top: -60px; background: var(--rt2); animation: rtOrb 18s ease-in-out infinite alternate-reverse; }
+.rt > * { position: relative; z-index: 1; }
+.rt-podium { padding-top: 60px; }
+/* персонаж на тумбі */
+.rt-pav { display: block; padding: 0; border: 0; background: none !important; box-shadow: none !important; cursor: pointer; margin-bottom: -14px; z-index: 2 !important; -webkit-tap-highlight-color: transparent;
+  animation: rtDrop .7s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+.rt-pav::before { inset: auto 18% 6px; height: 14px; border-radius: 50%; background: radial-gradient(closest-side, rgb(0 0 0 / .55), transparent) !important; animation: none !important; }
+.rt-pav::after { inset: 0 !important; }
+.rt-pav svg { display: block; width: clamp(78px, 15vw, 118px) !important; height: auto; border-radius: 0 !important; background: none !important; overflow: visible; filter: drop-shadow(0 8px 10px rgb(0 0 0 / .35)); animation: rtBob 2.8s ease-in-out infinite; transform-origin: 50% 90%; }
+.rt-pod.p1 .rt-pav svg { width: clamp(96px, 19vw, 150px) !important; animation: rtCheer 4.5s ease-in-out infinite; }
+.rt-pod.p2 .rt-pav svg { animation-delay: .5s; } .rt-pod.p3 .rt-pav svg { animation-delay: 1s; }
+.rt-pav.hop svg { animation: avHop .6s cubic-bezier(.3, 1.6, .5, 1); }
+.rt-pav:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 16px; }
+.rt-crown { top: -14px !important; font-size: 34px !important; }
+.rt-pn { margin-top: 0; animation: rtFade .5s ease backwards; }
+/* прожектор на лідера */
+.rt-spot { position: absolute; z-index: 0; left: 50%; top: -70px; width: 280px; height: 360px; margin-left: -140px; pointer-events: none;
+  background: linear-gradient(180deg, rgb(255 244 210 / .42), rgb(255 230 160 / .12) 60%, transparent 90%); clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); filter: blur(3px); animation: rtSpot 3.5s ease-in-out infinite; }
+/* вихід на сцену: тумби ростуть, персонажі стрибають, таблички з'являються */
+.rt-ped { transform-origin: 50% 100%; animation: rtRise .8s cubic-bezier(.2, 1.3, .4, 1) backwards; }
+.rt-pod.p3 .rt-ped { animation-delay: .05s; } .rt-pod.p2 .rt-ped { animation-delay: .2s; } .rt-pod.p1 .rt-ped { animation-delay: .35s; }
+.rt-pod.p3 .rt-pav { animation-delay: .55s; } .rt-pod.p2 .rt-pav { animation-delay: .7s; } .rt-pod.p1 .rt-pav { animation-delay: .9s; }
+.rt-pod.p3 .rt-pn { animation-delay: .75s; } .rt-pod.p2 .rt-pn { animation-delay: .9s; } .rt-pod.p1 .rt-pn { animation-delay: 1.1s; }
+.rt-tbl tbody tr { animation: rtFade .4s ease backwards; }
+.rt-tbl tbody tr:nth-child(1) { animation-delay: .3s; } .rt-tbl tbody tr:nth-child(2) { animation-delay: .36s; } .rt-tbl tbody tr:nth-child(3) { animation-delay: .42s; }
+.rt-tbl tbody tr:nth-child(4) { animation-delay: .48s; } .rt-tbl tbody tr:nth-child(5) { animation-delay: .54s; } .rt-tbl tbody tr:nth-child(n+6) { animation-delay: .6s; }
+/* таймер до фіналу */
+.rt-cd { display: inline-flex; align-items: center; gap: 6px; margin-right: 10px; padding: 4px 12px; border-radius: 999px; background: rgb(0 0 0 / .3); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .15); font-size: 13px; opacity: 1; }
+.rt-cd b { font-variant-numeric: tabular-nums; color: #FFE27A; }
+.rt-note { opacity: 1; color: rgb(255 255 255 / .75); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; }
+/* кільце прогресу навколо мого персонажа */
+.rt-ring { position: relative; flex: none; width: 96px; height: 96px; display: grid; place-items: center; }
+.rt-ring > svg:first-child { width: 74px !important; height: 74px !important; padding: 2px !important; border-radius: 50%; background: rgb(255 255 255 / .08) !important; }
+.rt-ring > svg:last-child { padding: 0 !important; background: none !important; border-radius: 0 !important; }
+.rt-ring > svg:last-child { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.rt-ring circle { fill: none; stroke: rgb(255 255 255 / .12); stroke-width: 6; }
+.rt-ring circle.on { stroke: var(--rt1); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--p)); filter: drop-shadow(0 0 6px var(--rt1)); animation: rtRing 1.3s cubic-bezier(.3, .8, .3, 1) backwards .2s; }
+.rt-mev small { display: block; margin-top: 2px; font-size: 12px; opacity: .7; }
+/* смужка в рядку */
+.rt-wtd { position: relative; }
+.rt-rb { position: absolute; left: 54px; right: 12px; bottom: 5px; height: 3px; border-radius: 3px; background: rgb(255 255 255 / .08); overflow: hidden; }
+.rt-rb::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: inherit; background: linear-gradient(90deg, var(--rt1), var(--rt2)); animation: rtGrow 1s ease backwards .5s; }
+.rt .confetti { z-index: 5; }
+@keyframes rtOrb { to { transform: translate(60px, -40px) scale(1.2); } }
+@keyframes rtDrop { 0% { opacity: 0; transform: translateY(-60px) scale(.8); } 70% { opacity: 1; transform: translateY(4px) scale(1.04, .96); } 100% { transform: none; } }
+@keyframes rtBob { 50% { transform: translateY(-4px); } }
+@keyframes rtCheer { 0%, 70%, 100% { transform: none; } 76% { transform: translateY(-16px) rotate(-6deg); } 82% { transform: none; } 88% { transform: translateY(-10px) rotate(6deg); } 94% { transform: none; } }
+@keyframes rtSpot { 50% { opacity: .65; } }
+@keyframes rtRise { from { transform: scaleY(0); opacity: 0; } }
+@keyframes rtFade { from { opacity: 0; transform: translateY(8px); } }
+@keyframes rtRing { from { stroke-dashoffset: 100; } }
+@keyframes rtGrow { from { width: 0; } }
+@media (max-width: 560px) { .rt-spot { width: 200px; margin-left: -100px; height: 300px; } .rt-rb { left: 44px; } .rt-cd { margin: 0 0 4px; } }
+@media (prefers-reduced-motion: reduce) { .rt::before, .rt::after, .rt-pav, .rt-pav svg, .rt-spot, .rt-ped, .rt-pn, .rt-tbl tbody tr, .rt-ring circle.on, .rt-rb::after { animation: none !important; } }
+/* табличка з іменем — на передній грані тумби, номер під нею */
+.rt-ped { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; padding: 14px 6px 6px; }
+.rt-pod.p1 .rt-ped { height: 158px; } .rt-pod.p2 .rt-ped { height: 126px; } .rt-pod.p3 .rt-ped { height: 104px; }
+.rt-ped .rt-pn { position: relative; z-index: 2; max-width: 92%; padding: 5px 12px; animation: none; }
+.rt-ped > span { font-size: 38px; line-height: 1.1; } .rt-pod.p1 .rt-ped > span { font-size: 50px; }
+.rt-laur { top: auto; bottom: 14px; margin-top: 0; }
+.rt-pav { margin-bottom: -8px; }
+.rt-pod:not(.p1) .rt-pav::after { display: none; }
+@media (max-width: 560px) {
+  .rt-pod.p1 .rt-ped { height: 128px; } .rt-pod.p2 .rt-ped { height: 104px; } .rt-pod.p3 .rt-ped { height: 88px; }
+  .rt-ped { padding-top: 10px; } .rt-ped > span { font-size: 26px; } .rt-pod.p1 .rt-ped > span { font-size: 36px; }
+  .rt-ped .rt-pn { padding: 4px 6px; } .rt-laur { bottom: 8px; }
+}
