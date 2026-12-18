@@ -1200,6 +1200,17 @@ function ask(title, text = '', ok = 'Видалити', danger = true) {
 }
 // ---------- 🫙 Подяка викладачу: банка monobank «На мрію» (кабінет батьків) ----------
 const JAR_URL = 'https://send.monobank.ua/jar/6zf5ZWC6MS';
+// 💳 Картка для оплати абонемента (тимчасово) — і в кабінеті батьків, і в дорослих учнів
+const PAY_CARD = '4874070058226380';
+const payCard = () => `<div class="mcard" aria-label="Картка monobank ${PAY_CARD}"><div class="mcard-logo"><b>monobank</b><small>Universal Bank</small></div>
+  <b class="mcard-num">${PAY_CARD.replace(/(\d{4})(?=\d)/g, '$1 ')}</b><span class="mcard-name">DMITRII BALAN</span></div>
+  <button type="button" class="adp-copy" data-adcopy>📋 Скопіювати номер</button>`;
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-adcopy]')) return;
+  const ok = () => toast('Номер картки скопійовано');
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(PAY_CARD).then(ok, () => toast(PAY_CARD));
+  else toast(PAY_CARD);
+});
 const jarCard = p => `<section class="pc-sec pc-jar"><div class="jar-ic" aria-hidden="true">🫙</div>
     <div class="jar-txt"><h2>Банка «На мрію»</h2><p>Якщо вам подобається, як навчається ${esc(p.child)}, можна подякувати викладачу будь-якою сумою. Це зовсім необовʼязково — але кожна подяка дуже надихає.</p>
     <p class="jar-thx">💛 Окреме велике дякую кожному, хто підтримає!</p></div>
@@ -5812,7 +5823,9 @@ function pPay(p) {
     <section class="pc-sec"><h2>Історія оплат</h2>${pTable(['Дата', 'Абонемент', 'Сума', 'Примітка'], rows, 'Оплат ще не було.')}
       <p class="pc-muted">Списуються проведені заняття й пропуски без попередження. Заняття, перенесене заздалегідь, не списується.</p></section>
     <section class="pc-sec"><h2>Вартість</h2><ul class="pc-reg">${PACKS.map(x => `<li><b>${x.n} ${lessonsWord(x.n)}</b><span>${money(x.sum)}${x.n > 1 ? ` · ${money(x.sum / x.n)} за заняття` : ''}</span></li>`).join('')}</ul>
-      <p class="pc-muted">Реквізити для оплати надсилає викладач — <button class="link" data-ptab="chat">напишіть у чат</button>.</p></section>
+</section>
+    <section class="pc-sec"><h2>Оплата карткою</h2><div class="adp-card">${payCard()}
+      <p class="pc-muted">У призначенні вкажіть ім'я дитини, а після оплати <button class="link" data-ptab="chat">напишіть у чат</button> — заняття додадуться до абонемента.</p></div></section>
     ${jarCard(p)}`;
 }
 
@@ -6141,19 +6154,17 @@ $('#repForm').onclick = async e => {
 
 // Кабінет: картка останнього звіту на «Огляді»
 // 💳 Дорослий учень: оплата (картка, вартість, історія) і банка «На мрію» — те, що дітям показує кабінет батьків
-const PAY_CARD = '4874070058226380'; // тимчасово: картка для оплати абонемента
 function renderMeAdult() {
   const box = $('#meAdult');
   if (!box) return;
   box.hidden = me.aud !== 'adults';
   if (box.hidden) return;
-  const r = me.remaining ?? 0, paid = me.paid || 0, card = PAY_CARD.replace(/(\d{4})(?=\d)/g, '$1 ');
+  const r = me.remaining ?? 0, paid = me.paid || 0;
   const pays = me.pays || [];
   const html = `<section class="adp"><header class="adp-hd"><h3>💳 Оплата навчання</h3><span class="adp-left ${r <= 0 ? 'bad' : r <= 3 ? 'warn' : ''}">Залишилось: <b>${r}</b> ${lessonsWord(r)}</span></header>
     ${r <= 3 ? `<p class="adp-due ${r <= 0 ? 'bad' : ''}">${r <= 0 ? '⏰ Абонемент закінчився — поповніть його, щоб наступне заняття відбулося за розкладом.' : `⏰ Час поповнити абонемент — ${r === 1 ? 'лишилося останнє заняття' : `лишилося ${r} ${lessonsWord(r)}`}. Оплатіть заздалегідь, щоб навчання йшло без пауз і затримок.`}</p>` : ''}
     <div class="adp-grid">
-      <div class="adp-card"><small>Картка для оплати абонемента</small><b class="adp-num">${card}</b>
-        <button type="button" class="adp-copy" data-adcopy>📋 Скопіювати номер</button>
+      <div class="adp-card">${payCard()}
         <p>У призначенні вкажіть своє ім'я, а після оплати напишіть у <button class="link" data-gotab="me-chat">чат</button> — заняття додадуться до абонемента.</p></div>
       <div class="adp-price"><small>Вартість</small><ul>${PACKS.filter(x => x.n > 1).map(x => { const sum = x.n === 20 && me.price20 || x.sum, save = x.n * PACKS[0].sum - sum;
         return `<li><b>${x.n} ${lessonsWord(x.n)}</b><span>${money(sum)}<small>${money(sum / x.n)} за заняття</small>${save > 0 ? `<small class="adp-save">економія ${money(save)}</small>` : ''}</span></li>`; }).join('')}</ul>
@@ -6164,12 +6175,6 @@ function renderMeAdult() {
       <a class="jar-btn" href="${JAR_URL}" target="_blank" rel="noopener">💛 Поповнити банку</a></div></section>`;
   if (box._html !== html) box.innerHTML = box._html = html;
 }
-$('#meAdult')?.addEventListener('click', e => {
-  if (!e.target.closest('[data-adcopy]')) return;
-  const ok = () => toast('Номер картки скопійовано');
-  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(PAY_CARD).then(ok, () => toast(PAY_CARD));
-  else toast(PAY_CARD);
-});
 function renderMeReport() {
   renderMeAdult();
   // дорослий учень (група «Дорослі» в картці учня): без дитячих вкладок, запрошення друзів і підказок для батьків
