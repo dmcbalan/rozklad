@@ -1775,6 +1775,9 @@ function syncPublic(recs, rem) {
       sp: st.test ? SS_STEP * SS_TIERS : Math.max(0, g.xp - sb), cx: st.cx || {}, // сезонні очки й картки після обмінів (play.js)
       xpc: Math.floor(g.xp / 5) + (st.test ? 100000 : 0), // Balan Coins за досвід (1 за 5 XP) — рахує викладач, правила гаманця їм довіряють
       works: Object.entries(st.works || {}).sort((a, b) => b[1].date.localeCompare(a[1].date)).map(([id, w]) => ({ id, ...w })), reports: Object.keys(st.reports || {}).sort().slice(-3) };
+    // у дорослих немає кабінету батьків — історію оплат і свою ціну бачать у власному кабінеті
+    if (st.aud === 'adults') { data.pays = Object.values(payments).filter(p => p.student === n).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 40)
+      .map(p => ({ date: p.date, lessons: p.lessons || 0, amount: p.amount || 0, disc: p.disc || 0 })); data.price20 = st.price20 || 0; }
     const json = JSON.stringify(data);
     if (synced[st.token] === json) continue;
     synced[st.token] = json;
@@ -6137,7 +6140,37 @@ $('#repForm').onclick = async e => {
 };
 
 // Кабінет: картка останнього звіту на «Огляді»
+// 💳 Дорослий учень: оплата (картка, вартість, історія) і банка «На мрію» — те, що дітям показує кабінет батьків
+const PAY_CARD = '4874070058226380'; // тимчасово: картка для оплати абонемента
+function renderMeAdult() {
+  const box = $('#meAdult');
+  if (!box) return;
+  box.hidden = me.aud !== 'adults';
+  if (box.hidden) return;
+  const r = me.remaining ?? 0, paid = me.paid || 0, card = PAY_CARD.replace(/(\d{4})(?=\d)/g, '$1 ');
+  const pays = me.pays || [];
+  const html = `<section class="adp"><header class="adp-hd"><h3>💳 Оплата навчання</h3><span class="adp-left ${r <= 0 ? 'bad' : r <= 2 ? 'warn' : ''}">Залишилось: <b>${r}</b> ${lessonsWord(r)}</span></header>
+    <div class="adp-grid">
+      <div class="adp-card"><small>Картка для оплати абонемента</small><b class="adp-num">${card}</b>
+        <button type="button" class="adp-copy" data-adcopy>📋 Скопіювати номер</button>
+        <p>У призначенні вкажіть своє ім'я, а після оплати напишіть у <button class="link" data-gotab="me-chat">чат</button> — заняття додадуться до абонемента.</p></div>
+      <div class="adp-price"><small>Вартість</small><ul>${PACKS.map(x => { const sum = x.n === 20 && me.price20 || x.sum;
+        return `<li><b>${x.n} ${lessonsWord(x.n)}</b><span>${money(sum)}${x.n > 1 ? `<small>${money(sum / x.n)} за заняття</small>` : ''}</span></li>`; }).join('')}</ul>
+        <p class="muted small">Оплачено ${paid}, проведено ${Math.max(0, paid - r)}. Списуються проведені заняття й пропуски без попередження; перенесене заздалегідь — ні.</p></div>
+    </div>
+    <details class="adp-hist"${pays.length ? '' : ' hidden'}><summary>Історія оплат (${pays.length})</summary><ul>${pays.map(x => `<li><span>${longDate(x.date)} ${x.date.slice(0, 4)}</span><b>${x.lessons} ${lessonsWord(x.lessons)}</b><span>${money(x.amount)}</span>${x.disc ? `<small>${x.disc === 100 ? 'безкоштовно — за рекомендації' : `знижка ${x.disc}%`}</small>` : ''}</li>`).join('')}</ul></details>
+    <div class="adp-jar"><span class="adp-jar-ic" aria-hidden="true">🫙</span><div><b>Банка «На мрію»</b><p>Якщо вам подобається навчання, можна підтримати викладача будь-якою сумою. Це зовсім необов’язково — але дуже приємно 💛</p></div>
+      <a class="jar-btn" href="${JAR_URL}" target="_blank" rel="noopener">💛 Поповнити банку</a></div></section>`;
+  if (box._html !== html) box.innerHTML = box._html = html;
+}
+$('#meAdult')?.addEventListener('click', e => {
+  if (!e.target.closest('[data-adcopy]')) return;
+  const ok = () => toast('Номер картки скопійовано');
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(PAY_CARD).then(ok, () => toast(PAY_CARD));
+  else toast(PAY_CARD);
+});
 function renderMeReport() {
+  renderMeAdult();
   // дорослий учень (група «Дорослі» в картці учня): без дитячих вкладок, запрошення друзів і підказок для батьків
   const adult = me.aud === 'adults';
   document.body.classList.toggle('adult', adult);

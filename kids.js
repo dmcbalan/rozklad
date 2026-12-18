@@ -399,8 +399,8 @@ function kidsRender() {
     if (pinsBox._html !== pHtml) pinsBox.innerHTML = pinsBox._html = pHtml;
     const mHtml = kMissionsHtml() + '<button class="kh-set" data-khome>⚙️ Налаштувати Огляд</button>';
     if (misBox._html !== mHtml) misBox.innerHTML = misBox._html = mHtml;
-    const order = kHome(), el = { pins: [pinsBox], mis: [misBox], main: [$('#meMain'), $('#rateBox'), $('#meReport')], events: [home.querySelector('.ov-events-h'), home.querySelector('.ov-events')] };
-    order.forEach((x, i) => { const id = x.replace('-', ''), on = x[0] !== '-'; (el[id] || []).forEach(n => { if (!n) return; n.style.order = i * 3 + (el[id].indexOf(n)); n.classList.toggle('kw-hide', !on); }); });
+    const order = kHome(), el = { pins: [pinsBox], mis: [misBox], main: [$('#meMain'), $('#rateBox'), $('#meReport'), $('#meAdult')], events: [home.querySelector('.ov-events-h'), home.querySelector('.ov-events')] };
+    order.forEach((x, i) => { const id = x.replace('-', ''), on = x[0] !== '-'; (el[id] || []).forEach(n => { if (!n) return; n.style.order = i * 5 + (el[id].indexOf(n)); n.classList.toggle('kw-hide', !on); }); });
   }
   // карта навчання і магазин
   const map = $('#tab-me-map');
