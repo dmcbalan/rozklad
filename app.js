@@ -145,10 +145,14 @@ console.assert(isWork('pabc123def') && isWork('e123456789') && !isWork('2026-12-
 // Подарунки (public/{код}/gifts): Святий Миколай — учень відкриває сам 4–19 грудня, випадковий приз; відеовідгук — видає викладач
 const NIK = [{ t: '+50 XP', xp: 50, w: 30 }, { t: '+100 XP', xp: 100, w: 28 }, { t: '+150 XP', xp: 150, w: 14 }, { t: '+200 XP', xp: 200, w: 6 },
   { t: 'Митра Святого Миколая для персонажа 🎅 і +50 XP', xp: 50, item: 'mitre', w: 12 }, { t: 'Мішок подарунків для персонажа 🎁 і +50 XP', xp: 50, item: 'giftbag', w: 10 }];
+// 🎄 Новорічний подарунок від Санти (після Миколая, до 14 січня) — свої рідкісні речі
+const SANTA = [{ t: '+50 XP', xp: 50, w: 26 }, { t: '+100 XP', xp: 100, w: 26 }, { t: '+150 XP', xp: 150, w: 14 }, { t: '+200 XP', xp: 200, w: 6 },
+  { t: 'Оленячі роги для персонажа 🦌 і +50 XP', xp: 50, item: 'antlers', w: 14 }, { t: 'Снігова куля для персонажа ❄️ і +50 XP', xp: 50, item: 'snowglobe', w: 14 }];
 const VIDEO_XP = 150, VIDEO_ITEM = 'star', VIDEO_MIN_SEC = 30; // за схвалений відеовідгук: XP + преміальний персонаж «Зірочка»
-const giftXp = (id, g) => id.startsWith('nik-') ? NIK[g.prize]?.xp || 0 : id.startsWith('video-') ? VIDEO_XP : 0;
-const giftItem = (id, g) => id.startsWith('nik-') ? NIK[g.prize]?.item : id.startsWith('video-') ? VIDEO_ITEM : null;
-console.assert(giftXp('nik-2026', { prize: 3 }) === 200 && giftXp('video-x', {}) === VIDEO_XP && giftItem('nik-2026', { prize: 5 }) === 'giftbag' && !giftXp('x', {}), 'gifts');
+const giftP = (id, g) => (id.startsWith('nik-') ? NIK : id.startsWith('santa-') ? SANTA : [])[g.prize];
+const giftXp = (id, g) => id.startsWith('video-') ? VIDEO_XP : giftP(id, g)?.xp || 0;
+const giftItem = (id, g) => id.startsWith('video-') ? VIDEO_ITEM : giftP(id, g)?.item || null;
+console.assert(giftXp('nik-2026', { prize: 3 }) === 200 && giftXp('video-x', {}) === VIDEO_XP && giftItem('nik-2026', { prize: 5 }) === 'giftbag' && !giftXp('x', {}) && giftItem('santa-2026', { prize: 4 }) === 'antlers' && giftXp('santa-2026', { prize: 1 }) === 100, 'gifts');
 // Рівень і всі медалі учня: відвідування, зараховані ДЗ, медалі від викладача, бонуси колеса й подарунків
 function growth({ present = 0, best = 0, manual = [], subsList = [], spinsList = [], certs = [], reviews = [], gifts = [], eggList = [], typList = [], msList = [], trainList = [] }) { // reviews — дати зарахованих текстових відгуків
   const okSubs = subsList.filter(x => x.status === 'ok'), hwOk = okSubs.length;
@@ -2751,14 +2755,14 @@ const AV = {
   head: [['none', 'Нічого', 1], ['bow', 'Бантик', 1], ['flower', 'Квітка', 1], ['santa', 'Шапка Санти', 1], ['cap', 'Кепка', 2], ['beanie', 'Шапка з помпоном', 2],
     ['party', 'Святковий ковпак', 3], ['chef', 'Ковпак кухаря', 3], ['phones', 'Навушники', 4], ['pirate', 'Бандана пірата', 5], ['wizard', 'Капелюх мага', 6],
     ['cowboy', 'Ковбойський капелюх', 7], ['halo', 'Німб', 8], ['ninja', 'Пов’язка ніндзя', 9], ['crown', 'Корона', 10], ['viking', 'Шолом вікінга', 11],
-    ['tiara', 'Діадема', 12], ['propeller', 'Кепка з пропелером', 13], ['unicorn', 'Ріг єдинорога', 'wheel'], ['mitre', 'Митра Святого Миколая', 'nik']],
+    ['tiara', 'Діадема', 12], ['propeller', 'Кепка з пропелером', 13], ['unicorn', 'Ріг єдинорога', 'wheel'], ['mitre', 'Митра Святого Миколая', 'nik'], ['antlers', 'Оленячі роги', 'santa']],
   face: [['none', 'Нічого', 1], ['freckles', 'Веснянки', 1], ['mustache', 'Вуса', 1], ['clown', 'Ніс клоуна', 2], ['glasses', 'Окуляри', 3], ['hearts', 'Окуляри-сердечка', 4],
     ['shades', 'Темні окуляри', 5], ['monocle', 'Монокль', 6], ['patch', 'Пов’язка на око', 7], ['mask', 'Маска героя', 8], ['stareyes', 'Очі-зірочки', 9],
     ['vr', 'VR-окуляри', 10], ['beard', 'Борода', 11], ['cyber', 'Кібер-око', 13]],
   neck: [['none', 'Нічого', 1], ['scarf', 'Шарфик', 1], ['bowtie', 'Метелик', 1], ['beads', 'Намисто', 2], ['tie', 'Краватка', 4], ['medal', 'Медаль', 6],
     ['bell', 'Дзвоник', 8], ['chain', 'Золотий ланцюг', 12]],
   hand: [['none', 'Нічого', 1], ['lolli', 'Льодяник', 1], ['ice', 'Морозиво', 1], ['book', 'Книжка', 2], ['pencil', 'Олівець', 3], ['flag', 'Прапорець', 3],
-    ['laptop', 'Ноутбук', 5], ['wand', 'Чарівна паличка', 7], ['trophy', 'Кубок', 9], ['joystick', 'Джойстик', 11], ['torch', 'Смолоскип', 13]],
+    ['laptop', 'Ноутбук', 5], ['wand', 'Чарівна паличка', 7], ['trophy', 'Кубок', 9], ['joystick', 'Джойстик', 11], ['torch', 'Смолоскип', 13], ['snowglobe', 'Снігова куля', 'santa']],
   back: [['none', 'Нічого', 1], ['backpack', 'Рюкзак', 1], ['balloon', 'Повітряна кулька', 2], ['guitar', 'Гітара', 3], ['cape', 'Плащ', 4], ['sword', 'Меч', 5],
     ['butterfly', 'Крила метелика', 6], ['wings', 'Крила', 7], ['kite', 'Повітряний змій', 8], ['bat', 'Крила кажана', 9], ['quiver', 'Сагайдак', 11],
     ['jet', 'Реактивний ранець', 12], ['fairy', 'Крила феї', 13], ['dragon', 'Крила дракона', 14], ['rainbow', 'Веселкові крила', 'wheel'], ['giftbag', 'Мішок подарунків', 'nik']],
@@ -2837,6 +2841,7 @@ function avatarSvg(a = AV_DEFAULT, lvl = 1, px = 120) {
     bell: '<path d="M32 90Q60 102 88 90" fill="none" stroke="#E5364F" stroke-width="5" stroke-linecap="round"/><path d="M53 107Q53 96 60 96Q67 96 67 107Z" fill="#FFD23F" stroke="#C98B00" stroke-width="1.5"/><circle cx="60" cy="108" r="2" fill="#C98B00"/>',
     chain: '<path d="M34 87Q60 108 86 87" fill="none" stroke="#FFD23F" stroke-width="3.5" stroke-dasharray="4 2"/><circle cx="60" cy="100" r="6.5" fill="#FFD23F" stroke="#C98B00" stroke-width="1.5"/><circle cx="60" cy="100" r="2.5" fill="#C98B00"/>' }[a.neck] || '';
   const held = { lolli: '<path d="M95 90L103 60" stroke="#fff" stroke-width="3" stroke-linecap="round"/><circle cx="104" cy="52" r="11" fill="#FF4D8D"/><path d="M104 52m-6 0a6 6 0 1 0 6-6a3.5 3.5 0 1 0 3 4" fill="none" stroke="#fff" stroke-width="2"/>',
+    snowglobe: '<path d="M88 74h24l-3 9H91Z" fill="#B5651D"/><circle cx="100" cy="61" r="14" fill="#CDEBFF" stroke="#fff" stroke-width="2"/><path d="M100 50L93 66h14Z" fill="#17A86C"/><rect x="98.5" y="66" width="3" height="4" fill="#8B5A2B"/><circle cx="94" cy="55" r="1.5" fill="#fff"/><circle cx="106" cy="58" r="1.5" fill="#fff"/><circle cx="104" cy="52" r="1.2" fill="#fff"/><circle cx="92" cy="66" r="1.2" fill="#fff"/><path d="M92 54q3-5 8-6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/>',
     ice: '<path d="M90 68L97 94L104 68Z" fill="#E0A65A" stroke="#B5803C" stroke-width="1"/><circle cx="93" cy="63" r="7" fill="#FF8FB1"/><circle cx="101" cy="62" r="7" fill="#8BE0C0"/><circle cx="97" cy="54" r="7" fill="#FFF1C4"/><circle cx="97" cy="46" r="2.5" fill="#E5364F"/>',
     book: '<g transform="rotate(-12 102 76)"><rect x="90" y="60" width="24" height="30" rx="3" fill="#3D8BFF"/><rect x="93" y="60" width="3" height="30" fill="#2A63C9"/><path d="M99 70h11M99 75h8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>',
     pencil: '<g transform="rotate(25 100 72)"><rect x="96" y="40" width="9" height="6" fill="#FF8FB1"/><rect x="96" y="46" width="9" height="38" fill="#FFB020"/><path d="M96 84l4.5 10 4.5-10Z" fill="#F4D6A8"/><path d="M99 91l1.5 3 1.5-3Z" fill="#14213D"/></g>',
@@ -2864,6 +2869,7 @@ function avatarSvg(a = AV_DEFAULT, lvl = 1, px = 120) {
     party: '<path d="M47 38L60 2L73 38Z" fill="#9B5CFF"/><path d="M51 28h18M55 17h10" stroke="#FFD23F" stroke-width="3"/><circle cx="60" cy="3" r="4.5" fill="#FF4D8D"/>',
     pirate: '<path d="M26 48Q28 18 60 18Q92 18 94 48Z" fill="#14213D"/><path d="M92 40l14 4-12 8" fill="#14213D"/><circle cx="60" cy="31" r="5" fill="#fff"/><path d="M55 38l10-4M55 34l10 4" stroke="#fff" stroke-width="1.6"/>',
     halo: '<ellipse cx="60" cy="16" rx="22" ry="6" fill="none" stroke="#FFD23F" stroke-width="4"/><ellipse cx="60" cy="16" rx="22" ry="6" fill="none" stroke="#fff" stroke-width="1" opacity=".7"/>',
+    antlers: '<g fill="none" stroke="#8B5A2B" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M44 40Q38 24 30 8M36 22L22 17M33 14L36 3"/><path d="M76 40Q82 24 90 8M84 22L98 17M87 14L84 3"/></g>',
     mitre: '<path d="M40 44L42 16Q60 -4 78 16L80 44Z" fill="#E5364F" stroke="#FFD23F" stroke-width="2.5" stroke-linejoin="round"/><path d="M60 4V44M47 24h26" stroke="#FFD23F" stroke-width="3.5" stroke-linecap="round"/><rect x="38" y="40" width="44" height="7" rx="3.5" fill="#FFD23F"/>',
     viking: '<path d="M32 34Q12 30 14 6Q22 24 38 26ZM88 34Q108 30 106 6Q98 24 82 26Z" fill="#F4E9D8" stroke="#C9B79C" stroke-width="2"/><path d="M30 48Q30 18 60 18Q90 18 90 48Z" fill="#8A97AB"/><path d="M60 18V48" stroke="#5F6B7E" stroke-width="3"/>' }[a.head] || '';
   const aura = lvl >= 10 ? '<circle cx="60" cy="66" r="58" fill="#FFD23F" opacity=".22"/><circle cx="60" cy="66" r="50" fill="#FFD23F" opacity=".18"/>' : '';
@@ -2878,7 +2884,7 @@ const AV_PINS = [['head', 50, 1], ['face', 86, 40], ['back', 7, 50], ['hand', 94
 let avTab = 'kind';
 function renderAvatarTab(g) {
   const a = meAv(), won = new Set([...Object.values(meSpins).map(x => PRIZES[x.prize]?.item), ...Object.entries(meGifts).map(([id, x]) => giftItem(id, x))].filter(Boolean));
-  const SPECIAL = { wheel: ['🎡', 'Тільки з колеса фортуни'], nik: ['🎅', 'Тільки з подарунка Святого Миколая'], video: ['🎬', 'За відеовідгук про навчання'] };
+  const SPECIAL = { wheel: ['🎡', 'Тільки з колеса фортуни'], nik: ['🎅', 'Тільки з подарунка Святого Миколая'], santa: ['🎄', 'Тільки з новорічного подарунка Санти'], video: ['🎬', 'За відеовідгук про навчання'] };
   const locked = need => SPECIAL[need] ? false : g.lvl < need, isOpen = (v, need) => SPECIAL[need] ? won.has(v) : g.lvl >= need;
   // найближча річ, що відкриється з рівнем, — мета, заради якої хочеться на урок
   const next = Object.entries(AV).flatMap(([k, o]) => o.filter(x => typeof x[2] === 'number' && x[2] > g.lvl).map(x => ({ k, name: x[1] || 'новий колір', need: x[2] })))
@@ -2913,7 +2919,7 @@ function renderAvatarTab(g) {
     <div class="avx-pick">
       <div class="avx-tabs" role="tablist">${tabs.map(k => `<button type="button" role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-avtab="${k}"><i>${AV_ICON[k]}</i>${AV_LABEL[k]}<small>${cnt(k)}</small></button>`).join('')}</div>
       ${body}
-      <p class="muted small avx-leg">Речі з 🎡 — лише з колеса фортуни, 🎅 — з подарунка Святого Миколая, 🎬 — за відеовідгук про навчання.</p>
+      <p class="muted small avx-leg">Речі з 🎡 — лише з колеса фортуни, 🎅 — з подарунка Святого Миколая, 🎄 — з новорічного подарунка Санти, 🎬 — за відеовідгук про навчання.</p>
       <p class="muted small avx-leg">Голоси тварин — записи з Wikimedia Commons: <a href="snd/CREDITS.md" target="_blank" rel="noopener">автори й ліцензії</a> (Jugrü, L. Shyamal — CC BY-SA; Mikeybear — CC BY; кіт і ведмідь — суспільне надбання).</p>
     </div></div>`;
   const box = $('#meAvatar');
@@ -3232,17 +3238,25 @@ $('#meLevel').onclick = e => {
   if (e.target.closest('[data-sharefolio]')) shareFolio(folioUrl(me.pid), me.name);
 };
 
-// ---------- Подарунок Святого Миколая: 4–19 грудня, учень відкриває сам, випадковий приз ----------
-const nikId = () => 'nik-' + tzParts(BASE_TZ, Date.now()).date.slice(0, 4);
-const nikTime = () => { const d = tzParts(BASE_TZ, Date.now()).date.slice(5); return d >= '12-04' && d <= '12-19'; }; // 2026: роздаємо з 4 грудня, раніше за сам день Миколая
-const nikFor = () => me && me.aud !== 'adults' && nikTime(); // подарунок — для дітей і підлітків
+// ---------- Святкові подарунки: Миколай 4–17 грудня, потім Санта до 14 січня; учень відкриває сам, випадковий приз ----------
+const giftEv = (t = tzParts(BASE_TZ, Date.now()).date) => {
+  const y = +t.slice(0, 4), d = t.slice(5);
+  if (d >= '12-04' && d <= '12-17') return { id: 'nik-' + y, P: NIK, ic: '🎅', from: `${y}-12-04`, hi: 'Святий Миколай залишив тобі подарунок!', done: 'Подарунок від Святого Миколая відкрито!' };
+  if (d >= '12-18' || d <= '01-14') { const yy = d >= '12-18' ? y : y - 1; // січневий подарунок — того ж сезону, що й грудневий
+    return { id: 'santa-' + yy, P: SANTA, ic: '🎄', from: `${yy}-12-18`, hi: 'Санта приніс тобі новорічний подарунок!', done: 'Новорічний подарунок від Санти відкрито!' }; }
+  return null;
+};
+console.assert(giftEv('2026-12-10').id === 'nik-2026' && giftEv('2026-12-18').id === 'santa-2026' && giftEv('2027-01-05').id === 'santa-2026' && !giftEv('2027-01-20') && !giftEv('2026-11-30'), 'giftEv()');
+const nikId = () => giftEv()?.id || '';
+const nikFor = () => me && me.aud !== 'adults' && !!giftEv(); // подарунок — для дітей і підлітків
 let nikOpening = false;
 function renderNik() {
-  const box = $('#nikBox'), g = meGifts[nikId()];
+  const box = $('#nikBox'), ev = giftEv(), g = ev && meGifts[ev.id];
   box.hidden = !nikFor();
   if (box.hidden) return;
-  const html = g ? `<span class="nik-done">🎅</span><div><b>Подарунок від Святого Миколая відкрито!</b><small>Твій приз: ${esc(NIK[g.prize]?.t || '')}${NIK[g.prize]?.item ? ' · вдягни його у вкладці «Персонаж»' : ''}</small></div>`
-    : `<button class="nik-gift" data-nik aria-label="Відкрити подарунок"><span>🎁</span></button><div><b>Святий Миколай залишив тобі подарунок!</b><small>Натисни на коробку, щоб відкрити 🎅 Усередині — XP або рідкісна річ для персонажа</small></div>`;
+  const pr = g && ev.P[g.prize];
+  const html = g ? `<span class="nik-done">${ev.ic}</span><div><b>${ev.done}</b><small>Твій приз: ${esc(pr?.t || '')}${pr?.item ? ' · вдягни його у вкладці «Персонаж»' : ''}</small></div>`
+    : `<button class="nik-gift" data-nik aria-label="Відкрити подарунок"><span>🎁</span></button><div><b>${ev.hi}</b><small>Натисни на коробку, щоб відкрити ${ev.ic} Усередині — XP або рідкісна річ для персонажа</small></div>`;
   if (box._html !== html) box.innerHTML = box._html = html;
   box.classList.toggle('opened', !!g);
 }
@@ -3251,12 +3265,13 @@ $('#nikBox').onclick = async e => {
   if (!b || nikOpening || !token || !F || meGifts[nikId()] || !nikFor()) return;
   nikOpening = true;
   b.classList.add('open');
-  let r = Math.random() * NIK.reduce((a, p) => a + p.w, 0);
-  const i = NIK.findIndex(p => (r -= p.w) < 0);
+  const P = giftEv().P;
+  let r = Math.random() * P.reduce((a, p) => a + p.w, 0);
+  const i = P.findIndex(p => (r -= p.w) < 0);
   // shortcut: приз обирається в браузері учня (правила дозволяють лише одне відкриття на рік) — як і колесо фортуни
   try { await F.setDoc(F.doc(db, 'public', token, 'gifts', nikId()), { prize: i, created: F.serverTimestamp() }); }
   catch (err) { nikOpening = false; b.classList.remove('open'); return toast('Не вдалося відкрити: ' + err.message); }
-  setTimeout(() => { nikOpening = false; burst($('#nikBox')); toast(`🎅 Твій подарунок: ${NIK[i].t}`); render(); }, 900);
+  setTimeout(() => { nikOpening = false; burst($('#nikBox')); toast(`🎁 Твій подарунок: ${P[i].t}`); render(); }, 900);
 };
 
 // ---------- 🎆 «Мій рік»: підсумок року сторіз (1–31 грудня й до 15 січня), картинка 1080×1920 для соцмереж ----------
@@ -5415,7 +5430,7 @@ function feed() {
   const out = [];
   if (me) {
     for (const [id, c] of refFriends(refCode(token))) if (c.result === 'yes') out.push({ id: 'ref' + id, t: Date.parse(c.date + 'T12:00'), icon: '🎉', text: `${c.student} почав(ла) займатися — тобі +${money(REF_BONUS)}!`, go: 'me-friends' });
-    if (nikFor() && !meGifts[nikId()]) out.push({ id: nikId(), t: Date.parse(nikId().slice(4) + '-12-04T08:00'), icon: '🎅', text: 'Святий Миколай залишив тобі подарунок! Відкрий його на «Огляді»', go: 'me-home' });
+    if (nikFor() && !meGifts[nikId()]) { const ev = giftEv(); out.push({ id: ev.id, t: Date.parse(ev.from + 'T08:00'), icon: ev.ic, text: ev.hi + ' Відкрий його на «Огляді»', go: 'me-home' }); }
     for (const [id, x] of Object.entries(meNotifs)) out.push({ id, t: ms(x.created), icon: N_ICON[x.type] || '🔔', text: x.text, go: N_GO[x.type] || 'me-home' });
     for (const [id, m] of Object.entries(meMsgs)) if (m.by === 'teacher') out.push({ id, t: ms(m.created), icon: '💬', text: `Викладач: ${msgText(m)}`, go: 'me-chat' });
   } else if (isTeacher) {
@@ -6418,7 +6433,7 @@ $('#contestAdmin').addEventListener('click', async e => {
   }));
 });
 
-// ---------- Ялинка в кабінеті (листопад–січень): прикраси відкриваються з рівнями ----------
+// ---------- Ялинка (листопад–січень) — стоїть у «Моєму домі», прикраси відкриваються з рівнями ----------
 const isWinter = () => [11, 12, 1].includes(+tzParts(BASE_TZ, Date.now()).date.slice(5, 7));
 const ORN = [['ball', 'Кулька', 1], ['bell', 'Дзвіночок', 2], ['candy', 'Льодяник', 3], ['flake', 'Сніжинка', 4], ['gift', 'Подарунок', 5], ['heart', 'Сердечко', 6]];
 const ORN_C = ['#E5364F', '#FFD23F', '#3D8BFF', '#9B5CFF', '#12C2A0', '#FF8A3D'];
@@ -6454,11 +6469,14 @@ function treeSvg(items, lights) {
     ${garland}${items.map(ornSvg).join('')}</svg>`;
 }
 function renderTree(g) {
-  $('#treeTabBtn').hidden = !isWinter();
-  if (!isWinter()) return;
+  $('#treeTabBtn')?.remove(); // старий index.html із кешу: окремої вкладки більше немає
+  const box = $('#meTree');
+  if (!box) return;
+  box.hidden = !isWinter();
+  if (box.hidden) return;
   const items = cleanTree(meTree.items), lights = meTree.lights !== false;
   const html = `<div class="tree-wrap"><div class="tree-stage">${treeSvg(items, lights)}</div>
-    <div class="tree-side"><h3>Моя ялинка 🎄</h3><p class="muted small">Обери прикрасу й торкнись ялинки, щоб повісити. Торкнись прикраси — і вона зникне. Нові прикраси відкриваються з рівнями!</p>
+    <div class="tree-side"><h3>Ялинка в моєму домі 🎄</h3><p class="muted small">Вона стоїть у твоїй кімнаті — наряджай тут. Обери прикрасу й торкнись ялинки, щоб повісити. Торкнись прикраси — і вона зникне. Нові прикраси відкриваються з рівнями!</p>
       <div class="tree-tools">${ORN.map(([t, name, need]) => `<button class="av-opt${treeTool === t ? ' on' : ''}" data-tool="${t}"${g.lvl < need ? ` disabled title="Відкриється на рівні ${need}"` : ''}>
         <svg viewBox="-14 -14 28 28" width="26" height="26">${ornSvg({ t, x: 0, y: 0, c: treeColor }, -1)}</svg>${esc(name)}${g.lvl < need ? ` <small>🔒 ${need}</small>` : ''}</button>`).join('')}</div>
       <div class="tree-colors">${ORN_C.map((c, i) => `<button class="${i === treeColor ? 'on' : ''}" data-color="${i}" style="background:${c}" aria-label="Колір ${i + 1}"></button>`).join('')}</div>
@@ -6466,7 +6484,6 @@ function renderTree(g) {
         <button class="ghost link-btn" data-lights>${lights ? '💡 Вимкнути гірлянду' : '💡 Увімкнути гірлянду'}</button>
         <button class="ghost link-btn danger" data-clear>Зняти все</button></div>
       <p class="muted small">Прикрас: ${items.length} з 60</p></div></div>`;
-  const box = $('#meTree');
   if (box._html !== html) box.innerHTML = box._html = html;
 }
 let treeSave;

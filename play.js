@@ -295,7 +295,7 @@ function petInfo() {
   const mood = !s ? 'egg' : h[0]?.status === 'absent' ? 'miss' : h[0]?.date === today ? 'joy' : lastP && (parseIso(today) - parseIso(lastP.date)) / 864e5 > 14 ? 'long' : 'ok';
   return { ...p, P, L, s, next: PET_ST[s + 1], e: s ? P[2][s - 1] : '🥚', mood, sad: mood === 'miss' || mood === 'long', name: p.n || P[1] };
 }
-const petMini = () => { const p = petInfo(); return p ? `<span class="pet-mini${p.sad ? ' sad' : ''}${p.s ? '' : ' egg'}" title="${esc(p.name)}" aria-hidden="true">${p.e}</span>` : ''; };
+const petMini = () => { const p = petInfo(); return p ? `<span class="pet-mini${p.sad ? ' sad' : ''}${p.s ? '' : ' pet-egg'}" title="${esc(p.name)}" aria-hidden="true">${p.e}</span>` : ''; };
 function petPanel() {
   const p = petInfo();
   if (!p) return `<section class="pet-pick"><h3>🥚 Обери улюбленця</h3><p class="muted small">Він житиме у твоєму домі, вилупиться після першого уроку, ростиме з кожним наступним і сумуватиме, коли ти пропускаєш.</p>
@@ -303,7 +303,7 @@ function petPanel() {
     <label class="pet-nm">Ім’я<input id="petName" maxlength="16" placeholder="Наприклад, Бублик" value="${esc(plSt.petName)}"></label>
     <button type="button" class="km-btn" data-petgo${plSt.pet ? '' : ' disabled'}>🥚 Взяти яйце</button></section>`;
   const nx = p.next, pr = nx ? (p.L - PET_ST[p.s][0]) / (nx[0] - PET_ST[p.s][0]) * 100 : 100;
-  return `<section class="pet-card${p.sad ? ' sad' : ''}"><div class="pet-nest"><button type="button" class="pet-big${p.s ? '' : ' egg'}" data-petpoke aria-label="Погладити">${p.e}</button></div>
+  return `<section class="pet-card${p.sad ? ' sad' : ''}"><div class="pet-nest"><button type="button" class="pet-big${p.s ? '' : ' pet-egg'}" data-petpoke aria-label="Погладити">${p.e}</button></div>
     <div class="pet-txt"><h3>${esc(p.name)}</h3><p class="muted small">${p.P[1]} · ${PET_ST[p.s][1]} · ${p.L} ${plural(p.L, 'урок', 'уроки', 'уроків')} разом</p>
       <p class="pet-say">${p.sad ? '😢' : p.mood === 'joy' ? '🥳' : '💬'} ${PET_SAY[p.mood][0]}</p>
       ${nx ? `<span class="km-bar" style="--p:${pr}%"><i></i></span><small class="muted">До стадії «${nx[1]}» — ще ${nx[0] - p.L} ${plural(nx[0] - p.L, 'урок', 'уроки', 'уроків')}</small>` : '<small class="muted">👑 Найвища стадія!</small>'}
@@ -364,8 +364,9 @@ function hmRoom() {
   return `<div class="hm-room">${hmShell(r)}
     ${HM_SLOTS.map(([k, t, x, y]) => { const it = all.find(i => i[0] === r[k]), front = t === 'f' && y > 80;
       return `<button type="button" class="hm-s t-${t}${front ? ' front' : ''}${it ? ' full' : ''}${plSt.hmTab === 'item' && plSt.hmSlot === k ? ' on' : ''}" data-hmslot="${k}" style="left:${x}%;top:${y}%" aria-label="${it ? esc(it[1]) + ' — змінити' : 'Порожнє місце — поставити річ'}">${it ? `<span>${it[2]}</span>` : '<span>＋</span>'}</button>`; }).join('')}
+    ${typeof isWinter === 'function' && isWinter() ? `<button type="button" class="hm-tree" data-hmtree aria-label="Ялинка — наряджати">${treeSvg(cleanTree(meTree.items), meTree.lights !== false)}</button>` : ''}
     <div class="hm-me av-live" data-k="${meAv().kind}">${avatarSvg(meAv(), myGrowth().lvl, 150)}</div>
-    ${p ? `<button type="button" class="hm-pet${p.sad ? ' sad' : ''}${p.s ? '' : ' egg'}" data-petpoke style="--sz:${[.8, .8, 1, 1.2, 1.4][p.s]}" aria-label="${esc(p.name)} — погладити">${p.e}</button>` : ''}
+    ${p ? `<button type="button" class="hm-pet${p.sad ? ' sad' : ''}${p.s ? '' : ' pet-egg'}" data-petpoke style="--sz:${[.8, .8, 1, 1.2, 1.4][p.s]}" aria-label="${esc(p.name)} — погладити">${p.e}</button>` : ''}
     <span class="hm-say" aria-live="polite"></span></div>`;
 }
 function hmEditor() {
@@ -441,6 +442,7 @@ $('#me').addEventListener('click', e => {
   if ((x = d('ssrail'))) { const tr = x.closest('.ss').querySelector('.ss-trail'), r = x.getBoundingClientRect();
     return tr.scrollTo({ left: (e.clientX - r.left) / r.width * tr.scrollWidth - tr.clientWidth / 2, behavior: 'smooth' }); }
   if ((x = d('hmslot'))) { plSt.hmSlot = x.dataset.hmslot; plSt.hmTab = 'item'; return render(); }
+  if (d('hmtree')) return $('#meTree')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   if ((x = d('hmtab'))) { plSt.hmTab = x.dataset.hmtab; return render(); }
   if ((x = d('hmit'))) return hmPick(x.dataset.hmit);
   if ((x = d('petk'))) { plSt.pet = x.dataset.petk; return render(); }

@@ -118,11 +118,11 @@ service cloud.firestore {
           && request.resource.data.created == request.time;
         allow delete: if isTeacher();
       }
-      // Подарунки: «nik-РРРР» (Святий Миколай) учень відкриває сам один раз; решту (відеовідгук) видає викладач
+      // Подарунки: «nik-РРРР» (Святий Миколай) і «santa-РРРР» (Санта) учень відкриває сам один раз; решту (відеовідгук) видає викладач
       match /gifts/{id} {
         allow read: if true;
         allow create: if exists(/databases/$(db)/documents/public/$(token))
-          && id.matches('nik-[0-9]{4}')
+          && id.matches('(nik|santa)-[0-9]{4}')
           && request.resource.data.keys().hasOnly(['prize', 'created'])
           && request.resource.data.prize is int && request.resource.data.prize >= 0 && request.resource.data.prize < 10
           && request.resource.data.created == request.time;

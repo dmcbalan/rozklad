@@ -89,6 +89,12 @@ const monday = (() => { const d = new Date(); const k = (d.getUTCDay() + 6) % 7;
   await res('«я згоден» з зайвим полем', false, setDoc(doc(db, 'public', T, 'trade', 'tr9'), { ok: true, cx: { e1: 5 }, created: serverTimestamp() }));
   await res('учень видаляє чужу пропозицію', false, deleteDoc(doc(db, 'trades', 'tr1')));
 
+  console.log('Подарунки:');
+  const gift = id => setDoc(doc(db, 'public', T, 'gifts', id), { prize: 4, created: serverTimestamp() });
+  await res('подарунок Санти', true, gift('santa-2026'));
+  await res('подарунок Санти вдруге', false, gift('santa-2026'));
+  await res('подарунок Миколая', true, gift('nik-2026'));
+  await res('чужий тип подарунка', false, gift('video-2026'));
   console.log('Тестовий учень:');
   await res('бос для тестового', true, claim(T2, 'map:boss', 100, { earned: 0, spent: 0, bought: [] }));
   await res('ракета для тестового (xpc 100000)', true, setDoc(doc(db, 'public', T2, 'wallet', 'me'), { earned: 100, spent: 150, bought: ['rocket'], last: 'rocket' }));

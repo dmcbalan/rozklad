@@ -966,7 +966,7 @@ label.check input { width: 18px; height: 18px; accent-color: var(--acc); }
 .contest-admin span { font-weight: 600; }
 /* ---------- Ялинка ---------- */
 .tree-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-.tree-stage { border-radius: 22px; padding: 10px; background: radial-gradient(circle at 50% 20%, color-mix(in srgb, var(--acc) 25%, var(--bg)), var(--bg) 70%); box-shadow: inset 0 0 0 1px var(--line); }
+.tree-stage { border-radius: 22px; padding: 10px; background: var(--bg); background: radial-gradient(circle at 50% 20%, color-mix(in srgb, var(--acc) 25%, var(--bg)), var(--bg) 70%); box-shadow: inset 0 0 0 1px var(--line); }
 .tree { display: block; width: 100%; max-width: 420px; margin: auto; cursor: crosshair; touch-action: manipulation; }
 .tree [data-orn] { cursor: pointer; }
 .tree .lt { opacity: .35; }
@@ -3441,7 +3441,7 @@ body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
 
 .pet-mini { position: absolute; left: 6%; bottom: 6%; font-size: 46px; z-index: 2; animation: petBob 2.2s ease-in-out infinite; filter: drop-shadow(0 4px 4px rgb(0 0 0 / .25)); }
 .pet-mini.sad, .hm-pet.sad, .pet-card.sad .pet-big { filter: grayscale(.45) drop-shadow(0 4px 4px rgb(0 0 0 / .25)); animation-duration: 4s; }
-.egg { animation: petWobble 1.8s ease-in-out infinite !important; }
+.pet-egg { animation: petWobble 1.8s ease-in-out infinite !important; } /* не .egg — це клас пасхалок (absolute, z-index 30), він накривав шапку */
 @keyframes petBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes petWobble { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-9deg); } 40% { transform: rotate(7deg); } 60% { transform: rotate(-4deg); } }
 @keyframes petHop { 0%, 100% { transform: translateY(0) scale(1); } 30% { transform: translateY(-26px) scale(1.08, .94); } 60% { transform: translateY(0) scale(1.1, .9); } }
@@ -3509,7 +3509,7 @@ body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
   .cd-g { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
   .pet-g { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
-@media (prefers-reduced-motion: reduce) { .ss-n.ready, .cd-pack span, .cd.cd-e::after, .cd.cd-l::after, .pet-mini, .hm-pet, .pet-big, .egg, .ss-me svg, .hm-me svg { animation: none !important; } .cd-fi { animation-duration: .01s; } }
+@media (prefers-reduced-motion: reduce) { .ss-n.ready, .cd-pack span, .cd.cd-e::after, .cd.cd-l::after, .pet-mini, .hm-pet, .pet-big, .pet-egg, .ss-me svg, .hm-me svg { animation: none !important; } .cd-fi { animation-duration: .01s; } }
 
 /* Групи вкладок кабінету (kids.js → kGroups) */
 #me .me-tabs .k-sub { display: none !important; }
@@ -3608,3 +3608,9 @@ body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
 .adp-jar-ic { font-size: 34px; }
 .adp-jar p { margin: 2px 0 0; font-size: 13px; color: var(--mute); }
 @media (max-width: 760px) { .adp-grid { grid-template-columns: minmax(0, 1fr); } .adp-jar { grid-template-columns: auto minmax(0, 1fr); } .adp-jar .jar-btn { grid-column: 1 / -1; text-align: center; } }
+
+/* 🎄 ялинка в кімнаті (play.js hmRoom) — за меблями, клік веде до редактора під кімнатою */
+.hm-tree { position: absolute; left: 4%; top: 22%; width: 21%; z-index: 0; border: 0; padding: 0; background: none; cursor: pointer; filter: drop-shadow(0 1.2cqw .8cqw rgb(0 0 0 / .3)); transition: transform .18s; }
+.hm-tree:hover { transform: scale(1.04); }
+.hm-tree svg { display: block; width: 100%; height: auto; cursor: pointer; }
+#meTree { margin-top: 18px; scroll-margin-top: 80px; }
