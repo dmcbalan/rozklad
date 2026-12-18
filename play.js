@@ -307,7 +307,7 @@ function petPanel() {
     <div class="pet-txt"><h3>${esc(p.name)}</h3><p class="muted small">${p.P[1]} · ${PET_ST[p.s][1]} · ${p.L} ${plural(p.L, 'урок', 'уроки', 'уроків')} разом</p>
       <p class="pet-say">${p.sad ? '😢' : p.mood === 'joy' ? '🥳' : '💬'} ${PET_SAY[p.mood][0]}</p>
       ${nx ? `<span class="km-bar" style="--p:${pr}%"><i></i></span><small class="muted">До стадії «${nx[1]}» — ще ${nx[0] - p.L} ${plural(nx[0] - p.L, 'урок', 'уроки', 'уроків')}</small>` : '<small class="muted">👑 Найвища стадія!</small>'}
-      <div class="pet-act"><button type="button" class="k-hb" data-petren>✏️ Ім’я</button><button type="button" class="k-hb" data-petnew>🔄 Інший улюбленець</button></div></div></section>`;
+      <div class="pet-act"><button type="button" class="k-hb" data-petren style="--c1:#12C2A0;--c2:#3D7BFF"><i aria-hidden="true">✏️</i>Ім’я</button><button type="button" class="k-hb" data-petnew style="--c1:#FFB020;--c2:#FF3D71"><i aria-hidden="true">🔄</i>Інший улюбленець</button></div></div></section>`;
 }
 
 // ---------- 🏡 Дім ----------

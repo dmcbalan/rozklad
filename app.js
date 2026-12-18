@@ -3059,7 +3059,7 @@ function renderBoard() {
       ${pl === 1 ? '<i class="rt-rays" aria-hidden="true"></i>' + ['s1', 's2', 's3', 's4', 's5'].map(c => `<i class="rt-spk ${c}" aria-hidden="true">✦</i>`).join('') : ''}
       ${pl === 1 ? '<i class="rt-spot" aria-hidden="true"></i>' : ''}
       <button type="button" class="rt-pav av-live" data-rtpet="${(x.av || AV_DEFAULT).kind}" aria-label="${esc(x.n)} — натисни, щоб озвався">${pl === 1 ? '<span class="rt-crown">👑</span>' : ''}${face(x, pl === 1 ? 150 : 118)}</button>
-      <div class="rt-ped"><i class="rt-top"></i><div class="rt-ribbon"><b>${esc(x.n)}${x.id === myId ? ' (ти)' : ''}</b><small>${lbCnt(x, tab)}</small></div>
+      <div class="rt-ped"><i class="rt-top"></i><div class="rt-ribbon"><b>${esc(x.n)}${x.id === myId ? '<span class="rt-you"> (ти)</span>' : ''}</b><small>${lbCnt(x, tab)}</small></div>
         <div class="rt-mwrap">${pl === 1 ? laurel + laurel.replace('class="rt-laur"', 'class="rt-laur r"') : ''}${lbMedal(pl, x.place)}<i class="rt-gl a">✦</i><i class="rt-gl b">✦</i></div><i class="rt-trim"></i></div></div>` : '<div class="rt-pod empty"></div>'; }).join('');
   let mine = '';
   if (off) mine = `<div class="rt-me"><h4>🙈 Тебе немає в рейтингу</h4><p>Ти прибрав(ла) себе з рейтингу. Інші учні тебе не бачать.</p><button type="button" class="rt-off" data-rtoff="0">🏆 Повернутися в рейтинг</button></div>`;
