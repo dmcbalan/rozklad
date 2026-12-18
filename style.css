@@ -3574,6 +3574,8 @@ body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
 .adp-hd h3 { margin: 0; font-size: 18px; }
 .adp-left { font-size: 14px; padding: 6px 12px; border-radius: 999px; background: rgb(18 161 80 / .12); color: var(--ok); }
 .adp-left.warn { background: rgb(224 138 0 / .14); color: var(--warn); } .adp-left.bad { background: rgb(229 54 79 / .14); color: var(--bad); }
+.adp-due { margin: 0; padding: 12px 14px; border-radius: 14px; font-weight: 600; font-size: 14px; color: var(--warn); background: rgb(224 138 0 / .12); box-shadow: inset 0 0 0 1px rgb(224 138 0 / .35); }
+.adp-due.bad { color: var(--bad); background: rgb(229 54 79 / .12); box-shadow: inset 0 0 0 1px rgb(229 54 79 / .35); }
 .adp-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; }
 .adp-card { position: relative; overflow: hidden; display: grid; gap: 8px; align-content: start; padding: 18px; border-radius: 18px; color: #fff; background: linear-gradient(135deg, #1B2A6B, #3D5AFE 55%, #9B5CFF); box-shadow: 0 14px 30px -14px #3D5AFE; }
 .adp-card::after { content: ''; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px; border-radius: 50%; background: rgb(255 255 255 / .1); pointer-events: none; }
@@ -3586,6 +3588,7 @@ body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
 .adp-price ul { list-style: none; margin: 6px 0 8px; padding: 0; display: grid; gap: 6px; }
 .adp-price li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
 .adp-price li span { text-align: right; font-weight: 700; } .adp-price li span small { display: block; font-weight: 400; color: var(--mute); font-size: 12px; }
+.adp-price li span small.adp-save { color: var(--ok); font-weight: 700; }
 .adp-hist summary { cursor: pointer; font-weight: 600; }
 .adp-hist ul { list-style: none; margin: 8px 0 0; padding: 0; }
 .adp-hist li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }

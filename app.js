@@ -6149,13 +6149,14 @@ function renderMeAdult() {
   if (box.hidden) return;
   const r = me.remaining ?? 0, paid = me.paid || 0, card = PAY_CARD.replace(/(\d{4})(?=\d)/g, '$1 ');
   const pays = me.pays || [];
-  const html = `<section class="adp"><header class="adp-hd"><h3>💳 Оплата навчання</h3><span class="adp-left ${r <= 0 ? 'bad' : r <= 2 ? 'warn' : ''}">Залишилось: <b>${r}</b> ${lessonsWord(r)}</span></header>
+  const html = `<section class="adp"><header class="adp-hd"><h3>💳 Оплата навчання</h3><span class="adp-left ${r <= 0 ? 'bad' : r <= 3 ? 'warn' : ''}">Залишилось: <b>${r}</b> ${lessonsWord(r)}</span></header>
+    ${r <= 3 ? `<p class="adp-due ${r <= 0 ? 'bad' : ''}">${r <= 0 ? '⏰ Абонемент закінчився — поповніть його, щоб наступне заняття відбулося за розкладом.' : `⏰ Час поповнити абонемент — ${r === 1 ? 'лишилося останнє заняття' : `лишилося ${r} ${lessonsWord(r)}`}. Оплатіть заздалегідь, щоб навчання йшло без пауз і затримок.`}</p>` : ''}
     <div class="adp-grid">
       <div class="adp-card"><small>Картка для оплати абонемента</small><b class="adp-num">${card}</b>
         <button type="button" class="adp-copy" data-adcopy>📋 Скопіювати номер</button>
         <p>У призначенні вкажіть своє ім'я, а після оплати напишіть у <button class="link" data-gotab="me-chat">чат</button> — заняття додадуться до абонемента.</p></div>
-      <div class="adp-price"><small>Вартість</small><ul>${PACKS.map(x => { const sum = x.n === 20 && me.price20 || x.sum;
-        return `<li><b>${x.n} ${lessonsWord(x.n)}</b><span>${money(sum)}${x.n > 1 ? `<small>${money(sum / x.n)} за заняття</small>` : ''}</span></li>`; }).join('')}</ul>
+      <div class="adp-price"><small>Вартість</small><ul>${PACKS.filter(x => x.n > 1).map(x => { const sum = x.n === 20 && me.price20 || x.sum, save = x.n * PACKS[0].sum - sum;
+        return `<li><b>${x.n} ${lessonsWord(x.n)}</b><span>${money(sum)}<small>${money(sum / x.n)} за заняття</small>${save > 0 ? `<small class="adp-save">економія ${money(save)}</small>` : ''}</span></li>`; }).join('')}</ul>
         <p class="muted small">Оплачено ${paid}, проведено ${Math.max(0, paid - r)}. Списуються проведені заняття й пропуски без попередження; перенесене заздалегідь — ні.</p></div>
     </div>
     <details class="adp-hist"${pays.length ? '' : ' hidden'}><summary>Історія оплат (${pays.length})</summary><ul>${pays.map(x => `<li><span>${longDate(x.date)} ${x.date.slice(0, 4)}</span><b>${x.lessons} ${lessonsWord(x.lessons)}</b><span>${money(x.amount)}</span>${x.disc ? `<small>${x.disc === 100 ? 'безкоштовно — за рекомендації' : `знижка ${x.disc}%`}</small>` : ''}</li>`).join('')}</ul></details>
