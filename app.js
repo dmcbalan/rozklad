@@ -5825,7 +5825,7 @@ function pPay(p) {
     <section class="pc-sec"><h2>Вартість</h2><ul class="pc-reg">${PACKS.map(x => `<li><b>${x.n} ${lessonsWord(x.n)}</b><span>${money(x.sum)}${x.n > 1 ? ` · ${money(x.sum / x.n)} за заняття` : ''}</span></li>`).join('')}</ul>
 </section>
     <section class="pc-sec"><h2>Оплата карткою</h2><div class="adp-card">${payCard()}
-      <p class="pc-muted">У призначенні вкажіть ім'я дитини, а після оплати <button class="link" data-ptab="chat">напишіть у чат</button> — заняття додадуться до абонемента.</p></div></section>
+      <p class="pc-muted"><b class="adp-warn">⚠️ Призначення платежу не пишіть — залиште поле порожнім.</b> Після оплати <button class="link" data-ptab="chat">напишіть у чат</button> — заняття додадуться до абонемента.</p></div></section>
     ${jarCard(p)}`;
 }
 
@@ -6165,7 +6165,7 @@ function renderMeAdult() {
     ${r <= 3 ? `<p class="adp-due ${r <= 0 ? 'bad' : ''}">${r <= 0 ? '⏰ Абонемент закінчився — поповніть його, щоб наступне заняття відбулося за розкладом.' : `⏰ Час поповнити абонемент — ${r === 1 ? 'лишилося останнє заняття' : `лишилося ${r} ${lessonsWord(r)}`}. Оплатіть заздалегідь, щоб навчання йшло без пауз і затримок.`}</p>` : ''}
     <div class="adp-grid">
       <div class="adp-card">${payCard()}
-        <p>У призначенні вкажіть своє ім'я, а після оплати напишіть у <button class="link" data-gotab="me-chat">чат</button> — заняття додадуться до абонемента.</p></div>
+        <p><b class="adp-warn">⚠️ Призначення платежу не пишіть — залиште поле порожнім.</b> Після оплати напишіть у <button class="link" data-gotab="me-chat">чат</button> — заняття додадуться до абонемента.</p></div>
       <div class="adp-price"><small>Вартість</small><ul>${PACKS.filter(x => x.n > 1).map(x => { const sum = x.n === 20 && me.price20 || x.sum, save = x.n * PACKS[0].sum - sum;
         return `<li><b>${x.n} ${lessonsWord(x.n)}</b><span>${money(sum)}<small>${money(sum / x.n)} за заняття</small>${save > 0 ? `<small class="adp-save">економія ${money(save)}</small>` : ''}</span></li>`; }).join('')}</ul>
         <p class="muted small">Оплачено ${paid}, проведено ${Math.max(0, paid - r)}. Списуються проведені заняття й пропуски без попередження; перенесене заздалегідь — ні.</p></div>
