@@ -3520,3 +3520,38 @@ body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
 .k-subs button b { display: none; }
 .k-subs button.on { color: #fff; background: linear-gradient(135deg, var(--acc), var(--acc2)); box-shadow: 0 6px 16px -6px var(--acc); }
 .k-subs button:not(.on):hover { color: var(--ink); }
+
+/* Шапка кабінету: монети й кнопки (kids.js → khHtml) */
+.k-hi { gap: 8px; align-items: center; }
+.k-hi .k-coin { gap: 8px; padding: 5px 14px 5px 5px; font-size: 15px; font-weight: 800; color: #6B4600;
+  background: linear-gradient(180deg, #FFF3C4, #FFD45C 55%, #F5B300); box-shadow: inset 0 1px 0 rgb(255 255 255 / .8), inset 0 -2px 0 rgb(170 100 0 / .35), 0 6px 18px -6px rgb(245 179 0 / .8); }
+[data-theme=dark] .k-hi .k-coin { color: #5A3A00; }
+.k-hi .k-coin b { font-variant-numeric: tabular-nums; }
+.k-cn { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font: 900 13px/1 inherit; font-family: inherit; font-style: normal; color: #A86A00;
+  background: radial-gradient(circle at 35% 30%, #FFF8D6, #FFC93C 45%, #E09A00 100%); box-shadow: inset 0 0 0 2px #FFE28A, inset 0 0 0 3.5px #D08C00, 0 2px 4px rgb(120 70 0 / .4); text-shadow: 0 1px 0 #FFF2B8; }
+.k-coin:hover .k-cn { animation: kSpin .8s ease-in-out; }
+@keyframes kSpin { 50% { transform: rotateY(180deg) scale(1.1); } }
+.k-hb { --c1: var(--acc); --c2: var(--acc2); gap: 8px; padding: 4px 14px 4px 4px; border: 1.5px solid transparent; font-size: 14px;
+  background: linear-gradient(var(--surf), var(--surf)) padding-box, linear-gradient(135deg, var(--c1), var(--c2)) border-box; box-shadow: 0 4px 14px -8px var(--c2); transition: transform .15s, box-shadow .15s; }
+.k-hb > i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-style: normal; font-size: 15px; background: linear-gradient(135deg, var(--c1), var(--c2)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .35); }
+.k-hb:hover { transform: translateY(-2px); box-shadow: 0 8px 20px -8px var(--c2); }
+.k-hb.k-new::after { top: -2px; right: -2px; width: 11px; height: 11px; box-shadow: 0 0 0 2px var(--surf); animation: kPing 1.6s ease-out infinite; }
+@keyframes kPing { 0% { box-shadow: 0 0 0 2px var(--surf), 0 0 0 2px rgb(255 77 109 / .6); } 100% { box-shadow: 0 0 0 2px var(--surf), 0 0 0 10px rgb(255 77 109 / 0); } }
+@media (prefers-reduced-motion: reduce) { .k-coin:hover .k-cn, .k-hb.k-new::after { animation: none; } .k-hb:hover { transform: none; } }
+
+/* Вхід у кабінет: персонаж вибігає (play.js → plHello) */
+.plhi { position: fixed; left: 18px; bottom: 18px; z-index: 90; display: flex; align-items: flex-end; gap: 4px; cursor: pointer; pointer-events: auto; }
+.plhi-av { width: 150px; animation: plhiRun 1.1s cubic-bezier(.2, .8, .3, 1) both; filter: drop-shadow(0 10px 10px rgb(0 0 0 / .35)); }
+.plhi-av svg { width: 100%; height: auto; display: block; animation: plhiHop .28s ease-in-out 4 alternate, avBob 3s ease-in-out 1.2s infinite; transform-origin: 50% 90%; }
+.plhi-av .av-h { animation: plhiWave .45s ease-in-out 1.1s 6 alternate !important; transform-origin: 95px 91px; }
+.plhi-say { position: relative; margin-bottom: 96px; max-width: 260px; padding: 12px 16px; border-radius: 18px 18px 18px 4px; background: var(--surf); color: var(--ink); box-shadow: 0 14px 36px -10px rgb(0 0 0 / .5), inset 0 0 0 1px var(--line);
+  display: grid; gap: 3px; font-size: 14px; opacity: 0; transform: scale(.6); transform-origin: 0 100%; animation: plhiPop .4s cubic-bezier(.3, 1.6, .5, 1) 1s forwards; }
+.plhi-say b { font-size: 16px; }
+.plhi-say span { color: var(--mute); }
+.plhi.out { animation: plhiOut .6s ease-in forwards; }
+@keyframes plhiRun { from { transform: translateX(-120%) rotate(-8deg); } 70% { transform: translateX(6%) rotate(3deg); } to { transform: none; } }
+@keyframes plhiHop { to { transform: translateY(-14px); } }
+@keyframes plhiWave { from { transform: rotate(0); } to { transform: rotate(-35deg); } }
+@keyframes plhiPop { to { opacity: 1; transform: none; } }
+@keyframes plhiOut { to { opacity: 0; transform: translateX(-30px) translateY(20px) scale(.9); } }
+@media (max-width: 760px) { .plhi { left: 8px; bottom: 84px; } .plhi-av { width: 110px; } .plhi-say { margin-bottom: 70px; max-width: 200px; font-size: 13px; } }

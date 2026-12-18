@@ -384,7 +384,10 @@ function kidsRender() {
   const hi = $('#meHi');
   if (hi && !hi.querySelector('.k-hi')) hi.insertAdjacentHTML('beforeend', '<div class="k-hi"></div>');
   const kh = hi?.querySelector('.k-hi');
-  const khHtml = `<button class="k-coin" data-gotab="me-avatar" title="Balan Coins — магазин у «Персонаж»">🪙 ${kCoins()}</button><button class="k-hb k-ui" data-kui title="${kUiPro() ? 'Повернути звичний вигляд' : 'Бокове меню і широкий кабінет'}">${kUiPro() ? '▭ Спрощений вигляд' : '🖥 Розширений вигляд'}</button><button class="k-hb" data-kall>▦ Усі розділи</button><button class="k-hb${kNewsSeen() ? '' : ' k-new'}" data-knews>✨ Що нового</button>`;
+  const khHtml = `<button class="k-coin" data-gotab="me-avatar" title="Balan Coins — магазин у «Персонаж»"><i class="k-cn" aria-hidden="true">B</i><b>${kCoins().toLocaleString('uk')}</b></button>`
+    + `<button class="k-hb k-ui" data-kui style="--c1:#3D7BFF;--c2:#9B5CFF" title="${kUiPro() ? 'Повернути звичний вигляд' : 'Бокове меню і широкий кабінет'}"><i aria-hidden="true">${kUiPro() ? '📱' : '🖥️'}</i>${kUiPro() ? 'Спрощений вигляд' : 'Розширений вигляд'}</button>`
+    + `<button class="k-hb" data-kall style="--c1:#12C2A0;--c2:#3D7BFF"><i aria-hidden="true">🧭</i>Усі розділи</button>`
+    + `<button class="k-hb${kNewsSeen() ? '' : ' k-new'}" data-knews style="--c1:#FFB020;--c2:#FF3D71"><i aria-hidden="true">✨</i>Що нового</button>`;
   if (kh && kh._html !== khHtml) kh.innerHTML = kh._html = khHtml;
   // Огляд: закріплені + місії + порядок блоків
   const home = $('#tab-me-home');

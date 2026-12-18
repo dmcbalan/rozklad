@@ -402,9 +402,31 @@ function petSay(box) {
   if (say) say.textContent = (p.sad ? '😢 ' : '💬 ') + l[Math.floor(Math.random() * l.length)];
 }
 
+// ---------- 👋 Вхід у кабінет: персонаж вибігає, махає й вітається (раз за сесію браузера) ----------
+function plHello() {
+  if (plHello.done || $('#me')?.hidden) return;
+  plHello.done = true;
+  try { if (sessionStorage.getItem('rozklad-hello')) return; sessionStorage.setItem('rozklad-hello', '1'); } catch {}
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const a = meAv(), ss = ssNow(), ready = me.sp && Array.from({ length: Math.min(SS_TIERS, Math.floor((me.test ? 450 : me.sp) / SS_STEP)) }, (_, i) => ssId(ss.key, i + 1)).some(id => !(id in kShop().claimed));
+  const pet = petInfo(), h = new Date().getHours();
+  const say = ready ? 'На сезонній стежці на тебе чекає приз 🎁' : pet?.sad ? `${pet.name} за тобою скучив(ла) 🥺` : cdNew().length ? 'У тебе нові картки — глянь у «Досягненнях» 🎴'
+    : ['Готовий(а) до нових пригод?', 'Сьогодні буде круто!', 'Радий тебе бачити!', 'Погнали вчитися й вигравати!'][Math.floor(Math.random() * 4)];
+  const el = document.createElement('div');
+  el.className = 'plhi'; el.setAttribute('role', 'status');
+  el.innerHTML = `<div class="plhi-av av-live" data-k="${a.kind}">${avatarSvg(a, myGrowth().lvl, 170)}</div>
+    <div class="plhi-say"><b>${h < 12 && h >= 5 ? 'Доброго ранку' : h >= 18 || h < 5 ? 'Добрий вечір' : 'Привіт'}, ${esc(me.name.trim().split(/\s+/)[0])}! 👋</b><span>${say}</span></div>`;
+  el.onclick = () => el.remove();
+  document.body.append(el);
+  setTimeout(() => avSound(a.kind), 900); // браузер може не дати звук до першого натискання — тоді просто тихо
+  setTimeout(() => el.classList.add('out'), 4200);
+  setTimeout(() => el.remove(), 4800);
+}
+
 // ---------- малювання й кліки ----------
 function playRender() {
   if (!me) return;
+  plHello();
   for (const [tab, box, f] of [['#tab-me-house', '#meHouse', hmHtml], ['#tab-me-cards', '#meCards', cdHtml]]) {
     const t = $(tab), b = $(box);
     if (!t || t.hidden || !b) continue;
