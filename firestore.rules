@@ -47,14 +47,15 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['caption', 'created'])
           && request.resource.data.caption is string && request.resource.data.caption.size() <= 200
           && request.resource.data.created == request.time;
-        allow delete: if isTeacher();
+        // видалити свою роботу може й учень (код сторінки = він сам)
+        allow delete: if isTeacher() || exists(/databases/$(db)/documents/public/$(token));
       }
       match /photoData/{id} {
         allow read: if true;
         allow create: if exists(/databases/$(db)/documents/public/$(token))
           && request.resource.data.keys().hasOnly(['image'])
           && request.resource.data.image is string && request.resource.data.image.size() < 700000;
-        allow delete: if isTeacher();
+        allow delete: if isTeacher() || exists(/databases/$(db)/documents/public/$(token));
       }
       // Чат: учень пише зі своєї сторінки (знаючи код), від імені викладача — лише викладач
       match /messages/{id} {

@@ -226,6 +226,7 @@ try { const t = localStorage.getItem('rozklad-tz'); if (t && validTz(t)) tz = no
 
 const configured = !!(window.FIREBASE_CONFIG && FIREBASE_CONFIG.projectId);
 let lessonFreeze = {}; // клітинка постійного розкладу → заморозка учня {from, to}: до дати to клітинка вільна
+let photosFresh = false; const gonePub = new Set();
 let lessons = {}, changes = {}, students = {}, attendance = {}, payments = {}, requests = {}, notes = {}, photos = {}, mePhotos = {}, msgs = {}, meMsgs = {};
 // ДЗ на перевірку, колесо, персонажі, сповіщення (subs/spins/avatars — у викладача по всіх учнях, me* — в учня свої)
 let subs = {}, spins = {}, avatars = {}, meSubs = {}, meSpins = {}, meNotifs = {}, meAvatar = {};
@@ -767,14 +768,17 @@ function renderMyWorks() {
   const pubs = me.pubWorks || [], items = Object.entries(mePhotos).sort((a, b) => ms(b[1].created) - ms(a[1].created));
   $('#mwFolio').hidden = !me.pid;
   $('.mw-head [data-mwadd]').hidden = !items.length; // у порожньому стані кнопка — в центрі
+  const st = $('#mwStats'), nPub = items.filter(([id]) => pubs.includes(id)).length, nCh = items.filter(([, p]) => (p.caption || '').startsWith('🏆')).length;
+  if (st) st.innerHTML = items.length ? `<span><b>${items.length}</b> ${plural(items.length, 'робота', 'роботи', 'робіт')}</span>${nPub ? `<span class="t-pub"><b>${nPub}</b> у портфоліо</span>` : ''}${nCh ? `<span class="t-ch"><b>${nCh}</b> на челендж</span>` : ''}` : '';
   if (me.pid) $('#mwFolio').href = folioUrl(me.pid);
   myWorks = items.map(([id, p]) => ({ image: imgCache[id], caption: (p.caption || '').replace(/^🏆\s*/, '') }));
   const html = items.length ? items.map(([id, p], i) => {
     loadImg(token, id);
     const src = imgCache[id], ok = src?.startsWith('data:'), cap = (p.caption || '').replace(/^🏆\s*/, '');
-    return `<figure class="mw${pubs.includes(id) ? ' pub' : ''}">${ok ? `<button class="mw-img" data-mw="${i}" aria-label="Переглянути"><img src="${src}" alt="${esc(cap || 'Робота')}" loading="lazy"></button>` : '<div class="mw-img"><span class="ph-wait"></span></div>'}
-      <figcaption><b>${esc(cap || 'Без назви')}</b><small>${p.created ? new Date(ms(p.created)).toLocaleDateString('uk', { day: 'numeric', month: 'short' }) : 'щойно'}</small>
-      <span class="mw-tags">${pubs.includes(id) ? '<i class="t-pub">🌐 У портфоліо</i>' : ''}${(p.caption || '').startsWith('🏆') ? '<i class="t-ch">🏆 Челендж</i>' : ''}</span></figcaption></figure>`;
+    return `<figure class="mw${pubs.includes(id) ? ' pub' : ''}${i === 0 && items.length > 2 ? ' mw-big' : ''}">${ok ? `<button class="mw-img" data-mw="${i}" aria-label="Переглянути"><img src="${src}" alt="${esc(cap || 'Робота')}" loading="lazy"></button>` : '<div class="mw-img"><span class="ph-wait"></span></div>'}
+      <span class="mw-tags">${i === 0 ? '<i class="t-new">✨ Найновіша</i>' : ''}${pubs.includes(id) ? '<i class="t-pub">🌐 У портфоліо</i>' : ''}${(p.caption || '').startsWith('🏆') ? '<i class="t-ch">🏆 Челендж</i>' : ''}</span>
+      <button type="button" class="mw-del" data-mwdel="${id}" aria-label="Видалити роботу «${esc(cap || 'Без назви')}»" title="Видалити">🗑</button>
+      <figcaption><b>${esc(cap || 'Без назви')}</b><small>${p.created ? new Date(ms(p.created)).toLocaleDateString('uk', { day: 'numeric', month: 'short' }) : 'щойно'}</small></figcaption></figure>`;
   }).join('') : `<div class="mw-empty"><b>🎨</b><p>Тут зʼявляться твої роботи.<br>Додай першу — скриншот гри, сайту чи малюнок!</p><button type="button" class="btn" data-mwadd>＋ Додати роботу</button></div>`;
   const box = $('#photoGrid');
   if (box._html !== html) box.innerHTML = box._html = html;
@@ -1801,6 +1805,10 @@ function syncPublic(recs, rem) {
   syncParents(recs, rem);
   syncBoard(recs);
   plSettle(recs);
+  // учень сам видалив роботу з портфоліо — прибираємо копію; лише за свіжим знімком із сервера, не з кешу (інакше зітремо живі роботи)
+  if (photosFresh) for (const [n, st] of Object.entries(students)) for (const id of st.pubWorks || [])
+    if (st.pid && st.token && !photos[id] && !gonePub.has(id)) { gonePub.add(id);
+      run(Promise.all([F.deleteDoc(F.doc(db, 'portfolio', st.pid, 'works', id)), F.setDoc(F.doc(db, 'students', n), { pubWorks: F.arrayRemove(id) }, { merge: true })])); }
 }
 // Кабінет батьків є в кожного учня, крім групи «Дорослі»: код створюється сам (і новим, і тим, хто вже займається)
 function syncParents(recs, rem) {
@@ -2475,7 +2483,17 @@ function mwPick(file) {
   $('#photoCap').focus();
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-mwadd]')) openMw(); });
-$('#photoGrid').addEventListener('click', e => { const b = e.target.closest('[data-mw]'); if (b) { folioShown = myWorks; openWork(+b.dataset.mw); } });
+$('#photoGrid').addEventListener('click', async e => {
+  const del = e.target.closest('[data-mwdel]');
+  if (del) {
+    const id = del.dataset.mwdel, pub = (me.pubWorks || []).includes(id);
+    if (!token || !F || !await ask('Видалити роботу?', pub ? 'Вона зникне з кабінету й з портфоліо.' : 'Повернути її вже не вийде.')) return;
+    const bt = F.writeBatch(db);
+    bt.delete(F.doc(db, 'public', token, 'photos', id)); bt.delete(F.doc(db, 'public', token, 'photoData', id)); // копію в портфоліо прибере кабінет викладача
+    return run(bt.commit().then(() => toast('Роботу видалено')));
+  }
+  const b = e.target.closest('[data-mw]'); if (b) { folioShown = myWorks; openWork(+b.dataset.mw); }
+});
 $('#photoFile').onchange = e => { mwPick(e.target.files[0]); e.target.value = ''; };
 $('#mwDrop').ondragover = e => { e.preventDefault(); $('#mwDrop').classList.add('over'); };
 $('#mwDrop').ondragleave = () => $('#mwDrop').classList.remove('over');
@@ -6450,7 +6468,9 @@ function ornSvg(o, i) {
     case 'bell': return `<g ${k}><path d="M${x - 8} ${y + 6}Q${x - 8} ${y - 9} ${x} ${y - 9}Q${x + 8} ${y - 9} ${x + 8} ${y + 6}Z" fill="${c}"/><circle cx="${x}" cy="${y + 8}" r="2.5" fill="#C9A227"/></g>`;
     case 'candy': return `<g ${k} fill="none" stroke-width="4" stroke-linecap="round"><path d="M${x + 3} ${y + 11}V${y - 3}a5 5 0 0 0-10 0" stroke="#fff"/><path d="M${x + 3} ${y + 11}V${y - 3}a5 5 0 0 0-10 0" stroke="${c}" stroke-dasharray="3 3"/></g>`;
     case 'flake': return `<g ${k} stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="${x}" cy="${y}" r="10" fill="transparent" stroke="none"/><path d="M${x} ${y - 9}V${y + 9}M${x - 8} ${y - 4.5}L${x + 8} ${y + 4.5}M${x - 8} ${y + 4.5}L${x + 8} ${y - 4.5}"/></g>`;
-    case 'gift': return `<g ${k}><rect x="${x - 10}" y="${y - 8}" width="20" height="16" rx="2" fill="${c}"/><rect x="${x - 2}" y="${y - 8}" width="4" height="16" fill="#FFD23F"/><rect x="${x - 10}" y="${y - 2}" width="20" height="4" fill="#FFD23F"/></g>`;
+    case 'gift': { const rb = o.c === 1 || o.c === 5 ? '#E5364F' : '#FFD23F'; // на жовтій/помаранчевій коробці жовта стрічка зливалась; хрест робив з коробки прапор
+      return `<g ${k}><rect x="${x - 9}" y="${y - 5}" width="18" height="13" rx="1.5" fill="${c}"/><rect x="${x - 10.5}" y="${y - 8}" width="21" height="5" rx="1.5" fill="${c}"/><rect x="${x - 10.5}" y="${y - 3.5}" width="21" height="1.5" fill="#000" opacity=".18"/>
+        <rect x="${x - 2}" y="${y - 8}" width="4" height="16" fill="${rb}"/><path d="M${x} ${y - 8}C${x - 3} ${y - 15} ${x - 10} ${y - 13} ${x - 7} ${y - 9}C${x - 5} ${y - 7} ${x - 2} ${y - 8} ${x} ${y - 8}C${x + 3} ${y - 15} ${x + 10} ${y - 13} ${x + 7} ${y - 9}C${x + 5} ${y - 7} ${x + 2} ${y - 8} ${x} ${y - 8}Z" fill="${rb}"/></g>`; }
     case 'heart': return `<path ${k} d="M${x} ${y + 8}L${x - 8} ${y - 1}A4.5 4.5 0 0 1 ${x} ${y - 5}A4.5 4.5 0 0 1 ${x + 8} ${y - 1}Z" fill="${c}"/>`;
   }
   return '';
@@ -6708,7 +6728,7 @@ if (!configured) {
             F.onSnapshot(F.collection(db, 'trades'), s => { tTrades = {}; s.forEach(d => tTrades[d.id] = { ...d.data({ serverTimestamps: 'estimate' }), id: d.id }); render(); }, e => toast(e.message)),
             // метадані всіх фото учнів (самі картинки вантажаться лише при перегляді)
             F.onSnapshot(F.collectionGroup(db, 'photos'), s => {
-              photos = {}; s.forEach(d => photos[d.id] = { ...d.data(), token: d.ref.parent.parent.id }); render();
+              photos = {}; s.forEach(d => photos[d.id] = { ...d.data(), token: d.ref.parent.parent.id }); photosFresh = !s.metadata.fromCache; render();
             }, e => toast(e.message)),
             ...['subs', 'spins', 'avatar', 'ratings', 'presence', 'gifts', 'vids', 'eggs', 'typ', 'mouse', 'train', 'trade', 'claims'].map(name => F.onSnapshot(F.collectionGroup(db, name), s => {
               const m = {};
