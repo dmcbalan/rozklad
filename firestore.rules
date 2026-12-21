@@ -129,6 +129,31 @@ service cloud.firestore {
           && request.resource.data.created == request.time;
         allow write: if isTeacher();
       }
+      // 🌍 Спільнота: заявка на проєкт (id = id роботи з «Моїх робіт»), доказ лайка й коментаря — ними викладач перевіряє, що лайк/коментар справжній
+      match /pjsub/{id} {
+        allow read: if true;
+        allow create: if exists(/databases/$(db)/documents/public/$(token))
+          && id == request.resource.data.photo
+          && exists(/databases/$(db)/documents/public/$(token)/photos/$(id))
+          && request.resource.data.keys().hasOnly(['title', 'cat', 'photo', 'created'])
+          && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
+          && request.resource.data.cat in ['game', '3d', 'pixel', 'site', 'other']
+          && request.resource.data.created == request.time;
+        allow update: if isTeacher();
+        allow delete: if isTeacher() || exists(/databases/$(db)/documents/public/$(token));
+      }
+      match /pjlk/{id} {
+        allow read: if true;
+        allow create: if exists(/databases/$(db)/documents/public/$(token)) && exists(/databases/$(db)/documents/projects/$(id))
+          && request.resource.data.keys().hasOnly(['created']) && request.resource.data.created == request.time;
+        allow delete: if isTeacher();
+      }
+      match /pjcp/{id} {
+        allow read: if true;
+        allow create: if exists(/databases/$(db)/documents/public/$(token)) && id.size() <= 40
+          && request.resource.data.keys().hasOnly(['created']) && request.resource.data.created == request.time;
+        allow delete: if isTeacher();
+      }
       // Відеовідгук: картка (тривалість ≥ 30 с, до 20 шматків) і шматки base64; перевіряє й змінює лише викладач
       match /vids/{id} {
         allow read: if true;
@@ -472,6 +497,37 @@ service cloud.firestore {
       }
     }
     // Викладач бачить усі фото й чати одним списком
+    // 🌍 Спільнота: проєкти публікує лише викладач; лайк — один від refCode (7 символів base36), коментар до 300 символів
+    match /projects/{id} {
+      allow read: if true;
+      allow write: if isTeacher();
+      match /likes/{r} {
+        allow read: if true;
+        allow create: if r.matches('[0-9a-z]{7}') && exists(/databases/$(db)/documents/projects/$(id))
+          && request.resource.data.keys().hasOnly(['created']) && request.resource.data.created == request.time;
+        allow delete: if isTeacher();
+      }
+      match /comments/{cid} {
+        allow read: if true;
+        allow create: if cid.size() <= 40 && exists(/databases/$(db)/documents/projects/$(id))
+          && request.resource.data.keys().hasOnly(['r', 't', 'created'])
+          && request.resource.data.r is string && request.resource.data.r.matches('[0-9a-z]{7}')
+          && request.resource.data.t is string && request.resource.data.t.size() > 0 && request.resource.data.t.size() <= 300
+          && request.resource.data.created == request.time;
+        allow delete: if isTeacher();
+      }
+    }
+    match /projData/{id} { allow read: if true; allow write: if isTeacher(); }
+    match /online/{r} {
+      allow read: if true;
+      allow create, update: if r.matches('[0-9a-z]{7}') && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+      allow delete: if isTeacher();
+    }
+    match /{path=**}/likes/{id} { allow read: if true; }
+    match /{path=**}/comments/{id} { allow read: if true; }
+    match /{path=**}/pjsub/{id} { allow read: if isTeacher(); }
+    match /{path=**}/pjlk/{id} { allow read: if isTeacher(); }
+    match /{path=**}/pjcp/{id} { allow read: if isTeacher(); }
     match /{path=**}/photos/{id} {
       allow read: if isTeacher();
     }

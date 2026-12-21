@@ -154,11 +154,11 @@ const giftXp = (id, g) => id.startsWith('video-') ? VIDEO_XP : giftP(id, g)?.xp 
 const giftItem = (id, g) => id.startsWith('video-') ? VIDEO_ITEM : giftP(id, g)?.item || null;
 console.assert(giftXp('nik-2026', { prize: 3 }) === 200 && giftXp('video-x', {}) === VIDEO_XP && giftItem('nik-2026', { prize: 5 }) === 'giftbag' && !giftXp('x', {}) && giftItem('santa-2026', { prize: 4 }) === 'antlers' && giftXp('santa-2026', { prize: 1 }) === 100, 'gifts');
 // Рівень і всі медалі учня: відвідування, зараховані ДЗ, медалі від викладача, бонуси колеса й подарунків
-function growth({ present = 0, best = 0, manual = [], subsList = [], spinsList = [], certs = [], reviews = [], gifts = [], eggList = [], typList = [], msList = [], trainList = [] }) { // reviews — дати зарахованих текстових відгуків
+function growth({ present = 0, best = 0, manual = [], subsList = [], spinsList = [], certs = [], reviews = [], gifts = [], eggList = [], typList = [], msList = [], trainList = [], likes = 0 }) { // likes — підтверджені лайки проєктів (comm.js), по 5 XP // reviews — дати зарахованих текстових відгуків
   const okSubs = subsList.filter(x => x.status === 'ok'), hwOk = okSubs.length;
   const workXp = okSubs.reduce((a, x) => a + (isWork(x.hw) ? (x.hw[0] === 'e' ? XP.exam : XP.prac) - XP.hw : 0), 0);
   const bonus = workXp + spinsList.reduce((a, x) => a + (PRIZES[x.prize]?.xp || 0), 0) + gifts.reduce((a, [id, g]) => a + giftXp(id, g), 0) + eggList.reduce((a, x) => a + eggXp(x.token, x.id), 0) + (typList.length + msList.length) * TR_OLD_XP + trainList.reduce((a, x) => a + (+x.xp || 0), 0);
-  const xp = present * XP.lesson + hwOk * XP.hw + manual.length * XP.medal + bonus + reviewXp(reviews);
+  const xp = present * XP.lesson + hwOk * XP.hw + manual.length * XP.medal + bonus + reviewXp(reviews) + likes * 5;
   const lv = levelOf(xp);
   const auto = autoBadges({ present, best, hwOk, lucky: spinsList.some(x => PRIZES[x.prize]?.lucky), certs: certs.length, lvl: lv.lvl });
   return { xp, hwOk, ...lv, medals: [...new Set([...manual, ...auto])] };
@@ -1251,6 +1251,7 @@ function render() {
   renderMe();
   if (me && typeof kidsRender === 'function') kidsRender(); // kids.js: монети, місії, карта, магазин
   if (isTeacher) renderTeacher();
+  if ((me || isTeacher) && typeof pjRender === 'function') pjRender(); // comm.js: спільнота / вкладка «Проєкти»
   renderNav();
   renderBell();
 }
@@ -1779,6 +1780,8 @@ const synced = {};
 function syncPublic(recs, rem) {
   // play.js ще не завантажився (стара сторінка з кешу + новий app.js) — нічого не пишемо, щоб не стерти сезонні очки; оновлення сторінки виправить
   if (!syncPublic.ready || typeof ssNow !== 'function') return;
+  // comm.js: без нього чи до свіжих лайків XP за лайки був би 0 — не пишемо, щоб не занизити XP і монети
+  if (typeof pjReady !== 'function' || !pjReady()) return;
   for (const [n, st] of Object.entries(students)) {
     if (st.pid) syncFolio(n, st, recs);
     if (!st.token) continue;
@@ -1790,7 +1793,7 @@ function syncPublic(recs, rem) {
     const data = { name: n, paid: st.paid || 0, remaining: rem(n),
       history: (recs[n] || []).slice(0, 30).map(x => ({ id: x.id, date: x.date, hour: x.hour ?? null, status: x.status, kind: x.kind || 'regular' })),
       notes: notesOf(n).slice(0, 20).map(x => ({ date: x.date, topic: x.topic || '', homework: x.homework || '' })),
-      streak: pr.streak, present: pr.present, best: pr.best, yr: yearSum(recs[n] || []), tot: attTotals(recs[n] || []), badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', pubWorks: st.pubWorks || [], refPaid: st.refPaid || 0, aud: st.aud || '', course: st.course || '', freeze: st.freeze || null, test: !!st.test, map: st.map || null,
+      streak: pr.streak, present: pr.present, best: pr.best, yr: yearSum(recs[n] || []), tot: attTotals(recs[n] || []), badges: st.badges || [], certs: st.certs || [], pid: st.pid || '', pubWorks: st.pubWorks || [], refPaid: st.refPaid || 0, lk: pjLikeN(st.token), aud: st.aud || '', course: st.course || '', freeze: st.freeze || null, test: !!st.test, map: st.map || null,
       sp: st.test ? SS_STEP * SS_TIERS : Math.max(0, g.xp - sb), cx: st.cx || {}, // сезонні очки й картки після обмінів (play.js)
       xpc: Math.floor(g.xp / 5) + (st.test ? 100000 : 0), // Balan Coins за досвід (1 за 5 XP) — рахує викладач, правила гаманця їм довіряють
       works: Object.entries(st.works || {}).sort((a, b) => b[1].date.localeCompare(a[1].date)).map(([id, w]) => ({ id, ...w })), reports: Object.keys(st.reports || {}).sort().slice(-3) };
@@ -1805,6 +1808,7 @@ function syncPublic(recs, rem) {
   syncParents(recs, rem);
   syncBoard(recs);
   plSettle(recs);
+  pjSettle();
   // учень сам видалив роботу з портфоліо — прибираємо копію; лише за свіжим знімком із сервера, не з кешу (інакше зітремо живі роботи)
   if (photosFresh) for (const [n, st] of Object.entries(students)) for (const id of st.pubWorks || [])
     if (st.pid && st.token && !photos[id] && !gonePub.has(id)) { gonePub.add(id);
@@ -2690,7 +2694,7 @@ const TEST_XP = xpForLevel(50);
 const myGrowth = () => { const g = myGrowth0(); return me.test ? { ...g, xp: g.xp + TEST_XP, ...levelOf(g.xp + TEST_XP) } : g; };
 const myGrowth0 = () => growth({ present: me.present || 0, best: me.best || 0, manual: (me.badges || []).filter(isManual),
   subsList: Object.values(meSubs), spinsList: Object.values(meSpins), certs: me.certs || [], gifts: Object.entries(meGifts), eggList: Object.keys(meEggs).map(id => ({ id, token })), typList: Object.keys(meTyp), msList: Object.keys(meMs), trainList: Object.values(meTrain),
-  reviews: goodReviews(Object.entries(meRatings).map(([id, x]) => ({ ...x, id, token }))) });
+  reviews: goodReviews(Object.entries(meRatings).map(([id, x]) => ({ ...x, id, token }))), likes: me.lk || 0 });
 // 📊 «Мій шлях» в «Огляді»: відвідування за весь час (me.tot рахує панель викладача з усіх відміток;
 // поки її немає — з останніх 30 у history), дорога значків, місяці, факти. Кільце/рівень/медалі вже є в картках вище — не дублюємо
 const ST_GOALS = [[1, 'Перший урок 🎉'], [10, '10 уроків 💪'], [25, '25 уроків 🏅'], [50, '50 уроків 🏆'], [100, '100 уроків 👑'], [150, '150 уроків 🚀'], [200, '200 уроків 🌟']];
@@ -2752,7 +2756,7 @@ function growthOf(n, recs) {
   return growth({ present: pr.present, best: pr.best, manual: st.badges || [], certs: st.certs || [],
     subsList: tok ? Object.values(subs).filter(x => x.token === tok) : [], spinsList: tok ? Object.values(spins).filter(x => x.token === tok) : [],
     gifts: tok ? Object.values(gifts).filter(x => x.token === tok).map(x => [x.id, x]) : [], eggList: tok ? Object.values(eggs).filter(x => x.token === tok) : [], typList: tok ? Object.values(typs).filter(x => x.token === tok) : [], msList: tok ? Object.values(mss).filter(x => x.token === tok) : [], trainList: tok ? Object.values(trains).filter(x => x.token === tok) : [],
-    reviews: tok ? goodReviews(Object.values(ratings).filter(x => x.token === tok)) : [] });
+    reviews: tok ? goodReviews(Object.values(ratings).filter(x => x.token === tok)) : [], likes: tok && typeof pjLikeN === 'function' ? pjLikeN(tok) : 0 });
 }
 const lvlHtml = g => `<div class="lvl"><b>${g.lvl}</b><div><span><b>${rank(g.lvl)}</b> · ${g.xp} XP</span>
   <div class="xpbar"><i style="width:${g.rest / g.need * 100}%"></i></div><small class="muted">до рівня ${g.lvl + 1}: ${g.need - g.rest} XP</small></div></div>`;
@@ -5443,7 +5447,7 @@ function notifyStudent(n, type, text) {
   const tok = students[n]?.token;
   if (tok) run(F.addDoc(F.collection(db, 'public', tok, 'notifs'), { type, text: text.slice(0, 300), created: F.serverTimestamp() }));
 }
-const N_ICON = { sched: '📅', hw: '📚', badge: '🏅', review: '📝', cert: '🎓', contest: '🏆', report: '📊' }, N_GO = { sched: 'me-home', hw: 'me-hw', badge: 'me-awards', review: 'me-hw', cert: 'me-awards', contest: 'me-home', report: 'me-home' };
+const N_ICON = { sched: '📅', hw: '📚', badge: '🏅', review: '📝', cert: '🎓', contest: '🏆', report: '📊', proj: '🚀' }, N_GO = { proj: 'me-comm', sched: 'me-home', hw: 'me-hw', badge: 'me-awards', review: 'me-hw', cert: 'me-awards', contest: 'me-home', report: 'me-home' };
 function feed() {
   const out = [];
   if (me) {
@@ -5459,6 +5463,7 @@ function feed() {
     for (const x of realRatings()) out.push({ id: 'r' + x.id + x.token, t: ms(x.created), icon: '⭐', text: `${nameByToken(x.token)} оцінив(ла) урок ${shortDay(x.date)}: ${'★'.repeat(x.stars)}${x.comment ? ' · ' + x.comment : ''}`, go: 'tab:stats' });
     for (const x of Object.values(spins)) out.push({ id: x.id + x.token, t: ms(x.created), icon: '🎡', text: `${nameByToken(x.token)} виграв(ла): ${PRIZES[x.prize]?.t || ''}`, go: 'tab:students' });
   }
+  if (typeof pjFeed === 'function') out.push(...pjFeed());
   return out.sort((a, b) => b.t - a.t).slice(0, 60);
 }
 const seenKey = () => 'rozklad-seen-' + (me ? token : 'teacher');
@@ -6681,6 +6686,7 @@ if (!configured) {
       mine('claims', m => { if (typeof meClaims !== 'undefined') { meClaims = m; kSrv = true; } });
       mine('apps', m => { meApps = m; meAppsReady = true; });
       mine('trade', m => meTrade = m);
+      if (typeof pjSub === 'function') pjSub();
       if (token) F.onSnapshot(F.collection(db, 'trades'), s => { plTrades = {}; s.forEach(d => plTrades[d.id] = { ...d.data({ serverTimestamps: 'estimate' }), id: d.id }); render(); }, () => {});
       mine('tree', m => { if (m.me) meTree = m.me; });
       if (token) F.onSnapshot(F.collection(db, 'reviews'), s => { reviewsPub = {}; s.forEach(d => reviewsPub[d.id] = d.data()); render(); }, () => {});
@@ -6754,6 +6760,7 @@ if (!configured) {
               msgs = {}; s.forEach(d => msgs[d.id] = { ...d.data({ serverTimestamps: 'estimate' }), token: (d.ref.parent.parent.parent.id === 'parents' ? 'g:' : '') + d.ref.parent.parent.id }); render();
             }, e => toast(e.message)),
           ];
+          if (typeof pjSubT === 'function') pjSubT();
         }
         render();
       });
