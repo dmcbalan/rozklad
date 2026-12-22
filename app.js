@@ -105,6 +105,7 @@ console.assert(reviewXp([]) === 0 && reviewXp(['2026-12-10']) === 50 && reviewXp
 const plural = (n, one, few, many) => { const m = Math.abs(n) % 100, k = m % 10; return m > 10 && m < 20 ? many : k === 1 ? one : k >= 2 && k <= 4 ? few : many; };
 console.assert(plural(1, 'а', 'б', 'в') === 'а' && plural(3, 'а', 'б', 'в') === 'б' && plural(11, 'а', 'б', 'в') === 'в' && plural(22, 'а', 'б', 'в') === 'б', 'plural()');
 // Серія = уроки «Був» поспіль; «Пропустив» обнуляє (крім пропуску із заморозкою frz), «Перенесено» не впливає
+const stuDrw = {}; // картка учня: яка шухляда відкрита (ім'я → pay/par/more); тут, щоб render() на старті не впав у TDZ
 function progress(recs) {
   const asc = recs.slice().sort((a, b) => (a.date + pad(a.hour ?? 0)).localeCompare(b.date + pad(b.hour ?? 0)));
   let streak = 0, best = 0, present = 0;
@@ -1380,65 +1381,74 @@ function renderStudents(recs, rem) {
     const myPhotos = st.token ? Object.values(photos).filter(p => p.token === st.token) : [];
     const fresh = myPhotos.filter(p => ms(p.created) > (st.seenPhotos || 0)).length;
     const g = growthOf(n, recs), spin = st.token && Object.values(spins).find(x => x.token === st.token && x.week === weekKey());
-    return `<article class="stu${r <= 0 ? ' over' : r <= 3 ? ' low' : ''}">
-      ${faceOf(n, g.lvl)}
-      <div class="info">
-        <b>${esc(n)}</b> <button class="stu-ren" data-rename="${esc(n)}" title="Змінити ім'я" aria-label="Змінити ім'я">✏️</button> <span class="lvl-chip" title="${g.xp} XP">рів. ${g.lvl}</span>${onlineDot(n)}${pr.streak >= 3 ? ` <span class="streak-mini" title="Уроків поспіль без пропусків">🔥${pr.streak}</span>` : ''}
-        <small>${sched(n) || 'немає в розкладі'}</small>
-        ${last.length ? `<div class="dots" aria-label="Останні уроки"><small>Уроки</small>${last.map(x => `<i class="${x.status}" title="${longDate(x.date)} · ${LABEL[x.status]}">${{ present: '✓', absent: '✕', excused: '↻' }[x.status] || ''}</i>`).join('')}</div>` : ''}
-        <div class="medals">${g.medals.map(b => medalHtml(b, 'mini')).join('')}</div>
+    const tok = st.token, av = avatars[tok], dr = stuDrw[n] || '', today0 = iso(new Date()), frz = st.freeze && today0 < st.freeze.to;
+    const D = (icon, label, attrs, cls = '') => `<button type="button" class="sb-d${cls}" ${attrs}><span>${icon}</span>${label}</button>`;
+    const parOk = st.ptok && st.aud !== 'adults', wk = Object.keys(st.works || {}).length;
+    return `<article class="stu sb${r <= 0 ? ' over' : r <= 3 ? ' low' : ''}" data-drw="${dr}"><div class="sb-in">
+      <div class="sb-hero">${av ? `<span class="av-face sb-av">${avatarSvg(av, g.lvl, 84)}${moodTag(tok)}</span>` : `<span class="avatar sb-av" style="--h:${hue(n)}">${esc(n[0])}${moodTag(tok)}</span>`}<span class="sb-lv" title="${g.xp} XP">РІВ. ${g.lvl}</span></div>
+      <div class="sb-main">
+        <div class="sb-nm"><b>${esc(n)}</b> <button class="stu-ren" data-rename="${esc(n)}" title="Змінити ім'я" aria-label="Змінити ім'я">✏️</button>${onlineDot(n)}</div>
+        <small class="sb-sub">${sched(n) || 'немає в розкладі'} · ${st.course ? '📘 ' + esc(st.course) : '<span class="sb-warn">📘 курс не вибрано</span>'}${st.paused ? ' · ⏸ на паузі' : ''}${frz ? ` · ❄️ до ${shortDate(st.freeze.to)}` : ''}</small>
+        <div class="sb-xp" title="${g.xp} XP"><i style="width:${Math.round(g.rest / g.need * 100)}%"></i></div>
+        <small class="sb-xpt">${g.rest} / ${g.need} XP до рівня ${g.lvl + 1}</small>
+        <div class="sb-stats">
+          <div class="sb-st"><small>Серія</small><b>🔥 ${pr.streak}</b></div>
+          <div class="sb-st"><small>Уроків</small><b>${pr.present}</b></div>
+          <button type="button" class="sb-st" data-hwall="${esc(n)}" title="Усі ДЗ"><small>ДЗ ✓</small><b>${g.hwOk}</b></button>
+          <button type="button" class="sb-st" data-awards="${esc(n)}" title="${esc(g.medals.join(', '))}"><small>Медалі</small><b>🏅 ${g.medals.length}</b></button>
+          ${last.length ? `<div class="sb-st sb-ls"><small>Останні уроки</small><div class="dots">${last.map(x => `<i class="${x.status}" title="${longDate(x.date)} · ${LABEL[x.status]}">${{ present: '✓', absent: '✕', excused: '↻' }[x.status] || ''}</i>`).join('')}</div></div>` : ''}
+        </div>
         ${spin ? `<small>🎡 Колесо цього тижня: <b>${esc(PRIZES[spin.prize]?.t || '')}</b></small>` : ''}
         ${refLine(n, st)}
         ${pRefLine(n, st)}
       </div>
-      <div class="rem"><strong>${r}</strong><small>з ${st.paid || 0} оплачених</small>
+      <div class="sb-bal rem"><strong>${r}</strong><small>з ${st.paid || 0} оплачених</small>
+        <button type="button" class="sb-pay${dr === 'pay' ? ' on' : ''}" data-drw="pay" data-n="${esc(n)}">💳 Оплата</button>
+        ${r <= 3 && (st.paid || 0) > 0 && !st.paused ? `<button class="ghost link-btn warnbtn" data-msg="remind" data-name="${esc(n)}">💬 Нагадати</button>` : ''}
         ${sure.arch === n ? `<button class="ghost link-btn danger sure" data-archive="${esc(n)}">Точно? Перенести в «Завершили навчання»</button>`
           : `<button class="rem-del" data-archive="${esc(n)}" title="Перенести в «Завершили навчання»">🗑 Видалити</button>`}</div>
-      <div class="stu-actions">
-        <div class="act-grp g-pay"><span class="act-lbl">💳 Оплата</span>
-          <div class="packs">${PACKS.map((p, i) => `<button class="pack" data-pack="${i}" data-name="${esc(n)}"><b>+${p.n}</b><small>${money(packSum(n, p))}</small></button>`).join('')}</div>
-          <form class="topup" data-name="${esc(n)}">
-            <input name="n" type="number" min="-200" max="200" placeholder="уроків" aria-label="Уроків">
-            <input name="sum" type="number" min="0" step="10" placeholder="₴" aria-label="Сума, грн">
-            <button class="ghost" aria-label="Додати оплату">+</button>
-          </form>
-          <div class="act-btns">
-          <button class="ghost link-btn${st.price20 ? ' has' : ''}" data-price20="${esc(n)}" title="Індивідуальна ціна пакета 20 уроків">🏷 ${st.price20 ? `Своя ціна +20: ${money(st.price20)}` : 'Своя ціна +20'}</button>
-          ${r <= 3 && (st.paid || 0) > 0 && !st.paused ? `<button class="ghost link-btn warnbtn" data-msg="remind" data-name="${esc(n)}">💬 Нагадати про оплату</button>` : ''}
-          <button class="ghost link-btn${st.paused ? ' has' : ''}" data-pause="${esc(n)}" title="Тимчасово не займається — перенести в кінець списку">${st.paused ? '▶ Повернути з паузи' : '⏸ Пауза'}</button>
-          <button class="ghost link-btn${st.freeze && iso(new Date()) < st.freeze.to ? ' has' : ''}" data-freeze="${esc(n)}">❄️ ${st.freeze && iso(new Date()) < st.freeze.to ? `Заморожено до ${shortDate(st.freeze.to)}` : 'Заморозити'}</button>
-          </div>
-        </div>
-        <div class="act-grp g-stu"><span class="act-lbl">🧑‍💻 Учень</span><div class="act-btns">
-          <button class="ghost link-btn" data-prof="${esc(n)}" title="Усе про учня на одному екрані">👤 Профіль</button>
-          <button class="ghost link-btn" data-hwall="${esc(n)}" title="Усі домашні завдання учня: що здав, що ні">📚 Усі ДЗ</button>
-          ${st.token
-            ? `<a class="ghost link-btn" href="?s=${esc(st.token)}" target="_blank" rel="noopener" title="Відкрити особисту сторінку учня">Кабінет ↗</a>
-               <button class="ghost link-btn" data-link="${esc(n)}" title="Скопіювати посилання для учня">🔗 Посилання</button>
-               <button class="ghost link-btn" data-chatwith="${esc(n)}">💬 Чат</button>`
-            : `<button class="ghost link-btn" data-link="${esc(n)}" title="Створити особисту сторінку й скопіювати посилання">+ Кабінет учня</button>`}
-          ${myPhotos.length ? `<button class="ghost link-btn${fresh ? ' fresh' : ''}" data-photos="${esc(n)}">📷 ${myPhotos.length}${fresh ? ` · нових ${fresh}` : ''}</button>` : ''}
-          <button class="ghost link-btn${st.bday ? ' has' : ''}" data-bday="${esc(n)}" title="День народження — нагадаю за тиждень">🎂 ${st.bday ? wdBday(st.bday) : 'ДН'}</button>
-          </div><div class="act-sel">
-          <label class="aud-sel course-sel" title="Курс, який учень зараз проходить"><select data-course="${esc(n)}" aria-label="Поточний курс"><option value="">📘 Курс: ?</option>${COURSES.map(c => `<option${st.course === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}${st.course && !COURSES.includes(st.course) ? `<option selected>${esc(st.course)}</option>` : ''}</select></label>
-          <label class="aud-sel" title="На яку сторінку balanstudy.com.ua йдуть відгуки учня"><select data-aud="${esc(n)}" aria-label="Вікова група">${AUDS.map(([v, t]) => `<option value="${v}"${(st.aud || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-        </div></div>
-        ${st.ptok && st.aud !== 'adults' ? `<div class="act-grp g-par"><span class="act-lbl">👪 Батьки</span><div class="act-btns">
-          <a class="ghost link-btn" href="?g=${esc(st.ptok)}" target="_blank" rel="noopener" title="Відкрити кабінет батьків">Кабінет ↗</a>
-          <button class="ghost link-btn" data-plink="${esc(n)}" title="Скопіювати посилання для батьків">🔗 Посилання</button>
-          <button class="ghost link-btn" data-chatwith="g:${esc(n)}">💬 Чат</button>
-        </div></div>` : ''}
-        <div class="act-grp g-win"><span class="act-lbl">🏆 Успіхи</span><div class="act-btns">
-          <button class="ghost link-btn" data-report="${esc(n)}" title="Сторінка-звіт за місяць для батьків">📊 Звіт</button>
-          <button class="ghost link-btn" data-works="${esc(n)}">📝 Роботи${Object.keys(st.works || {}).length ? ` · ${Object.keys(st.works).length}` : ''}</button>
-          <button class="ghost link-btn" data-awards="${esc(n)}">🏅 Медалі</button>
-          <button class="ghost link-btn" data-cert="${esc(n)}">🎓 Сертифікат${(st.certs || []).length ? ` · ${st.certs.length}` : ''}</button>
-          <button class="ghost link-btn${st.map ? ' has' : ''}" data-kmap="${esc(n)}" title="Скільки світів карти навчання учень уже пройшов">🗺 ${st.map ? `Світ ${Math.min(st.map.w + 1, 7)}${st.map.w >= 7 ? ' ✓' : ''}` : 'Карта'}</button>
-          ${st.token ? `<button class="ghost link-btn" data-board="${esc(n)}" title="Спільна дошка для малювання — учень бачить наживо">🖍 Дошка</button><button class="ghost link-btn" data-codeview="${esc(n)}" title="Що учень пише в «Додатках» — оновлюється наживо">💻 Код</button>` : ''}
-          <button class="ghost link-btn" data-folio="${esc(n)}" title="Публічна сторінка з роботами, медалями й сертифікатами — для батьків">🌐 ${st.pid ? 'Портфоліо' : '+ Портфоліо'}</button>
-        </div></div>
+      <div class="sb-dock">
+        ${D('👤', 'Профіль', `data-prof="${esc(n)}" title="Усе про учня на одному екрані"`)}
+        ${D('📚', 'Усі ДЗ', `data-hwall="${esc(n)}" title="Що здав, що ні"`)}
+        ${tok ? D('💬', 'Чат', `data-chatwith="${esc(n)}"`) + `<a class="sb-d" href="?s=${esc(tok)}" target="_blank" rel="noopener" title="Відкрити особисту сторінку учня"><span>↗</span>Кабінет</a>` + D('🔗', 'Лінк', `data-link="${esc(n)}" title="Скопіювати посилання для учня"`)
+          : D('➕', 'Кабінет', `data-link="${esc(n)}" title="Створити особисту сторінку й скопіювати посилання"`)}
+        ${myPhotos.length ? D('📷', `Фото ${myPhotos.length}`, `data-photos="${esc(n)}"`, fresh ? ' fresh' : '') : ''}
+        ${D('🎂', st.bday ? wdBday(st.bday) : 'ДН', `data-bday="${esc(n)}" title="День народження — нагадаю за тиждень"`, st.bday ? ' has' : '')}
+        <i class="sb-sep"></i>
+        ${parOk ? D('👪', 'Батьки', `data-drw="par" data-n="${esc(n)}"`, dr === 'par' ? ' on' : '') : ''}
+        ${D('📊', 'Звіт', `data-report="${esc(n)}" title="Сторінка-звіт за місяць для батьків"`)}
+        ${D('📝', `Роботи${wk ? ' · ' + wk : ''}`, `data-works="${esc(n)}"`)}
+        ${D('🏅', 'Медалі', `data-awards="${esc(n)}"`)}
+        ${D('🎓', `Сертиф.${(st.certs || []).length ? ' · ' + st.certs.length : ''}`, `data-cert="${esc(n)}"`)}
+        ${D('🗺', st.map ? `Світ ${Math.min(st.map.w + 1, 7)}${st.map.w >= 7 ? ' ✓' : ''}` : 'Карта', `data-kmap="${esc(n)}" title="Скільки світів карти навчання учень уже пройшов"`, st.map ? ' has' : '')}
+        <i class="sb-sep"></i>
+        ${tok ? D('🖍', 'Дошка', `data-board="${esc(n)}" title="Спільна дошка — учень бачить наживо"`) + D('💻', 'Код', `data-codeview="${esc(n)}" title="Що учень пише в «Додатках» — наживо"`) : ''}
+        ${D('🌐', st.pid ? 'Портфоліо' : '+ Портфоліо', `data-folio="${esc(n)}" title="Публічна сторінка з роботами, медалями й сертифікатами"`)}
+        ${D('⚙️', 'Ще', `data-drw="more" data-n="${esc(n)}"`, dr === 'more' ? ' on' : '')}
       </div>
-    </article>`;
+      <div class="sb-drw sb-d-pay">
+        <div class="packs">${PACKS.map((p, i) => `<button class="pack" data-pack="${i}" data-name="${esc(n)}"><b>+${p.n}</b><small>${money(packSum(n, p))}</small></button>`).join('')}</div>
+        <form class="topup" data-name="${esc(n)}">
+          <input name="n" type="number" min="-200" max="200" placeholder="уроків" aria-label="Уроків">
+          <input name="sum" type="number" min="0" step="10" placeholder="₴" aria-label="Сума, грн">
+          <button class="ghost" aria-label="Додати оплату">+</button>
+        </form>
+        <div class="act-btns">
+          <button class="ghost link-btn${st.price20 ? ' has' : ''}" data-price20="${esc(n)}" title="Індивідуальна ціна пакета 20 уроків">🏷 ${st.price20 ? `Своя ціна +20: ${money(st.price20)}` : 'Своя ціна +20'}</button>
+          <button class="ghost link-btn${st.paused ? ' has' : ''}" data-pause="${esc(n)}" title="Тимчасово не займається — перенести в кінець списку">${st.paused ? '▶ Повернути з паузи' : '⏸ Пауза'}</button>
+          <button class="ghost link-btn${frz ? ' has' : ''}" data-freeze="${esc(n)}">❄️ ${frz ? `Заморожено до ${shortDate(st.freeze.to)}` : 'Заморозити'}</button>
+        </div>
+      </div>
+      ${parOk ? `<div class="sb-drw sb-d-par"><div class="act-btns">
+        <a class="ghost link-btn" href="?g=${esc(st.ptok)}" target="_blank" rel="noopener" title="Відкрити кабінет батьків">👪 Кабінет батьків ↗</a>
+        <button class="ghost link-btn" data-plink="${esc(n)}" title="Скопіювати посилання для батьків">🔗 Посилання</button>
+        <button class="ghost link-btn" data-chatwith="g:${esc(n)}">💬 Чат з батьками</button>
+      </div></div>` : ''}
+      <div class="sb-drw sb-d-more"><div class="act-sel">
+        <label class="aud-sel course-sel" title="Курс, який учень зараз проходить"><select data-course="${esc(n)}" aria-label="Поточний курс"><option value="">📘 Курс: ?</option>${COURSES.map(c => `<option${st.course === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}${st.course && !COURSES.includes(st.course) ? `<option selected>${esc(st.course)}</option>` : ''}</select></label>
+        <label class="aud-sel" title="На яку сторінку balanstudy.com.ua йдуть відгуки учня"><select data-aud="${esc(n)}" aria-label="Вікова група">${AUDS.map(([v, t]) => `<option value="${v}"${(st.aud || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      </div></div>
+    </div></article>`;
   };
   const top = stuFilter === 'all' && !q;
   const testBox = !top ? '' : testN ? `<section class="test-stu"><p class="test-k">🧪 Тестовий учень <small>твій кабінет для перевірки: роби тут усе, що й учні. Не потрапляє в статистику, дохід, нагадування про оплату й відгуки на сайті</small></p>${card(testN)}</section>`
@@ -5185,6 +5195,13 @@ $('#vidList').addEventListener('change', async e => {
   } catch (err) { toast(errText(err)); lbl.firstChild.textContent = '🌐 Опублікувати змонтоване… '; }
 });
 // Викладач: список відеовідгуків у вкладці «ДЗ»
+// Картка учня (дизайн B): шухляди «Оплата / Батьки / Ще» — стан живе між перерендерами
+document.addEventListener('click', e => {
+  const b = e.target.closest('.stu [data-drw]'); if (!b) return;
+  const a = b.closest('.stu'), n = b.dataset.n, k = stuDrw[n] === b.dataset.drw ? '' : b.dataset.drw;
+  stuDrw[n] = k; a.dataset.drw = k;
+  a.querySelectorAll('[data-drw]:not(.stu)').forEach(x => x.classList.toggle('on', !!k && x.dataset.drw === k));
+});
 // Панель «ДЗ»: вкладки (чекають / перевірені / відео / усі) + пошук учня. Створюється з JS — старий кешований index теж працює
 let hwV = 'new', hwQ = '';
 const hwOk = n => !hwQ || n.toLowerCase().includes(hwQ);
