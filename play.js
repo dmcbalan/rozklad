@@ -131,11 +131,11 @@ console.assert(['c', 'r', 'e', 'l'].map(q => CARDS.filter(c => c[1] === q).lengt
 const cdById = id => CARDS.find(c => c[0] === id);
 const cdPick = (seed, q) => { const r = plRnd(seed); q = q || (r < .03 ? 'l' : r < .15 ? 'e' : r < .45 ? 'r' : 'c');
   const pool = CARDS.filter(c => c[1] === q); return pool[Math.floor(plRnd(seed + '#') * pool.length)][0]; };
-// усі випадіння: [ключ, картка] — одна за кожен урок і за карткові щаблі сезону
+// усі випадіння: [ключ, картка] — одна за кожен урок, за карткові щаблі сезону й легендарна з місячної лотереї (нагорода lotl:РРРР-ММ)
 function cdDrops(tok, lessons, claimIds) {
   const out = [];
   for (let i = 1; i <= lessons; i++) out.push(['L' + i, cdPick(tok + ':' + i)]);
-  for (const id of claimIds.slice().sort()) { const m = /^bp:\d{4}-\d{2}-(\d{2})$/.exec(id), q = m && SS_CARD[+m[1]]; if (q) out.push([id, cdPick(tok + ':' + id, q)]); }
+  for (const id of claimIds.slice().sort()) { const m = /^bp:\d{4}-\d{2}-(\d{2})$/.exec(id), q = m && SS_CARD[+m[1]]; if (q) out.push([id, cdPick(tok + ':' + id, q)]); else if (/^lotl:\d{4}-\d{2}$/.test(id)) out.push([id, cdPick(tok + ':' + id, 'l')]); }
   return out;
 }
 function cdOwned(tok, lessons, claimIds, cx) {
@@ -145,7 +145,7 @@ function cdOwned(tok, lessons, claimIds, cx) {
   return o;
 }
 console.assert(cdPick('x:1') === cdPick('x:1') && cdById(cdPick('y', 'l'))[1] === 'l' && cdOwned('t', 3, ['bp:2026-12-30', 'bp:2026-12-03'], { c1: 1 }).c1 >= 1
-  && Object.values(cdOwned('t', 3, ['bp:2026-12-30', 'bp:2026-12-03'], {})).reduce((a, b) => a + b) === 4, 'cards');
+  && Object.values(cdOwned('t', 3, ['bp:2026-12-30', 'bp:2026-12-03'], {})).reduce((a, b) => a + b) === 4 && cdById(cdDrops('t', 0, ['lotl:2026-12'])[0][1])[1] === 'l', 'cards');
 const plOwn = () => cdOwned(token, plLessons(me), Object.keys(kShop().claimed), me.cx);
 const plRef = () => token ? refCode(token) : '';
 const tradesMine = () => Object.values(plTrades).filter(t => t.a === plRef() || t.b === plRef()).sort((a, b) => ms(b.created) - ms(a.created));

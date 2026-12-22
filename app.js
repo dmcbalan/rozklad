@@ -72,10 +72,11 @@ const medalOf = s => MEDAL[s] || { n: s.replace(/\s*\S+$/, '') || s, e: s.split(
 const isManual = b => MEDAL[b]?.c !== 'Автоматичні';
 // Колесо фортуни: раз на тиждень, якщо за останні 7 днів був урок. s — підпис на колесі, w — вага (шанс)
 const PRIZES = [
-  { s: '+10', t: '+10 XP', xp: 10, w: 22 }, { s: '+25', t: '+25 XP', xp: 25, w: 15 }, { s: '🎯', t: 'Тема уроку на вибір 🎯', w: 9 }, { s: '+15', t: '+15 XP', xp: 15, w: 20 },
+  { s: '+10', t: '+10 XP', xp: 10, w: 22 }, { s: '+25', t: '+25 XP', xp: 25, w: 15 }, { s: '🎯', t: 'Тема уроку на вибір 🎯', w: 0 }, { s: '+15', t: '+15 XP', xp: 15, w: 20 },
   { s: '+50', t: '+50 XP', xp: 50, w: 6 }, { s: '⏱', t: '+10 хв до уроку ⏱', w: 0 }, { s: '🍀', t: 'Медаль «Щасливчик» 🍀 і +20 XP', xp: 20, lucky: true, w: 8 }, { s: '🎁', t: 'Сюрприз від викладача 🎁', w: 11 },
   // нові призи — лише в кінець: у базі зберігається індекс
   { s: '+70', t: '+70 XP', xp: 70, w: 5 }, { s: '🦄', t: 'Ріг єдинорога для персонажа 🦄', item: 'unicorn', w: 5 }, { s: '🌈', t: 'Веселкові крила для персонажа 🌈', item: 'rainbow', w: 5 },
+  { s: '🧊', t: 'Заморозка серії 🧊', frz: 1, w: 9 },
 ];
 const WHEEL = PRIZES.map((_, i) => i).filter(i => PRIZES[i].w > 0); // сектори колеса; призи з w: 0 лише показуються тим, хто їх виграв
 // Рівень: 1→2 потрібно 100 XP, далі кожен рівень на 50 XP довший
@@ -103,13 +104,13 @@ console.assert(reviewXp([]) === 0 && reviewXp(['2026-12-10']) === 50 && reviewXp
   && reviewXp(['2026-11-01', '2026-11-20']) === 100 && reviewXp(['2026-11-01', '2026-12-10']) === 65, 'reviewXp()'); // review — відгук 5★ від REVIEW_MIN символів (схований викладачем не рахується)
 const plural = (n, one, few, many) => { const m = Math.abs(n) % 100, k = m % 10; return m > 10 && m < 20 ? many : k === 1 ? one : k >= 2 && k <= 4 ? few : many; };
 console.assert(plural(1, 'а', 'б', 'в') === 'а' && plural(3, 'а', 'б', 'в') === 'б' && plural(11, 'а', 'б', 'в') === 'в' && plural(22, 'а', 'б', 'в') === 'б', 'plural()');
-// Серія = уроки «Був» поспіль; «Пропустив» обнуляє, «Перенесено» не впливає
+// Серія = уроки «Був» поспіль; «Пропустив» обнуляє (крім пропуску із заморозкою frz), «Перенесено» не впливає
 function progress(recs) {
   const asc = recs.slice().sort((a, b) => (a.date + pad(a.hour ?? 0)).localeCompare(b.date + pad(b.hour ?? 0)));
   let streak = 0, best = 0, present = 0;
   for (const r of asc) {
     if (r.status === 'present') { present++; streak++; best = Math.max(best, streak); }
-    else if (r.status === 'absent') streak = 0;
+    else if (r.status === 'absent' && !r.frz) streak = 0;
   }
   return { present, streak, best };
 }
@@ -148,11 +149,15 @@ const NIK = [{ t: '+50 XP', xp: 50, w: 30 }, { t: '+100 XP', xp: 100, w: 28 }, {
 // 🎄 Новорічний подарунок від Санти (після Миколая, до 14 січня) — свої рідкісні речі
 const SANTA = [{ t: '+50 XP', xp: 50, w: 26 }, { t: '+100 XP', xp: 100, w: 26 }, { t: '+150 XP', xp: 150, w: 14 }, { t: '+200 XP', xp: 200, w: 6 },
   { t: 'Оленячі роги для персонажа 🦌 і +50 XP', xp: 50, item: 'antlers', w: 14 }, { t: 'Снігова куля для персонажа ❄️ і +50 XP', xp: 50, item: 'snowglobe', w: 14 }];
+// 🎟️ Місячна лотерея (fun.js): раз на місяць, якщо серія від 7 уроків. coins / card — забираються нагородою lotc: / lotl: (kids.js, play.js)
+const LOT = [{ t: '+50 XP', xp: 50, w: 28 }, { t: '+100 XP', xp: 100, w: 20 }, { t: '+150 XP', xp: 150, w: 10 }, { t: '100 Balan Coins 🪙', coins: 100, w: 20 },
+  { t: 'Легендарна картка 🎴', card: 1, w: 10 }, { t: 'Набір «Комета» для персонажа ☄️: зоряна корона й хвіст комети', item: ['starcrown', 'comet'], w: 12 }];
 const VIDEO_XP = 150, VIDEO_ITEM = 'star', VIDEO_MIN_SEC = 30; // за схвалений відеовідгук: XP + преміальний персонаж «Зірочка»
-const giftP = (id, g) => (id.startsWith('nik-') ? NIK : id.startsWith('santa-') ? SANTA : [])[g.prize];
+const giftP = (id, g) => (id.startsWith('nik-') ? NIK : id.startsWith('santa-') ? SANTA : id.startsWith('lot-') ? LOT : [])[g.prize];
 const giftXp = (id, g) => id.startsWith('video-') ? VIDEO_XP : giftP(id, g)?.xp || 0;
 const giftItem = (id, g) => id.startsWith('video-') ? VIDEO_ITEM : giftP(id, g)?.item || null;
-console.assert(giftXp('nik-2026', { prize: 3 }) === 200 && giftXp('video-x', {}) === VIDEO_XP && giftItem('nik-2026', { prize: 5 }) === 'giftbag' && !giftXp('x', {}) && giftItem('santa-2026', { prize: 4 }) === 'antlers' && giftXp('santa-2026', { prize: 1 }) === 100, 'gifts');
+console.assert(giftXp('nik-2026', { prize: 3 }) === 200 && giftXp('video-x', {}) === VIDEO_XP && giftItem('nik-2026', { prize: 5 }) === 'giftbag' && !giftXp('x', {}) && giftItem('santa-2026', { prize: 4 }) === 'antlers' && giftXp('santa-2026', { prize: 1 }) === 100
+  && giftXp('lot-2026-12', { prize: 2 }) === 150 && giftItem('lot-2026-12', { prize: 5 }).length === 2 && !giftXp('lot-2026-12', { prize: 3 }), 'gifts');
 // Рівень і всі медалі учня: відвідування, зараховані ДЗ, медалі від викладача, бонуси колеса й подарунків
 function growth({ present = 0, best = 0, manual = [], subsList = [], spinsList = [], certs = [], reviews = [], gifts = [], eggList = [], typList = [], msList = [], trainList = [], likes = 0 }) { // likes — підтверджені лайки проєктів (comm.js), по 5 XP // reviews — дати зарахованих текстових відгуків
   const okSubs = subsList.filter(x => x.status === 'ok'), hwOk = okSubs.length;
@@ -188,7 +193,8 @@ const cleanName = s => s.trim().replace(/\//g, '-'); // "/" ламає id док
 const shortDate = v => parseIso(v).toLocaleDateString('uk', { day: 'numeric', month: 'short' });
 const shortSlot = s => { const [d, h] = s.split(' '); return `${SHORT[dayIdx(parseIso(d))]} ${parseIso(d).getDate()}.${pad(parseIso(d).getMonth() + 1)} ${pad(h)}:00`; };
 console.assert(JSON.stringify(yearSum([{ date: '2025-12-30', status: 'present' }, { date: '2026-02-01', status: 'present' }, { date: '2026-03-01', status: 'present' }, { date: '2026-04-01', status: 'absent' }], 2026)) === '{"y":2026,"present":2,"best":2,"first":"2026-02-01"}', 'yearSum()');
-console.assert(progress([{ date: '2026-01-01', status: 'present' }, { date: '2026-01-02', status: 'absent' }, { date: '2026-01-03', status: 'present' }, { date: '2026-01-04', status: 'excused' }, { date: '2026-01-05', status: 'present' }]).streak === 2, 'progress()');
+console.assert(progress([{ date: '2026-01-01', status: 'present' }, { date: '2026-01-02', status: 'absent' }, { date: '2026-01-03', status: 'present' }, { date: '2026-01-04', status: 'excused' }, { date: '2026-01-05', status: 'present' }]).streak === 2
+  && progress([{ date: '2026-01-01', status: 'present' }, { date: '2026-01-02', status: 'absent', frz: 1 }, { date: '2026-01-03', status: 'present' }]).streak === 2, 'progress()');
 
 // ---------- Часові пояси: розклад ведеться за Києвом, показати можна в будь-якому поясі ----------
 const HOUR = 3600000;
@@ -230,6 +236,9 @@ let photosFresh = false; const gonePub = new Set();
 let lessons = {}, changes = {}, students = {}, attendance = {}, payments = {}, requests = {}, notes = {}, photos = {}, mePhotos = {}, msgs = {}, meMsgs = {};
 // ДЗ на перевірку, колесо, персонажі, сповіщення (subs/spins/avatars — у викладача по всіх учнях, me* — в учня свої)
 let subs = {}, spins = {}, avatars = {}, meSubs = {}, meSpins = {}, meNotifs = {}, meAvatar = {};
+let moods = {}, meMood = null, frzs = {}, meFrz = {}; // настрій дня й заморозки серії (fun.js); у викладача — за кодом учня
+const MOODS = [['😄', 'Супер'], ['🙂', 'Добре'], ['😐', 'Так собі'], ['😴', 'Втомився(лась)'], ['😟', 'Сумно']];
+const FRZ_PRICE = 60, FRZ_SHOP = ['frz1', 'frz2', 'frz3']; // заморозку можна купити тричі
 let gifts = {}, meGifts = {}, vids = {}, meVids = {}; // vids — відеовідгуки (у викладача — усіх учнів) // подарунки: у викладача — усіх учнів (id@код), в учня — свої
 // Відгуки про уроки (ratings) і публічне портфоліо (?p=код портфоліо, окремий від коду кабінету)
 let ratings = {}, meRatings = {}, folio = null, folioWorks = {};
@@ -761,6 +770,7 @@ function renderMe() {
   renderMyWorks();
   renderPraise();
   renderEgg(); renderTyTeaser();
+  if (typeof fnRender === 'function') fnRender(); // fun.js: настрій, лотерея, заморозка
 }
 // «Мої роботи»: картки з назвою; що вже в портфоліо — видно позначкою
 let myWorks = [];
@@ -1271,7 +1281,7 @@ function allNames() {
 }
 function recordsBy() {
   const m = {};
-  for (const [id, r] of Object.entries(attendance)) (m[r.student] ||= []).push({ ...r, id });
+  for (const [id, r] of Object.entries(attendance)) (m[r.student] ||= []).push(r.status === 'absent' && frzs[students[r.student]?.token]?.[r.date] ? { ...r, id, frz: 1 } : { ...r, id });
   for (const l of Object.values(m)) l.sort((a, b) => (b.date + pad(b.hour ?? 0)).localeCompare(a.date + pad(a.hour ?? 0)) || (b.id || '').localeCompare(a.id || ''));
   return m;
 }
@@ -1488,7 +1498,7 @@ async function purgeStudent(n) {
   Object.entries(lessons).forEach(([k, v]) => v === n && refs.push(F.doc(db, 'lessons', k)));
   const all = async (...path) => (await F.getDocs(F.collection(db, ...path))).forEach(d => refs.push(d.ref));
   if (st.token) {
-    for (const c of ['photos', 'photoData', 'messages', 'msgData', 'notifs', 'subs', 'subData', 'spins', 'ratings', 'presence', 'avatar', 'tree', 'gifts', 'vids', 'vidData', 'notebook']) await all('public', st.token, c);
+    for (const c of ['photos', 'photoData', 'messages', 'msgData', 'notifs', 'subs', 'subData', 'spins', 'ratings', 'presence', 'avatar', 'tree', 'gifts', 'vids', 'vidData', 'notebook', 'mood', 'frz']) await all('public', st.token, c);
     refs.push(F.doc(db, 'public', st.token));
   }
   if (st.pid) { await all('portfolio', st.pid, 'works'); refs.push(F.doc(db, 'portfolio', st.pid)); }
@@ -2777,7 +2787,7 @@ const AV = {
   head: [['none', 'Нічого', 1], ['bow', 'Бантик', 1], ['flower', 'Квітка', 1], ['santa', 'Шапка Санти', 1], ['cap', 'Кепка', 2], ['beanie', 'Шапка з помпоном', 2],
     ['party', 'Святковий ковпак', 3], ['chef', 'Ковпак кухаря', 3], ['phones', 'Навушники', 4], ['pirate', 'Бандана пірата', 5], ['wizard', 'Капелюх мага', 6],
     ['cowboy', 'Ковбойський капелюх', 7], ['halo', 'Німб', 8], ['ninja', 'Пов’язка ніндзя', 9], ['crown', 'Корона', 10], ['viking', 'Шолом вікінга', 11],
-    ['tiara', 'Діадема', 12], ['propeller', 'Кепка з пропелером', 13], ['unicorn', 'Ріг єдинорога', 'wheel'], ['mitre', 'Митра Святого Миколая', 'nik'], ['antlers', 'Оленячі роги', 'santa']],
+    ['tiara', 'Діадема', 12], ['propeller', 'Кепка з пропелером', 13], ['unicorn', 'Ріг єдинорога', 'wheel'], ['mitre', 'Митра Святого Миколая', 'nik'], ['starcrown', 'Зоряна корона', 'lot'], ['antlers', 'Оленячі роги', 'santa']],
   face: [['none', 'Нічого', 1], ['freckles', 'Веснянки', 1], ['mustache', 'Вуса', 1], ['clown', 'Ніс клоуна', 2], ['glasses', 'Окуляри', 3], ['hearts', 'Окуляри-сердечка', 4],
     ['shades', 'Темні окуляри', 5], ['monocle', 'Монокль', 6], ['patch', 'Пов’язка на око', 7], ['mask', 'Маска героя', 8], ['stareyes', 'Очі-зірочки', 9],
     ['vr', 'VR-окуляри', 10], ['beard', 'Борода', 11], ['cyber', 'Кібер-око', 13]],
@@ -2787,10 +2797,23 @@ const AV = {
     ['laptop', 'Ноутбук', 5], ['wand', 'Чарівна паличка', 7], ['trophy', 'Кубок', 9], ['joystick', 'Джойстик', 11], ['torch', 'Смолоскип', 13], ['snowglobe', 'Снігова куля', 'santa']],
   back: [['none', 'Нічого', 1], ['backpack', 'Рюкзак', 1], ['balloon', 'Повітряна кулька', 2], ['guitar', 'Гітара', 3], ['cape', 'Плащ', 4], ['sword', 'Меч', 5],
     ['butterfly', 'Крила метелика', 6], ['wings', 'Крила', 7], ['kite', 'Повітряний змій', 8], ['bat', 'Крила кажана', 9], ['quiver', 'Сагайдак', 11],
-    ['jet', 'Реактивний ранець', 12], ['fairy', 'Крила феї', 13], ['dragon', 'Крила дракона', 14], ['rainbow', 'Веселкові крила', 'wheel'], ['giftbag', 'Мішок подарунків', 'nik']],
+    ['jet', 'Реактивний ранець', 12], ['fairy', 'Крила феї', 13], ['dragon', 'Крила дракона', 14], ['rainbow', 'Веселкові крила', 'wheel'], ['giftbag', 'Мішок подарунків', 'nik'], ['comet', 'Хвіст комети', 'lot']],
 };
-const AV_LABEL = { kind: 'Персонаж', color: 'Колір', head: 'Голова', face: 'Обличчя', neck: 'Шия', hand: 'В руці', back: 'Спина', skin: 'Стиль кабінету' };
-const AV_ICON = { kind: '🐾', color: '🎨', head: '🎩', face: '👓', neck: '🧣', hand: '✋', back: '🎒', skin: '🖼️' };
+const AV_LABEL = { kind: 'Персонаж', color: 'Колір', head: 'Голова', face: 'Обличчя', neck: 'Шия', hand: 'В руці', back: 'Спина', dance: 'Танець', frame: 'Рамка', skin: 'Стиль кабінету' };
+const AV_ICON = { kind: '🐾', color: '🎨', head: '🎩', face: '👓', neck: '🧣', hand: '✋', back: '🎒', dance: '💃', frame: '💠', skin: '🖼️' };
+// 💃 Танці відкриваються з рівнем; 💠 рамки — за серію (найкращу, тож не зникають) і рівень. Видно в рейтингу й у кабінеті
+const DANCES = [['none', 'Без танцю', 1], ['wave', 'Погойдування', 1], ['bounce', 'Стрибунець', 3], ['spin', 'Дзиґа', 5], ['wiggle', 'Желе', 8], ['moon', 'Невагомість', 12], ['robot', 'Робо-денс', 15]];
+const FRAMES = [['none', 'Без рамки', '', () => true], ['fire', 'Вогонь', 'Серія 5 уроків поспіль', (l, b) => b >= 5], ['ice', 'Лід', 'Серія 10 уроків поспіль', (l, b) => b >= 10], ['rainbow', 'Веселка', 'Рівень 15', l => l >= 15]];
+const danceOk = (d, lvl) => DANCES.some(x => x[0] === d && lvl >= x[2]), frameOk = (f, lvl, best) => !!FRAMES.find(x => x[0] === f)?.[3](lvl, best);
+console.assert(danceOk('spin', 5) && !danceOk('spin', 4) && !danceOk('x', 99) && frameOk('fire', 1, 5) && !frameOk('ice', 20, 9) && frameOk('rainbow', 15, 0) && !frameOk('zzz', 99, 99), 'dance/frame');
+const avRing = (n, r, f) => Array.from({ length: n }, (_, i) => { const t = i / n * Math.PI * 2; return f((60 + r * Math.cos(t)).toFixed(1), (60 + r * Math.sin(t)).toFixed(1), Math.round(t * 180 / Math.PI)); }).join('');
+const AV_FRAME = {
+  fire: '<defs><linearGradient id="avFf" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FF3D00"/><stop offset="1" stop-color="#FFD23F"/></linearGradient></defs>'
+    + avRing(14, 52, (x, y, d) => `<path d="M-5 0Q-3 -7 0 -10Q3 -7 5 0Z" fill="#FF7A00" transform="translate(${x} ${y}) rotate(${d + 90})"/>`) + '<circle cx="60" cy="60" r="52" fill="none" stroke="url(#avFf)" stroke-width="5"/>',
+  ice: '<circle cx="60" cy="60" r="52" fill="none" stroke="#9EE6FF" stroke-width="5"/><circle cx="60" cy="60" r="52" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 9" opacity=".9"/>'
+    + avRing(8, 52, (x, y, d) => `<path d="M0 -7L2.5 0L0 7L-2.5 0Z" fill="#E6F8FF" stroke="#5BC0EB" stroke-width="1" transform="translate(${x} ${y}) rotate(${d + 90})"/>`),
+  rainbow: ['#FF4D6D', '#FFB020', '#FFE14D', '#3DDC84', '#3D8BFF', '#9B5CFF'].map((c, i) => `<circle cx="60" cy="60" r="52" fill="none" stroke="${c}" stroke-width="6" pathLength="6" stroke-dasharray="1 5" stroke-dashoffset="${-i}"/>`).join(''),
+};
 const AV_DEFAULT = { kind: 'blob', color: '#3D5AFE', head: 'none', face: 'none', neck: 'none', hand: 'none', back: 'none' };
 const avStar = (x, y, R, r = R * .45) => 'M' + Array.from({ length: 10 }, (_, i) => { const t = Math.PI / 5 * i - Math.PI / 2, d = i % 2 ? r : R; return `${(x + d * Math.cos(t)).toFixed(1)} ${(y + d * Math.sin(t)).toFixed(1)}`; }).join('L') + 'Z';
 const meAv = () => ({ ...AV_DEFAULT, ...meAvatar });
@@ -2806,6 +2829,7 @@ function avatarSvg(a = AV_DEFAULT, lvl = 1, px = 120) {
     sword: '<path d="M108 6L114 12L88 40L82 34Z" fill="#DDE3EC" stroke="#8A97AB" stroke-width="1.5"/><path d="M78 30L92 44" stroke="#C98B00" stroke-width="5" stroke-linecap="round"/>',
     bat: '<path d="M30 66Q6 36 2 72Q10 64 14 76Q18 66 22 80Q26 70 30 86ZM90 66Q114 36 118 72Q110 64 106 76Q102 66 98 80Q94 70 90 86Z" fill="#3B2A5C"/>',
     dragon: '<path d="M32 64Q0 18 4 78L14 70L16 84L26 76L30 90ZM88 64Q120 18 116 78L106 70L104 84L94 76L90 90Z" fill="#E5364F" stroke="#FFB020" stroke-width="2" stroke-linejoin="round"/>',
+    comet: '<path d="M84 62Q108 34 118 4Q98 22 70 50Z" fill="#FFB020" opacity=".85"/><path d="M80 60Q98 40 106 18Q90 32 68 54Z" fill="#FFE08A"/><circle cx="74" cy="56" r="10" fill="#FFF3C4" stroke="#FFD23F" stroke-width="2"/>',
     giftbag: '<rect x="88" y="26" width="14" height="12" rx="2" fill="#E5364F"/><path d="M95 26v12M88 32h14" stroke="#FFD23F" stroke-width="2"/><path d="M82 48Q80 36 94 36Q108 36 104 48Q116 70 106 94Q92 102 80 94Q70 70 82 48Z" fill="#B5651D"/><path d="M83 46Q93 52 103 46" fill="none" stroke="#E5364F" stroke-width="3" stroke-linecap="round"/>',
     butterfly: '<path d="M34 70Q4 30 8 68Q2 94 32 86ZM86 70Q116 30 112 68Q118 94 88 86Z" fill="#FF8FB1" stroke="#9B5CFF" stroke-width="2"/><circle cx="16" cy="62" r="4" fill="#fff" opacity=".7"/><circle cx="104" cy="62" r="4" fill="#fff" opacity=".7"/>',
     kite: '<path d="M92 88Q112 60 106 32" fill="none" stroke="#8A97AB" stroke-width="1.2"/><path d="M106 4L117 18L106 34L95 18Z" fill="#12C2A0" stroke="#0E9C80" stroke-width="1.5"/><path d="M106 4V34M95 18h22" stroke="#fff" stroke-width="1" opacity=".7"/><path d="M106 34q-4 6 0 10q4 4 0 10" fill="none" stroke="#FFB020" stroke-width="2"/>',
@@ -2891,29 +2915,32 @@ function avatarSvg(a = AV_DEFAULT, lvl = 1, px = 120) {
     party: '<path d="M47 38L60 2L73 38Z" fill="#9B5CFF"/><path d="M51 28h18M55 17h10" stroke="#FFD23F" stroke-width="3"/><circle cx="60" cy="3" r="4.5" fill="#FF4D8D"/>',
     pirate: '<path d="M26 48Q28 18 60 18Q92 18 94 48Z" fill="#14213D"/><path d="M92 40l14 4-12 8" fill="#14213D"/><circle cx="60" cy="31" r="5" fill="#fff"/><path d="M55 38l10-4M55 34l10 4" stroke="#fff" stroke-width="1.6"/>',
     halo: '<ellipse cx="60" cy="16" rx="22" ry="6" fill="none" stroke="#FFD23F" stroke-width="4"/><ellipse cx="60" cy="16" rx="22" ry="6" fill="none" stroke="#fff" stroke-width="1" opacity=".7"/>',
+    starcrown: `<path d="M38 40L40 18L50 30L60 8L70 30L80 18L82 40Z" fill="#6D28D9" stroke="#FFD23F" stroke-width="2" stroke-linejoin="round"/><path d="${avStar(60, 27, 6)}" fill="#FFD23F"/><circle cx="45" cy="34" r="2.2" fill="#5BC0EB"/><circle cx="75" cy="34" r="2.2" fill="#5BC0EB"/>`,
     antlers: '<g fill="none" stroke="#8B5A2B" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M44 40Q38 24 30 8M36 22L22 17M33 14L36 3"/><path d="M76 40Q82 24 90 8M84 22L98 17M87 14L84 3"/></g>',
     mitre: '<path d="M40 44L42 16Q60 -4 78 16L80 44Z" fill="#E5364F" stroke="#FFD23F" stroke-width="2.5" stroke-linejoin="round"/><path d="M60 4V44M47 24h26" stroke="#FFD23F" stroke-width="3.5" stroke-linecap="round"/><rect x="38" y="40" width="44" height="7" rx="3.5" fill="#FFD23F"/>',
     viking: '<path d="M32 34Q12 30 14 6Q22 24 38 26ZM88 34Q108 30 106 6Q98 24 82 26Z" fill="#F4E9D8" stroke="#C9B79C" stroke-width="2"/><path d="M30 48Q30 18 60 18Q90 18 90 48Z" fill="#8A97AB"/><path d="M60 18V48" stroke="#5F6B7E" stroke-width="3"/>' }[a.head] || '';
+  const fr = AV_FRAME[a.frame] || '', dn = a.dance && a.dance !== 'none' && DANCES.some(x => x[0] === a.dance) ? ` class="dn-${a.dance}"` : '';
   const aura = lvl >= 10 ? '<circle cx="60" cy="66" r="58" fill="#FFD23F" opacity=".22"/><circle cx="60" cy="66" r="50" fill="#FFD23F" opacity=".18"/>' : '';
   // класи груп потрібні лише великому «живому» персонажу (.av-live) — там вони кліпають, махають і хитаються
-  return `<svg viewBox="0 0 120 120" width="${px}" height="${px}" aria-hidden="true">${aura}<g class="av-b${wing ? ' av-wing' : sway ? ' av-sway' : ''}">${back}</g>${ears}${ant}${body}${a.kind === 'penguin' ? '' : '<ellipse cx="60" cy="88" rx="20" ry="13" fill="#fff" opacity=".25"/>'}${deco}${mask}<g class="av-e">${eyes}</g>${mouth}${snout}${face}${neck}<g class="av-h">${held}${paw}</g><g class="av-hd">${head}</g></svg>`;
+  return `<svg${dn} viewBox="0 0 120 120" width="${px}" height="${px}" aria-hidden="true">${aura}${fr}<g class="av-b${wing ? ' av-wing' : sway ? ' av-sway' : ''}">${back}</g>${ears}${ant}${body}${a.kind === 'penguin' ? '' : '<ellipse cx="60" cy="88" rx="20" ry="13" fill="#fff" opacity=".25"/>'}${deco}${mask}<g class="av-e">${eyes}</g>${mouth}${snout}${face}${neck}<g class="av-h">${held}${paw}</g><g class="av-hd">${head}</g></svg>`;
 }
 // У викладача: персонаж учня, якщо він його вже створив, інакше літера
-const faceOf = (n, lvl = 1) => { const a = avatars[students[n]?.token]; return a ? `<span class="av-face sm">${avatarSvg(a, lvl, 40)}</span>` : `<span class="avatar" style="--h:${hue(n)}">${esc(n[0])}</span>`; };
+const moodTag = tok => { const x = moods[tok]; return x && MOODS[x.m] && x.d === tzParts(BASE_TZ, Date.now()).date ? `<i class="md-tag" title="Настрій сьогодні: ${MOODS[x.m][1]}">${MOODS[x.m][0]}</i>` : ''; };
+const faceOf = (n, lvl = 1) => { const tok = students[n]?.token, a = avatars[tok]; return a ? `<span class="av-face sm">${avatarSvg(a, lvl, 40)}${moodTag(tok)}</span>` : `<span class="avatar" style="--h:${hue(n)}">${esc(n[0])}${moodTag(tok)}</span>`; };
 
 // місця на персонажі (у % від сцени), куди чіпляються речі
 const AV_PINS = [['head', 50, 1], ['face', 86, 40], ['back', 7, 50], ['hand', 94, 80], ['neck', 50, 95]];
 let avTab = 'kind';
 function renderAvatarTab(g) {
-  const a = meAv(), won = new Set([...Object.values(meSpins).map(x => PRIZES[x.prize]?.item), ...Object.entries(meGifts).map(([id, x]) => giftItem(id, x))].filter(Boolean));
-  const SPECIAL = { wheel: ['🎡', 'Тільки з колеса фортуни'], nik: ['🎅', 'Тільки з подарунка Святого Миколая'], santa: ['🎄', 'Тільки з новорічного подарунка Санти'], video: ['🎬', 'За відеовідгук про навчання'] };
+  const a = meAv(), won = new Set([...Object.values(meSpins).map(x => PRIZES[x.prize]?.item), ...Object.entries(meGifts).map(([id, x]) => giftItem(id, x))].flat().filter(Boolean));
+  const SPECIAL = { wheel: ['🎡', 'Тільки з колеса фортуни'], nik: ['🎅', 'Тільки з подарунка Святого Миколая'], santa: ['🎄', 'Тільки з новорічного подарунка Санти'], lot: ['🎟️', 'Тільки з місячної лотереї'], video: ['🎬', 'За відеовідгук про навчання'] };
   const locked = need => SPECIAL[need] ? false : g.lvl < need, isOpen = (v, need) => SPECIAL[need] ? won.has(v) : g.lvl >= need;
   // найближча річ, що відкриється з рівнем, — мета, заради якої хочеться на урок
   const next = Object.entries(AV).flatMap(([k, o]) => o.filter(x => typeof x[2] === 'number' && x[2] > g.lvl).map(x => ({ k, name: x[1] || 'новий колір', need: x[2] })))
     .sort((x, y) => x.need - y.need)[0];
   const free = Object.values(AV).flat().filter(x => typeof x[2] === 'number' && x[2] <= g.lvl).length, all = Object.values(AV).flat().length;
-  const tabs = [...Object.keys(AV), 'skin'], tab = tabs.includes(avTab) ? avTab : 'kind', mute = avMuted();
-  const cnt = k => k === 'skin' ? `${SKINS.filter(x => g.lvl >= x[3]).length}/${SKINS.length}` : `${AV[k].filter(([v, , n]) => isOpen(v, n)).length}/${AV[k].length}`;
+  const tabs = [...Object.keys(AV), 'dance', 'frame', 'skin'], tab = tabs.includes(avTab) ? avTab : 'kind', mute = avMuted(), best = me.best || 0;
+  const cnt = k => k === 'skin' ? `${SKINS.filter(x => g.lvl >= x[3]).length}/${SKINS.length}` : k === 'dance' ? `${DANCES.filter(x => g.lvl >= x[2]).length}/${DANCES.length}` : k === 'frame' ? `${FRAMES.filter(x => x[3](g.lvl, best)).length}/${FRAMES.length}` : `${AV[k].filter(([v, , n]) => isOpen(v, n)).length}/${AV[k].length}`;
   const tile = (k, [v, name, need]) => {
     const sp = SPECIAL[need], lock = sp ? !won.has(v) : locked(need), on = a[k] === v;
     const why = sp ? sp[1] : 'Відкриється на рівні ' + need;
@@ -2921,7 +2948,11 @@ function renderAvatarTab(g) {
     return `<button class="avx-it${on ? ' on' : ''}${lock ? ' lock' : ''}" data-av="${k}" data-v="${v}"${lock ? ` disabled title="${why}"` : ''}>
       <span>${avatarSvg({ ...a, [k]: v }, 1, 72)}</span><b>${esc(name)}</b>${sp ? `<small>${sp[0]}${lock ? ' 🔒' : ''}</small>` : lock ? `<small>🔒 рівень ${need}</small>` : on ? '<small>✓ вдягнено</small>' : ''}</button>`;
   };
-  const body = tab === 'skin'
+  const pick = (k, v, name, open, why) => { const on = (a[k] || 'none') === v;
+    return `<button class="avx-it${on ? ' on' : ''}${open ? '' : ' lock'}" data-av="${k}" data-v="${v}"${open ? '' : ` disabled title="${why}"`}><span>${avatarSvg({ ...a, [k]: v }, 1, 72)}</span><b>${esc(name)}</b>${open ? on ? '<small>✓ обрано</small>' : '' : `<small>🔒 ${why}</small>`}</button>`; };
+  const body = tab === 'dance' ? `<p class="muted small">Танець видно в рейтингу й у кабінеті. Нові рухи відкриваються з рівнем</p><div class="avx-grid">${DANCES.map(([v, n, need]) => pick('dance', v, n, g.lvl >= need, 'рівень ' + need)).join('')}</div>`
+    : tab === 'frame' ? `<p class="muted small">Рамка навколо персонажа — у рейтингу й у кабінеті</p><div class="avx-grid">${FRAMES.map(([v, n, why, ok]) => pick('frame', v, n, ok(g.lvl, best), why)).join('')}</div>`
+    : tab === 'skin'
     ? `<p class="muted small">Новий стиль відкривається з кожним рівнем — змінює кольори й фон усього кабінету</p>
       <div class="skin-opts">${SKINS.map(([id, name, e, need]) => `<button class="skin-opt sk-${id}${mySkin(g) === id ? ' on' : ''}" data-skin="${id}"${g.lvl < need ? ` disabled title="Відкриється на рівні ${need}"` : ''}>
         <i>${e}</i><b>${name}</b><small>${g.lvl < need ? `🔒 рівень ${need}` : mySkin(g) === id ? '✓ обрано' : `рівень ${need}`}</small></button>`).join('')}</div>`
@@ -2941,7 +2972,7 @@ function renderAvatarTab(g) {
     <div class="avx-pick">
       <div class="avx-tabs" role="tablist">${tabs.map(k => `<button type="button" role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-avtab="${k}"><i>${AV_ICON[k]}</i>${AV_LABEL[k]}<small>${cnt(k)}</small></button>`).join('')}</div>
       ${body}
-      <p class="muted small avx-leg">Речі з 🎡 — лише з колеса фортуни, 🎅 — з подарунка Святого Миколая, 🎄 — з новорічного подарунка Санти, 🎬 — за відеовідгук про навчання.</p>
+      <p class="muted small avx-leg">Речі з 🎡 — лише з колеса фортуни, 🎅 — з подарунка Святого Миколая, 🎄 — з новорічного подарунка Санти, 🎟️ — з місячної лотереї, 🎬 — за відеовідгук про навчання.</p>
       <p class="muted small avx-leg">Голоси тварин — записи з Wikimedia Commons: <a href="snd/CREDITS.md" target="_blank" rel="noopener">автори й ліцензії</a> (Jugrü, L. Shyamal — CC BY-SA; Mikeybear — CC BY; кіт і ведмідь — суспільне надбання).</p>
     </div></div>`;
   const box = $('#meAvatar');
@@ -3045,7 +3076,7 @@ $('#meAvatar').onclick = e => {
   avSave();
 };
 // порожні «Шия» й «В руці» не пишемо — менше полів у документі
-const avSave = () => { const d = { ...meAvatar }; ['neck', 'hand'].forEach(k => d[k] === 'none' && delete d[k]); return run(F.setDoc(F.doc(db, 'public', token, 'avatar', 'me'), d)); };
+const avSave = () => { const d = { ...meAvatar }; ['neck', 'hand', 'dance', 'frame'].forEach(k => d[k] === 'none' && delete d[k]); return run(F.setDoc(F.doc(db, 'public', token, 'avatar', 'me'), d)); };
 
 // ---------- 🏆 Рейтинг: викладач збирає board/main, учні його читають ----------
 // Чесно для новачків: «Змагання місяця» — усі з нуля 1-го числа (base — XP на старт місяця), «Ліга новачків» — до 90 днів від першого уроку.
@@ -3066,7 +3097,7 @@ function syncBoard(recs) {
     // старт місяця: XP мінус уроки цього місяця (для того, кого ще не було в списку, чи першого запуску)
     base[id] = id in old ? old[id] : Math.max(0, g.xp - XP.lesson * (t.m[mon] || 0));
     const av = avatars[st.token];
-    list.push({ id, n: dup[w[0]] > 1 && w[1] ? `${w[0]} ${w[1][0]}.` : w[0], av: av ? Object.fromEntries(Object.keys(AV_DEFAULT).map(k => [k, av[k] || AV_DEFAULT[k]])) : null,
+    list.push({ id, n: dup[w[0]] > 1 && w[1] ? `${w[0]} ${w[1][0]}.` : w[0], av: av ? { ...Object.fromEntries(Object.keys(AV_DEFAULT).map(k => [k, av[k] || AV_DEFAULT[k]])), ...(danceOk(av.dance, g.lvl) && av.dance !== 'none' ? { dance: av.dance } : {}), ...(av.frame !== 'none' && frameOk(av.frame, g.lvl, progress(r).best) ? { frame: av.frame } : {}) } : null,
       lvl: g.lvl, xp: g.xp, mx: Math.max(0, g.xp - base[id]), st: progress(r).streak, md: g.medals.length, nw: (today - parseIso(t.first)) / 864e5 <= LB_NEW_DAYS ? 1 : 0 });
   }
   const data = { list, base: { m: mon, xp: base } }, json = JSON.stringify(data);
@@ -3252,6 +3283,7 @@ function renderAwards(g) {
   const have = new Set(g.medals), cats = [...new Set(MEDALS.map(m => m[3]))];
   $('#meMedals').innerHTML = `<p class="label lbl-gap">🏅 Колекція медалей · ${MEDALS.filter(m => have.has(`${m[0]} ${m[1]}`)).length} з ${MEDALS.length}</p>
     ${cats.map(c => `<p class="muted small cat">${c}</p><div class="medals">${MEDALS.filter(m => m[3] === c).map(([n, e]) => medalHtml(`${n} ${e}`, have.has(`${n} ${e}`) ? '' : 'lock')).join('')}</div>`).join('')}`;
+  if (typeof stepsHtml === 'function') $('#meMedals').insertAdjacentHTML('afterbegin', stepsHtml()); // 🪜 сходинки (fun.js)
   renderWheel();
 }
 $('#meLevel').onclick = e => {
@@ -6686,6 +6718,8 @@ if (!configured) {
       mine('claims', m => { if (typeof meClaims !== 'undefined') { meClaims = m; kSrv = true; } });
       mine('apps', m => { meApps = m; meAppsReady = true; });
       mine('trade', m => meTrade = m);
+      mine('mood', m => meMood = m.me || null);
+      mine('frz', m => meFrz = m);
       if (typeof pjSub === 'function') pjSub();
       if (token) F.onSnapshot(F.collection(db, 'trades'), s => { plTrades = {}; s.forEach(d => plTrades[d.id] = { ...d.data({ serverTimestamps: 'estimate' }), id: d.id }); render(); }, () => {});
       mine('tree', m => { if (m.me) meTree = m.me; });
@@ -6736,7 +6770,7 @@ if (!configured) {
             F.onSnapshot(F.collectionGroup(db, 'photos'), s => {
               photos = {}; s.forEach(d => photos[d.id] = { ...d.data(), token: d.ref.parent.parent.id }); photosFresh = !s.metadata.fromCache; render();
             }, e => toast(e.message)),
-            ...['subs', 'spins', 'avatar', 'ratings', 'presence', 'gifts', 'vids', 'eggs', 'typ', 'mouse', 'train', 'trade', 'claims'].map(name => F.onSnapshot(F.collectionGroup(db, name), s => {
+            ...['subs', 'spins', 'avatar', 'ratings', 'presence', 'gifts', 'vids', 'eggs', 'typ', 'mouse', 'train', 'trade', 'claims', 'mood', 'frz'].map(name => F.onSnapshot(F.collectionGroup(db, name), s => {
               const m = {};
               s.forEach(d => m[d.id + '@' + d.ref.parent.parent.id] = { ...d.data({ serverTimestamps: 'estimate' }), id: d.id, token: d.ref.parent.parent.id, root: d.ref.parent.parent.parent.id });
               if (name === 'subs') subs = m;
@@ -6749,6 +6783,8 @@ if (!configured) {
               if (name === 'vids') vids = m;
               if (name === 'trade') tProofs = m;
               if (name === 'claims') tClaims = m;
+              if (name === 'mood') moods = Object.fromEntries(Object.values(m).filter(x => x.id === 'me').map(x => [x.token, x]));
+              if (name === 'frz') { frzs = {}; Object.values(m).forEach(x => /^\d{4}-\d{2}-\d{2}$/.test(x.d || '') && ((frzs[x.token] ||= {})[x.d] = 1)); }
               if (name === 'presence') presence = Object.fromEntries(Object.values(m).filter(x => x.id === 'me').map(x => [(x.root === 'parents' ? 'g:' : '') + x.token, ms(x.at)]));
               if (name === 'ratings') ratings = Object.fromEntries(Object.entries(m).map(([k, x]) => [k, { ...x, date: x.date || x.id }]));
               if (name === 'avatar') avatars = Object.fromEntries(Object.values(m).map(x => [x.token, x]));
