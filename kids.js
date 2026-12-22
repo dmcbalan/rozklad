@@ -2,8 +2,13 @@
 // Окремий файл, щоб не роздувати app.js; користується його глобальними (me, token, meSubs, myGrowth, render…).
 // Покупки й нагороди — у public/{код}/shop/me; поки правила не опубліковані, працює локально (localStorage), без помилок.
 
-const K_VER = '5.4', K_VER_DATE = 'грудень 2026';
+const K_VER = '5.5', K_VER_DATE = 'грудень 2026';
 const K_NEWS = [
+  ['🔍', 'Код крок за кроком', 'У блоці Python натисни «🔍 Кроки»: програма йде по рядку, а ти бачиш змінні, списки клітинками й скільки разів крутився цикл.'],
+  ['💡', 'Підказки до задачі дня', 'Застряг? Натяк — 1 🪙, прибрати зайву відповідь — 2 🪙, показати відповідь — 4 🪙.'],
+  ['📖', 'Глосарій', 'Підкреслені слова в домашньому завданні можна натиснути — побачиш, що вони означають.'],
+  ['📝', 'Чернетки ДЗ', 'Не встиг доробити? Натисни «Відкласти» — відповідь збережеться, і ти продовжиш пізніше.'],
+  ['🌗', 'Тема редактора', 'Кнопка ☀️ / 🌙 у блоці коду перемикає світлий і темний редактор — окремо від теми сайту.'],
   ['😄', 'Настрій дня', 'На «Огляді» обери, як ти сьогодні, — викладач побачить це перед уроком.'],
   ['💃', 'Танці й рамки', 'У «Персонажі» нові вкладки: танці відкриваються з рівнем, рамки «Вогонь», «Лід» і «Веселка» — за серію та рівень. Їх видно в рейтингу!'],
   ['🎟️', 'Місячна лотерея', '7 уроків поспіль — і отримаєш квиток: до 150 XP, 100 монет, легендарна картка або набір «Комета» для персонажа.'],
@@ -127,6 +132,34 @@ const K_QUIZ = [
   ['Що повертає 5 > 3?', ['True', 'False', '2'], 0],
   ['Як у JavaScript вивести повідомлення у вікні?', ['alert("Привіт")', 'print("Привіт")', 'echo "Привіт"'], 0],
 ];
+// 💡 Підказки до задачі дня (у тому ж порядку, що K_QUIZ): 1 — натяк, 2 — прибирає зайву відповідь, 3 — показує правильну
+const K_QUIZ_HINT = ['Спершу множення, потім додавання — як у математиці.', 'Шукай блок, у якого немає числа повторень.', 'range(3) дає числа 0, 1, 2. Порахуй їх.',
+  'Що менше число після h, то більший заголовок.', 'Згадай рядок score = 0: тут щось зберігається під назвою.', 'Один знак = означає «поклади значення», а для порівняння потрібно два.',
+  'Назва властивості — просто англійське слово «колір».', '«Якщо» — значить не завжди, а лише за певної умови.', '// — ділення без остачі: дробову частину відкидаємо.',
+  'Так англійською називають жучка.', 'Множення тексту на число повторює його.', 'Це функціональна клавіша у верхньому ряду клавіатури.',
+  'Байта вистачає на одну літеру: це 2 × 2 × 2 біти.', 'Згадай if x > 5: — «… x більше 5».', 'Список у Python пишуть у квадратних дужках.',
+  'len рахує довжину — скільки символів у слові.', 'Цей символ ще називають «решітка» або «хештег».', 'Червоний і синій разом дають колір, схожий на фіолетовий.',
+  'Зелений — колір «старт», як на світлофорі.', 'Це слово перекладається як «поки».', '% — остача від ділення: 10 = 3 × 3 + ?',
+  'Надійний пароль довгий і має різні символи.', 'Англійське input означає «ввід».', 'Центр — це місце, де обидві координати нульові.',
+  'Порахуй, скільки чисел у списку.', 'Рецепт пирога — теж приклад цього.', 'Порівняння відповідає «так» чи «ні» англійською.', 'Alert англійською — «тривога», так називають вікно з повідомленням.'];
+console.assert(K_QUIZ_HINT.length === K_QUIZ.length, 'K_QUIZ_HINT');
+const K_HINT_PRICE = [0, 1, 2, 4]; // як у правилах (walletStep, h:дата-рівень)
+let meHints = {};
+const kHintLv = d => [1, 2, 3].filter(L => meHints[d + '-' + L]).length;
+// списати монети за підказку: документ hints/{дата-рівень} + гаманець одним записом
+function kHintBuy(d, L, done) {
+  const id = d + '-' + L, price = K_HINT_PRICE[L];
+  if (!kSrv || !token || !F) return toast('Підказки запрацюють, щойно завантажиться твій гаманець. Онови сторінку');
+  if (kBusy) return;
+  if (kCoins() < price) return toast(`Потрібно ще ${price - kCoins()} 🪙`);
+  const w = meWallet || {}, nw = { earned: w.earned || 0, spent: (w.spent || 0) + price, bought: w.bought || [], last: 'h:' + id }, bt = F.writeBatch(db);
+  bt.set(F.doc(db, 'public', token, 'hints', id), { created: F.serverTimestamp() });
+  bt.set(F.doc(db, 'public', token, 'wallet', 'me'), nw);
+  kBusy = true;
+  bt.commit().then(() => { meHints = { ...meHints, [id]: {} }; meWallet = nw; done(); })
+    .catch(() => toast('Підказку не відкрито. Спробуй ще раз'))
+    .finally(() => { kBusy = false; render(); });
+}
 const kQuizOf = d => K_QUIZ[Math.abs([...d].reduce((a, ch) => a * 31 + ch.charCodeAt(0) | 0, 7)) % K_QUIZ.length];
 
 // ---------- Події місяця ----------
@@ -200,8 +233,19 @@ function kAdventHtml() {
 function kOpenQuiz() {
   const d = kToday(), [q, opts, ok] = kQuizOf(d), dlg = $('#kDlg');
   dlg.innerHTML = `<form method="dialog" class="kq"><header><h3>🧩 Задача дня</h3><button class="x" value="close" aria-label="Закрити">✕</button></header>
-    <p class="kq-q">${esc(q)}</p><div class="kq-o">${opts.map((o, i) => `<button type="button" data-kans="${i}">${esc(o)}</button>`).join('')}</div><p class="kq-res" aria-live="polite"></p></form>`;
+    <p class="kq-q">${esc(q)}</p><div class="kq-o">${opts.map((o, i) => `<button type="button" data-kans="${i}">${esc(o)}</button>`).join('')}</div><p class="kq-res" aria-live="polite"></p><div class="kq-h"></div></form>`;
+  const hints = () => {
+    const lv = kHintLv(d), box = dlg.querySelector('.kq-h'), done = !!kShop().claimed['q:' + d] || dlg.querySelector('.kq-o').dataset.done;
+    const wrong = opts.findIndex((_, i) => i !== ok);
+    dlg.querySelectorAll('[data-kans]').forEach(b => { const i = +b.dataset.kans; b.disabled = lv >= 2 && i === wrong; b.classList.toggle('kq-good', lv >= 3 && i === ok); });
+    box.innerHTML = (lv >= 1 ? `<p class="kq-tip">💡 ${esc(K_QUIZ_HINT[K_QUIZ.findIndex(x => x[0] === q)] || '')}</p>` : '')
+      + (lv >= 2 ? '<p class="kq-tip">✂️ Одну неправильну відповідь прибрано</p>' : '') + (lv >= 3 ? '<p class="kq-tip">🔑 Правильну відповідь підсвічено</p>' : '')
+      + (lv < 3 && !done ? `<button type="button" class="kq-hb" data-khint="${lv + 1}">${['💡 Натяк', '✂️ Прибрати зайву відповідь', '🔑 Показати відповідь'][lv]} · ${K_HINT_PRICE[lv + 1]} 🪙</button><small>Підказка ${lv + 1} з 3</small>` : '');
+  };
+  hints();
   dlg.onclick = e => {
+    const h = e.target.closest('[data-khint]');
+    if (h) return kHintBuy(d, +h.dataset.khint, hints);
     const b = e.target.closest('[data-kans]');
     if (!b || dlg.querySelector('.kq-o').dataset.done) return;
     const right = +b.dataset.kans === ok;

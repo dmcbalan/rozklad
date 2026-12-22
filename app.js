@@ -236,6 +236,7 @@ let photosFresh = false; const gonePub = new Set();
 let lessons = {}, changes = {}, students = {}, attendance = {}, payments = {}, requests = {}, notes = {}, photos = {}, mePhotos = {}, msgs = {}, meMsgs = {};
 // ДЗ на перевірку, колесо, персонажі, сповіщення (subs/spins/avatars — у викладача по всіх учнях, me* — в учня свої)
 let subs = {}, spins = {}, avatars = {}, meSubs = {}, meSpins = {}, meNotifs = {}, meAvatar = {};
+let meDrafts = {}; // 📝 чернетки ДЗ: public/{код}/drafts/{id ДЗ}
 let moods = {}, meMood = null, frzs = {}, meFrz = {}; // настрій дня й заморозки серії (fun.js); у викладача — за кодом учня
 const MOODS = [['😄', 'Супер'], ['🙂', 'Добре'], ['😐', 'Так собі'], ['😴', 'Втомився(лась)'], ['😟', 'Сумно']];
 const FRZ_PRICE = 60, FRZ_SHOP = ['frz1', 'frz2', 'frz3']; // заморозку можна купити тричі
@@ -741,7 +742,7 @@ function renderMe() {
       <p class="work-h"><span class="tag k-${k}">${ic} ${title}</span> <b>${esc(w.topic || '')}</b> <small class="muted">до ${w.max || 12} балів · +${XP[k]} XP</small></p>
       ${w.task ? `<p class="hw-text">${esc(w.task)}</p>` : ''}${safeUrl(w.link) ? `<p><a class="ghost link-btn" href="${esc(w.link)}" target="_blank" rel="noopener">🔗 Матеріали до роботи</a></p>` : ''}
       ${mine.map(subLine).join('')}
-      ${!lastSub || lastSub.status === 'redo' ? `<button class="btn sm" data-submit="${w.id}">📤 ${lastSub ? 'Надіслати ще раз' : 'Здати роботу'}</button>` : ''}</div>`;
+      ${!lastSub || lastSub.status === 'redo' ? `<button class="btn sm" data-submit="${w.id}">${meDrafts[w.id] ? '📝 Доробити чернетку' : `📤 ${lastSub ? 'Надіслати ще раз' : 'Здати роботу'}`}</button>` : ''}</div>`;
   }).join('')}<p class="label lbl-gap">📚 Домашні завдання</p>` : '';
   $('#meHw').innerHTML = worksHtml + (ns.length ? ns.map(x => {
     const mine = Object.values(meSubs).filter(y => y.hw === x.date).sort((a, b) => ms(a.created) - ms(b.created)), lastSub = mine.at(-1);
@@ -749,7 +750,7 @@ function renderMe() {
       <p class="muted small"><b>${longDate(x.date)}</b>${x.topic ? ' · тема: ' + esc(x.topic) : ''}</p>
       ${x.homework ? `<p class="hw-text">${linkify(x.homework)}</p>` : '<p class="muted small">Без домашнього завдання</p>'}
       ${mine.map(subLine).join('')}
-      ${x.homework && (!lastSub || lastSub.status === 'redo') ? `<button class="btn sm" data-submit="${x.date}">📤 ${lastSub ? 'Надіслати ще раз' : 'Здати ДЗ'}</button>` : ''}</div>`;
+      ${x.homework && (!lastSub || lastSub.status === 'redo') ? `<button class="btn sm" data-submit="${x.date}">${meDrafts[x.date] ? '📝 Доробити чернетку' : `📤 ${lastSub ? 'Надіслати ще раз' : 'Здати ДЗ'}`}</button>` : ''}</div>`;
   }).join('')
     : '<p class="muted">Тут з\'являться теми уроків і домашні завдання</p>');
   $('#forget').onclick = forget;
@@ -771,6 +772,7 @@ function renderMe() {
   renderPraise();
   renderEgg(); renderTyTeaser();
   if (typeof fnRender === 'function') fnRender(); // fun.js: настрій, лотерея, заморозка
+  if (typeof glApply === 'function') glApply($('#me')); // learn.js: глосарій у тексті ДЗ
 }
 // «Мої роботи»: картки з назвою; що вже в портфоліо — видно позначкою
 let myWorks = [];
@@ -1498,7 +1500,7 @@ async function purgeStudent(n) {
   Object.entries(lessons).forEach(([k, v]) => v === n && refs.push(F.doc(db, 'lessons', k)));
   const all = async (...path) => (await F.getDocs(F.collection(db, ...path))).forEach(d => refs.push(d.ref));
   if (st.token) {
-    for (const c of ['photos', 'photoData', 'messages', 'msgData', 'notifs', 'subs', 'subData', 'spins', 'ratings', 'presence', 'avatar', 'tree', 'gifts', 'vids', 'vidData', 'notebook', 'mood', 'frz']) await all('public', st.token, c);
+    for (const c of ['photos', 'photoData', 'messages', 'msgData', 'notifs', 'subs', 'subData', 'spins', 'ratings', 'presence', 'avatar', 'tree', 'gifts', 'vids', 'vidData', 'notebook', 'mood', 'frz', 'drafts', 'hints']) await all('public', st.token, c);
     refs.push(F.doc(db, 'public', st.token));
   }
   if (st.pid) { await all('portfolio', st.pid, 'works'); refs.push(F.doc(db, 'portfolio', st.pid)); }
@@ -3599,7 +3601,7 @@ const LUA_JS = 'https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.
 const RUN_WORKER = `
 let py = null;
 const clean = m => { const L = String(m).split('\\n'), o = []; for (let i = 0; i < L.length; i++) { if (/^\\s*File "\\/lib\\//.test(L[i])) { i++; continue; } if (/^\\s*[\\^~]+\\s*$/.test(L[i])) continue; o.push(L[i]); } return o.join('\\n').replace('Traceback (most recent call last):', 'Помилка:').trim(); };
-self.onmessage = async ({ data: { lang, code, input, answers, seed, tur } }) => {
+self.onmessage = async ({ data: { lang, code, input, answers, seed, tur, trace } }) => {
   // 🐢 малюнок черепашки (команди записав наш turtle.py) — сторінці, навіть якщо програма впала чи чекає на input()
   const turOut = () => { if (!tur || !py) return; try { const j = py.runPython("(lambda m: m._dump() if m is not None and hasattr(m, '_dump') else '')(__import__('sys').modules.get('turtle'))"); if (j) postMessage({ t: 'tur', d: j }); } catch (e) {} };
   const lines = String(input || '').split('\\n'), ans = answers || []; let li = 0, ai = 0, asked = false;
@@ -3657,6 +3659,7 @@ self.onmessage = async ({ data: { lang, code, input, answers, seed, tur } }) => 
       if (tur) { py.FS.mkdirTree('/tur'); py.FS.writeFile('/tur/turtle.py', tur); py.runPython("__import__('sys').path.insert(0, '/tur') if '/tur' not in __import__('sys').path else None; __import__('sys').modules.pop('turtle', None)"); }
       await py.loadPackagesFromImports(code);
       py.runPython('import random as _r\\n_r.seed(' + (seed >>> 0) + ')\\ndel _r');
+      if (trace) { py.globals.set('__src', code); postMessage({ t: 'trace', d: py.runPython(trace) }); return postMessage({ t: 'done' }); } // 🔍 крок за кроком (learn.js)
       await py.runPythonAsync(code);
     }
     turOut();
@@ -4087,8 +4090,8 @@ function runCode(w, cont) {
 const nbDefLang = () => { const c = me?.course || ''; return /c\+\+/i.test(c) ? 'cpp' : /c#|unity/i.test(c) ? 'cs' : /java(?!script)/i.test(c) ? 'java' : /javascript|\bjs\b/i.test(c) ? 'js' : /сайт|html|web|веб/i.test(c) ? 'html' : 'py'; };
 function nbCodeEl(lang, code) {
   const w = document.createElement('div');
-  w.className = 'nb-code'; w.contentEditable = 'false'; w.dataset.lang = lang;
-  w.innerHTML = `<div class="nb-code-h"><i></i><i></i><i></i><select aria-label="Мова коду">${Object.entries(NB_LANGS).map(([k, v]) => `<option value="${k}"${k === lang ? ' selected' : ''}>${v}</option>`).join('')}</select><button type="button" class="nb-run" title="Запустити код (Ctrl+Enter)">▶ Запустити</button><button type="button" class="nb-code-x" title="Видалити блок коду">✕</button></div>
+  w.className = 'nb-code ed-th'; w.contentEditable = 'false'; w.dataset.lang = lang; w.dataset.ed = edPref().t;
+  w.innerHTML = `<div class="nb-code-h"><i></i><i></i><i></i><select aria-label="Мова коду">${Object.entries(NB_LANGS).map(([k, v]) => `<option value="${k}"${k === lang ? ' selected' : ''}>${v}</option>`).join('')}</select><span class="nb-sp"></span><button type="button" class="nb-th" title="Світла / темна тема редактора">${edPref().t === 'light' ? '🌙' : '☀️'}</button><button type="button" class="nb-step" title="Виконати крок за кроком і подивитися змінні">🔍 <span>Кроки</span></button><button type="button" class="nb-run" title="Запустити код (Ctrl+Enter)">▶ Запустити</button><button type="button" class="nb-code-x" title="Видалити блок коду">✕</button></div>
     <div class="nb-code-b"><pre aria-hidden="true"></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Код" placeholder="Пиши код тут…"></textarea></div>
     <div class="nb-io" hidden><span>⌨️ Ввід</span><textarea class="nb-in" rows="2" spellcheck="false" placeholder="Необов'язково: відповіді наперед, кожна з нового рядка. Порожньо — програма спитає сама"></textarea></div>
     <div class="nb-out" hidden><div class="nb-out-h"><span>Результат</span><b></b></div><pre></pre></div>`;
@@ -4111,6 +4114,7 @@ const nbCodeSync = w => {
   const code = w.querySelector('.nb-code-b textarea').value;
   w.querySelector('.nb-code-b pre').innerHTML = nbLines(nbHi(code, w.dataset.lang));
   w.querySelector('.nb-run').hidden = !RUNNABLE[w.dataset.lang];
+  const sb = w.querySelector('.nb-step'); if (sb) sb.hidden = w.dataset.lang !== 'py' || typeof stepOpen !== 'function';
   w.querySelector('.nb-io').hidden = !RUNNABLE[w.dataset.lang] || !/\b(input|prompt)\s*\(/.test(code);
 };
 const nbMount = () => $('#nbText').querySelectorAll('pre[data-lang]').forEach(p => p.replaceWith(nbCodeEl(p.dataset.lang, p.textContent)));
@@ -4924,6 +4928,7 @@ const edPref = () => { let o = {}; try { o = JSON.parse(localStorage.getItem('ro
 function edApply() {
   const o = edPref(), box = $('#meApps');
   box.querySelectorAll('.app-code').forEach(w => { w.dataset.ed = o.t; w.style.setProperty('--fs', o.fs + 'px'); });
+  document.querySelectorAll('.nb-code.ed-th').forEach(w => { w.dataset.ed = o.t; const b = w.querySelector('.nb-th'); if (b) b.textContent = o.t === 'light' ? '🌙' : '☀️'; }); // і в «Зошиті»
   box.querySelectorAll('[data-ed]').forEach(b => b.classList.toggle('on', b.dataset.ed === o.t));
   $('#edFs').textContent = o.fs;
 }
@@ -5281,6 +5286,9 @@ $('#meHw').onclick = e => {
   const f = $('#subForm'), note = (me.notes || []).find(x => x.date === b.dataset.submit), w = (me.works || []).find(x => x.id === b.dataset.submit);
   f.dataset.hw = b.dataset.submit;
   $('#subTask').textContent = w ? `${WORK[w.type]?.[1] || 'Робота'}: ${w.topic || ''}${w.task ? '\n' + w.task : ''}` : note?.homework || '';
+  const dr = meDrafts[b.dataset.submit];
+  if (dr) { f.elements['text'].value = dr.text || ''; f.elements['link'].value = dr.link || ''; }
+  if (typeof glApply === 'function') glApply($('#subDlg'));
   $('#subDlg').showModal();
 };
 $('#subForm').onsubmit = async e => {
@@ -5296,6 +5304,7 @@ $('#subForm').onsubmit = async e => {
     const id = F.doc(F.collection(db, 'public', token, 'subs')).id, bt = F.writeBatch(db);
     if (data) bt.set(F.doc(db, 'public', token, 'subData', id), { data });
     bt.set(F.doc(db, 'public', token, 'subs', id), { hw: f.dataset.hw, text, link, file: file ? file.name.slice(0, 200) : '', status: 'new', created: F.serverTimestamp() });
+    if (meDrafts[f.dataset.hw]) bt.delete(F.doc(db, 'public', token, 'drafts', f.dataset.hw));
     await bt.commit();
     $('#subDlg').close(); f.reset();
     toast(isWork(f.dataset.hw) ? 'Роботу надіслано на перевірку 📬' : 'ДЗ надіслано на перевірку 📬');
@@ -6719,6 +6728,8 @@ if (!configured) {
       mine('apps', m => { meApps = m; meAppsReady = true; });
       mine('trade', m => meTrade = m);
       mine('mood', m => meMood = m.me || null);
+      mine('drafts', m => meDrafts = m);
+      mine('hints', m => { if (typeof meHints !== 'undefined') meHints = m; });
       mine('frz', m => meFrz = m);
       if (typeof pjSub === 'function') pjSub();
       if (token) F.onSnapshot(F.collection(db, 'trades'), s => { plTrades = {}; s.forEach(d => plTrades[d.id] = { ...d.data({ serverTimestamps: 'estimate' }), id: d.id }); render(); }, () => {});

@@ -448,7 +448,30 @@ service cloud.firestore {
           w.last in prices() && !(w.last in o.bought) && w.bought == o.bought.concat([w.last])
             && w.earned == o.earned && w.spent == o.spent + prices()[w.last]
             && w.spent <= w.earned + pub().get('xpc', 0)
+        ) || (
+          // 💡 підказка задачі дня: документ hints/{дата-рівень} з'являється в цьому ж записі, монети за рівнем — 1 / 2 / 4 (K_HINT_PRICE)
+          w.last.matches('h:[0-9]{4}-[0-9]{2}-[0-9]{2}-[123]') && !has('hints', w.last[2:14]) && existsAfter(/databases/$(db)/documents/public/$(token)/hints/$(w.last[2:14]))
+            && w.earned == o.earned && w.bought == o.bought && w.spent == o.spent + [0, 1, 2, 4][int(w.last[13:14])]
+            && w.spent <= w.earned + pub().get('xpc', 0)
         );
+      }
+      match /hints/{id} {
+        allow read: if true;
+        allow create: if exists(/databases/$(db)/documents/public/$(token))
+          && id.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}-[123]') && dayOk(id[0:10])
+          && request.resource.data.keys().hasOnly(['created']) && request.resource.data.created == request.time
+          && getAfter(/databases/$(db)/documents/public/$(token)/wallet/me).data.last == 'h:' + id;
+        allow delete: if isTeacher();
+      }
+      // 📝 Чернетка ДЗ: учень відкладає відповідь і доробляє пізніше (id — як у ДЗ: дата або id роботи)
+      match /drafts/{id} {
+        allow read: if true;
+        allow create, update: if exists(/databases/$(db)/documents/public/$(token)) && id.size() <= 12
+          && request.resource.data.keys().hasOnly(['text', 'link', 'updated'])
+          && request.resource.data.text is string && request.resource.data.text.size() <= 20000
+          && request.resource.data.link is string && request.resource.data.link.size() <= 500
+          && request.resource.data.updated == request.time;
+        allow delete: if exists(/databases/$(db)/documents/public/$(token));
       }
       // Персонаж учня (+ skin — стиль кабінету; neck/hand — шия й рука, порожні не пишуться)
       match /avatar/{id} {
