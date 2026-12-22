@@ -6843,14 +6843,14 @@ function langMenu(open) {
     m.innerHTML = `<p class="lgm-h"><b>🌐 Мова сайту</b><small>Language · переклад автоматичний</small></p><div class="lgm-g">${Object.entries(LANGS).map(([k, v]) =>
       `<button type="button" role="menuitemradio" aria-checked="${k === siteLang}" class="${k === siteLang ? 'on' : ''}" data-lg="${k}"><i>${k.toUpperCase()}</i><span>${v}</span>${k === siteLang ? '<em>✓</em>' : ''}</button>`).join('')}</div>`;
     m.addEventListener('click', e => { const b = e.target.closest('[data-lg]'); if (!b) return; langMenu(false); if (b.dataset.lg === siteLang) return; $('#lang').value = b.dataset.lg; $('#lang').dispatchEvent(new Event('change')); });
-    document.body.append(m);
+    $('.hdr-in').append(m);
   }
-  const r = $('.lang').getBoundingClientRect(), w = Math.min(340, innerWidth - 16);
-  m.style.width = w + 'px';
-  m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
-  m.style.top = r.bottom + 8 + 'px';
-  m.style.maxHeight = Math.max(200, innerHeight - r.bottom - 20) + 'px';
-  m.hidden = false; $('.lang').setAttribute('aria-expanded', 'true');
+  // позиція — у CSS-пікселях шапки (offset*), а не з getBoundingClientRect: на великих моніторах html{zoom} інакше зсуває меню за екран
+  const lg = $('.lang'), hd = $('.hdr-in'), z = lg.getBoundingClientRect().height / (lg.offsetHeight || 1) || 1;
+  m.hidden = false;
+  m.style.right = Math.max(0, Math.min(hd.clientWidth - m.offsetWidth, hd.clientWidth - lg.offsetLeft - lg.offsetWidth)) + 'px';
+  m.style.maxHeight = Math.max(200, (innerHeight - lg.getBoundingClientRect().bottom) / z - 24) + 'px';
+  lg.setAttribute('aria-expanded', 'true');
   (m.querySelector('.on') || m.querySelector('button')).focus({ preventScroll: true });
 }
 $('.lang').setAttribute('aria-haspopup', 'menu');
