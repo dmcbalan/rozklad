@@ -6834,6 +6834,32 @@ $('#lang').onchange = e => {
     document.cookie = `googtrans=/uk/${v}; path=/${d}${gone}`;
   location.reload();
 };
+// своє меню мов замість системного списку select (той лишається прихованим і робить саму зміну мови)
+function langMenu(open) {
+  let m = $('#lgm');
+  if (!open) { if (m) m.hidden = true; $('.lang')?.setAttribute('aria-expanded', 'false'); return; }
+  if (!m) {
+    m = document.createElement('div'); m.id = 'lgm'; m.className = 'lgm notranslate'; m.setAttribute('role', 'menu');
+    m.innerHTML = `<p class="lgm-h"><b>🌐 Мова сайту</b><small>Language · переклад автоматичний</small></p><div class="lgm-g">${Object.entries(LANGS).map(([k, v]) =>
+      `<button type="button" role="menuitemradio" aria-checked="${k === siteLang}" class="${k === siteLang ? 'on' : ''}" data-lg="${k}"><i>${k.toUpperCase()}</i><span>${v}</span>${k === siteLang ? '<em>✓</em>' : ''}</button>`).join('')}</div>`;
+    m.addEventListener('click', e => { const b = e.target.closest('[data-lg]'); if (!b) return; langMenu(false); if (b.dataset.lg === siteLang) return; $('#lang').value = b.dataset.lg; $('#lang').dispatchEvent(new Event('change')); });
+    document.body.append(m);
+  }
+  const r = $('.lang').getBoundingClientRect(), w = Math.min(340, innerWidth - 16);
+  m.style.width = w + 'px';
+  m.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
+  m.style.top = r.bottom + 8 + 'px';
+  m.style.maxHeight = Math.max(200, innerHeight - r.bottom - 20) + 'px';
+  m.hidden = false; $('.lang').setAttribute('aria-expanded', 'true');
+  (m.querySelector('.on') || m.querySelector('button')).focus({ preventScroll: true });
+}
+$('.lang').setAttribute('aria-haspopup', 'menu');
+$('.lang').addEventListener('click', e => { e.preventDefault(); langMenu($('#lgm')?.hidden !== false); });
+$('.lang').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); langMenu(true); } });
+$('.lang').tabIndex = 0;
+document.addEventListener('click', e => { if (!e.target.closest('#lgm, .lang')) langMenu(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('#lgm') && !$('#lgm').hidden) { langMenu(false); $('.lang').focus(); } });
+addEventListener('resize', () => langMenu(false));
 if (siteLang !== 'uk') {
   window.gtInit = () => new google.translate.TranslateElement({ pageLanguage: 'uk', autoDisplay: false }, 'gt');
   const sc = document.createElement('script');

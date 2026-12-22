@@ -565,6 +565,7 @@ html, body { overflow-x: clip; }
 }
 @media (max-width: 360px) { .lw { display: none; } }
 .lang select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.lang select { pointer-events: none; } /* відкривається своє меню #lgm */
 /* ховаємо панель Google Translate, переклад лишається */
 body { top: 0 !important; }
 .skiptranslate iframe, #goog-gt-tt, .goog-te-balloon-frame { display: none !important; }
@@ -3897,3 +3898,20 @@ svg.dn-robot, .av-live .avx-pet svg.dn-robot, .rt-pod .rt-pav svg.dn-robot { ani
 .kq-h small { color: var(--mute); font-size: 12px; }
 .kq-o button.kq-good { box-shadow: 0 0 0 3px #3DDC84; }
 .kq-o button:disabled { opacity: .35; text-decoration: line-through; cursor: not-allowed; }
+
+/* ---------- 🌐 Меню мов (#lgm) ---------- */
+.lgm { position: fixed; z-index: 3000; overflow: auto; padding: 12px; border-radius: 18px; color: var(--ink); background: var(--surf); border: 1px solid var(--line); box-shadow: var(--shadow), 0 0 0 1px rgba(0, 0, 0, .04); animation: lgmIn .16s ease-out; }
+.lgm[hidden] { display: none; }
+@keyframes lgmIn { from { opacity: 0; transform: translateY(-6px); } }
+.lgm-h { display: grid; gap: 1px; margin: 2px 4px 10px; }
+.lgm-h b { font-size: 15px; }
+.lgm-h small { font-size: 12px; color: var(--mute); }
+.lgm-g { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.lgm-g button { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 8px; border: 0; border-radius: 11px; font: 600 13.5px Onest, system-ui, sans-serif; color: var(--ink); background: none; text-align: left; cursor: pointer; }
+.lgm-g button:hover, .lgm-g button:focus-visible { background: rgba(111, 134, 255, .12); outline: none; }
+.lgm-g button i { flex: none; width: 28px; padding: 3px 0; border-radius: 7px; font: 800 10.5px Onest, system-ui, sans-serif; font-style: normal; letter-spacing: .03em; text-align: center; color: var(--acc); background: rgba(111, 134, 255, .14); }
+.lgm-g button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lgm-g button.on { color: #fff; background: var(--acc); }
+.lgm-g button.on i { color: var(--acc); background: #fff; }
+.lgm-g button em { font-style: normal; font-weight: 800; }
+@media (max-width: 360px) { .lgm-g button { font-size: 12.5px; gap: 6px; padding: 7px 6px; } }
