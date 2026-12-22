@@ -27,7 +27,14 @@ def _run(src):
             if len(steps) >= ${ST_LIMIT}: raise _Stop()
             steps.append({'l': fr.f_lineno, 'f': fr.f_code.co_name, 'v': _snap(fr.f_locals), 'o': out.getvalue()[-3000:]})
         return tr
-    g, err = {'__name__': '__main__'}, ''
+    def _inp(p=''):
+        out.write(str(p))
+        v = sys.stdin.readline()
+        if not v: raise EOFError
+        v = v.rstrip('\\n')
+        out.write(v + '\\n')
+        return v
+    g, err = {'__name__': '__main__', 'input': _inp}, ''
     sys.stdout = out
     try:
         c = compile(src, '<код>', 'exec')
@@ -66,11 +73,14 @@ function stDraw() {
   let msg;
   if (st.load) msg = st.msg || '⏳ Готую покрокове виконання…';
   else if (!n) msg = st.err ? `❌ ${st.err}` : 'Немає кроків';
-  else if (s.end) msg = st.err === 'stop' ? `⏹ Зупинено після ${ST_LIMIT} кроків — можливо, цикл нескінченний` : st.err === 'input' ? '⌨️ Програма чекає введення: допиши відповіді в поле «Ввід» (кожну з нового рядка) і запусти кроки ще раз'
+  else if (s.end) msg = st.err === 'stop' ? `⏹ Зупинено після ${ST_LIMIT} кроків — можливо, цикл нескінченний` : st.err === 'input' ? '⌨️ Програма чекає відповіді — введи її нижче й натисни Enter'
     : st.err ? `❌ ${st.err}` : '✅ Програма завершилась. Нижче — змінні в кінці';
   else msg = `▶ Зараз виконається рядок ${s.l}${s.f !== '<module>' ? ` — у функції ${s.f}()` : ''}`;
   dlg.querySelector('.st-msg').textContent = msg;
-  dlg.querySelector('.st-msg').className = 'st-msg' + (s?.end && st.err ? ' bad' : '');
+  dlg.querySelector('.st-msg').className = 'st-msg' + (s?.end && st.err && st.err !== 'input' ? ' bad' : '');
+  // input(): поле відповіді прямо тут — відповідь додається, програма перезапускається й крокує далі з того ж місця
+  const ask = dlg.querySelector('.st-ask'), asking = !!s?.end && st.err === 'input';
+  if (ask.hidden === asking) { ask.hidden = !asking; if (asking) { const q = (s.o || '').split('\n').pop().trim(); ask.querySelector('span').textContent = q || 'Відповідь програмі:'; ask.querySelector('input').value = ''; setTimeout(() => ask.querySelector('input').focus(), 0); } }
   const vars = s ? Object.entries(s.v) : [], same = prev && prev.f === s.f;
   const ptr = {}; // для кожного списку: номер клітинки → назва змінної-«вказівника»
   vars.forEach(([k, v]) => { if (v.t === 'n' && ST_PTR.test(k) && /^-?\d+$/.test(v.v)) ptr[k] = +v.v; });
@@ -100,6 +110,7 @@ function stDialog() {
   dlg.id = 'stDlg'; dlg.className = 'st-dlg';
   dlg.innerHTML = `<div class="st-hd"><h3>🔍 Крок за кроком</h3><span class="st-cnt"></span><button type="button" class="x" data-st="close" aria-label="Закрити">✕</button></div>
     <p class="st-msg" aria-live="polite"></p>
+    <form class="st-ask" hidden><span></span><input aria-label="Відповідь програмі" placeholder="Введи відповідь і натисни Enter" autocomplete="off" spellcheck="false"><button type="submit">↵ Відповісти</button></form>
     <div class="st-grid"><div class="st-code"></div><div class="st-side"><div class="st-vars"></div><div class="st-out"><h4>🖥 Вивід</h4><pre></pre></div></div></div>
     <div class="st-ctl"><button type="button" data-st="first" title="На початок">⏮</button><button type="button" data-st="prev">◀ Назад</button><button type="button" data-st="play">▶ Авто</button><button type="button" data-st="next">Далі ▶</button><button type="button" data-st="last" title="В кінець">⏭</button>
       <input type="range" data-st="seek" min="0" max="0" value="0" aria-label="Перейти до кроку"></div>
@@ -114,16 +125,22 @@ function stDialog() {
     if (a === 'play') return stPlay();
     stGo({ first: 0, prev: st.i - 1, next: st.i + 1, last: st.steps.length - 1 }[a]);
   });
+  dlg.querySelector('.st-ask').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!st || st.load) return;
+    const v = e.target.querySelector('input').value, i = st.steps.length - 2; // крок з input() — останній перед кінцем
+    stepOpen(st.w, [...st.ans, v], i + 1);
+  });
   dlg.addEventListener('input', e => { if (e.target.dataset.st === 'seek' && st) stGo(+e.target.value); });
   dlg.addEventListener('keydown', e => { if (!st || e.target.matches('input[type=range]')) return; if (e.key === 'ArrowRight') { e.preventDefault(); stGo(st.i + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); stGo(st.i - 1); } });
   dlg.addEventListener('close', () => { if (st?.play) clearInterval(st.play); if (st?.kill) clearTimeout(st.kill); });
   return dlg;
 }
-function stepOpen(w) {
+function stepOpen(w, ans = [], from = 0) {
   const code = w.querySelector('.nb-code-b textarea').value;
   if (!code.trim()) return toast('Спершу напиши код');
   if (runBox) runStop(runBox, '⏹ Зупинено — відкрито покрокове виконання');
-  st = { lines: code.split('\n'), steps: [], i: 0, err: '', load: true, play: 0 };
+  st = { lines: code.split('\n'), steps: [], i: 0, err: '', load: true, play: 0, w, ans };
   const dlg = stDialog();
   stDraw();
   if (!dlg.open) dlg.showModal();
@@ -133,11 +150,11 @@ function stepOpen(w) {
   runW.onmessage = ({ data: m }) => {
     if (st !== me0) return;
     if (m.t === 'load') { st.msg = '⏳ Завантажую Python (лише перший раз, ~10 МБ)…'; stDraw(); }
-    else if (m.t === 'trace') { clearTimeout(st.kill); try { const r = JSON.parse(m.d); st.steps = r.steps; st.err = r.err; } catch { st.err = 'не вдалося прочитати кроки'; } st.load = false; st.i = 0; stDraw(); }
+    else if (m.t === 'trace') { clearTimeout(st.kill); try { const r = JSON.parse(m.d); st.steps = r.steps; st.err = r.err; } catch { st.err = 'не вдалося прочитати кроки'; } st.load = false; st.i = Math.min(from, Math.max(0, st.steps.length - 1)); stDraw(); }
     else if (m.t === 'exc') fail(`${m.name}: ${m.msg}`);
     else if (m.t === 'err') fail(String(m.s).trim());
   };
-  runW.postMessage({ lang: 'py', code, input: w.querySelector('.nb-in')?.value || '', answers: [], seed: 1, trace: TRACE_PY, tur: /\bturtle\b/.test(code) ? TURTLE_PY : undefined });
+  runW.postMessage({ lang: 'py', code, input: w.querySelector('.nb-in')?.value || '', answers: ans, seed: 1, trace: TRACE_PY, tur: /\bturtle\b/.test(code) ? TURTLE_PY : undefined });
 }
 
 // ---------- 📖 Глосарій: терміни в тексті ДЗ підкреслені, натиснув — пояснення ----------
