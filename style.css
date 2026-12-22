@@ -3916,3 +3916,27 @@ svg.dn-robot, .av-live .avx-pet svg.dn-robot, .rt-pod .rt-pav svg.dn-robot { ani
 .lgm-g button.on i { color: var(--acc); background: #fff; }
 .lgm-g button em { font-style: normal; font-weight: 800; }
 @media (max-width: 360px) { .lgm-g button { font-size: 12.5px; gap: 6px; padding: 7px 6px; } }
+
+/* ---------- 📚 Усі ДЗ учня (кабінет викладача, #hwAllDlg) ---------- */
+.pf-kpi-go { cursor: pointer; transition: background .15s; }
+.pf-kpi-go:hover, .pf-kpi-go:focus-visible { background: rgba(111, 134, 255, .16) !important; outline: none; }
+.hwa-f { display: flex; flex-wrap: wrap; gap: 6px; }
+.hwa-f button { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font: 600 13px Onest, system-ui, sans-serif; color: var(--ink); background: none; cursor: pointer; }
+.hwa-f button b { margin-left: 2px; color: var(--mute); }
+.hwa-f button.on { color: #fff; border-color: var(--acc); background: var(--acc); }
+.hwa-f button.on b { color: #fff; }
+.hwa-l { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.hwa-l li { padding: 12px 14px; border-radius: 14px; border-left: 4px solid rgba(127, 127, 127, .4); background: rgba(127, 127, 127, .07); }
+.hwa-l li.hwa-ok { border-left-color: #22C55E; }
+.hwa-l li.hwa-new { border-left-color: #3D8BFF; }
+.hwa-l li.hwa-redo { border-left-color: #EAB308; }
+.hwa-l li.hwa-none { border-left-color: #EF4444; }
+.hwa-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.hwa-top time { font-size: 12.5px; font-weight: 700; color: var(--mute); font-variant-numeric: tabular-nums; }
+.hwa-top b { flex: 1; min-width: 160px; font-size: 14.5px; }
+.hwa-st { font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.hwa-task { margin: 6px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--mute); white-space: pre-line; overflow-wrap: anywhere; }
+.hwa-l details { margin-top: 8px; font-size: 13.5px; }
+.hwa-l summary { cursor: pointer; font-weight: 600; color: var(--acc); }
+.hwa-l details .sub-text { margin: 8px 0 4px; }
+.hwa-com { margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; background: rgba(111, 134, 255, .1); }

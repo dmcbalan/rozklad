@@ -1405,6 +1405,7 @@ function renderStudents(recs, rem) {
           <button class="ghost link-btn${st.price20 ? ' has' : ''}" data-price20="${esc(n)}" title="Індивідуальна ціна пакета 20 уроків">🏷 ${st.price20 ? `Своя ціна +20: ${money(st.price20)}` : 'Своя ціна +20'}</button>
           ${r <= 3 && (st.paid || 0) > 0 && !st.paused ? `<button class="ghost link-btn warnbtn" data-msg="remind" data-name="${esc(n)}">💬 Нагадати про оплату</button>` : ''}
           <button class="ghost link-btn" data-prof="${esc(n)}" title="Усе про учня на одному екрані">👤 Профіль</button>
+          <button class="ghost link-btn" data-hwall="${esc(n)}" title="Усі домашні завдання учня: що здав, що ні">📚 Усі ДЗ</button>
           <button class="ghost link-btn${st.map ? ' has' : ''}" data-kmap="${esc(n)}" title="Скільки світів карти навчання учень уже пройшов">🗺 ${st.map ? `Світ ${Math.min(st.map.w + 1, 7)}${st.map.w >= 7 ? ' ✓' : ''}` : 'Карта'}</button>
           <button class="ghost link-btn${st.bday ? ' has' : ''}" data-bday="${esc(n)}" title="День народження — нагадаю за тиждень">🎂 ${st.bday ? wdBday(st.bday) : 'ДН'}</button>
           <button class="ghost link-btn${st.paused ? ' has' : ''}" data-pause="${esc(n)}" title="Тимчасово не займається — перенести в кінець списку">${st.paused ? '▶ Повернути з паузи' : '⏸ Пауза'}</button>
@@ -1590,7 +1591,7 @@ function openProfile(n) {
     <div class="pf-kpi">
       <div><small>Абонемент</small><b class="${r <= 0 ? 'bad' : r <= 2 ? 'warn' : ''}">${r}</b><span>${f.due ? `оплата до ${shortDate(f.due.dt)}` : r <= 0 ? 'оплата зараз' : 'залишилось'}</span></div>
       <div><small>Уроків усього</small><b>${pr.present}</b><span>поспіль ${pr.streak}, рекорд ${pr.best}</span></div>
-      <div><small>ДЗ за пів року</small><b>${given.length ? Math.round(sent.length / given.length * 100) : 0}%</b><span>здано ${sent.length} з ${given.length}, зараховано ${okHw.length}</span></div>
+      <div class="pf-kpi-go" data-hwall="${esc(n)}" role="button" tabindex="0" title="Відкрити всі ДЗ"><small>ДЗ за пів року ›</small><b>${given.length ? Math.round(sent.length / given.length * 100) : 0}%</b><span>здано ${sent.length} з ${given.length}, зараховано ${okHw.length}</span></div>
       <div><small>Карта</small><b>${wi >= 7 ? '👾' : 'Світ ' + (wi + 1)}</b><span>${wi >= 7 ? 'бос-екзамен' : esc(worlds[wi] || '')}</span></div>
     </div>
     <section class="pf-att"><h4>Відвідування за пів року</h4>${mo.every(x => !(x.p + x.a + x.e)) ? '<p class="pf-mute">Відміток за пів року ще немає</p>' : `<div class="pf-bars">${mo.map(x => `<div title="був ${x.p}, пропуски ${x.a}, перенесено ${x.e}"><div class="pf-col"><i class="p" style="height:${x.p / mx * 100}%"></i><i class="a" style="height:${x.a / mx * 100}%"></i><i class="e" style="height:${x.e / mx * 100}%"></i></div><small>${new Date(x.m + '-15T12:00').toLocaleDateString('uk', { month: 'short' }).replace('.', '')}</small><b>${x.p}</b></div>`).join('')}</div>
@@ -1601,7 +1602,7 @@ function openProfile(n) {
         <h4>Роботи</h4>${works.length ? `<ul class="pf-l">${works.slice(0, 5).map(w => `<li>${WORK[w.type]?.[0] || '🛠'} ${esc(w.topic || '')} · ${w.sub ? (w.sub.score != null ? `${w.sub.score} з ${w.max || 12}` : ST_LABEL[w.sub.status]) : 'не здано'}</li>`).join('')}</ul>${avg != null ? `<p class="pf-mute">Середній результат ${Math.round(avg * 100)}%</p>` : ''}` : '<p class="pf-mute">Робіт ще не задавали</p>'}</section>
     </div>
     <footer class="pf-ft"><p class="pf-pay"><b>Оплати</b> ${pays.length ? `Усього ${money(pays.reduce((a, p) => a + (p.amount || 0), 0))} · остання ${shortDate(pays[0].date)} (${money(pays[0].amount || 0)}) · уроку в середньому ${money(Math.round(pplOf(n)))}` : 'Оплат ще не було'}</p>
-    <div class="pf-act"><button type="button" class="ghost link-btn" data-pfa="rem">📋 Нагадування про оплату</button><button type="button" class="ghost link-btn" data-pfa="rep">📊 Звіт батькам</button><button type="button" class="ghost link-btn" data-pfa="med">🏅 Медаль</button><button type="button" class="ghost link-btn" data-pfa="cert">🎓 Сертифікат</button><button type="button" class="ghost link-btn" data-pfa="lb">${st.lbHide ? '🏆 Показати в рейтингу' : '🙈 Сховати з рейтингу'}</button></div></footer>
+    <div class="pf-act"><button type="button" class="ghost link-btn" data-hwall="${esc(n)}">📚 Усі ДЗ</button><button type="button" class="ghost link-btn" data-pfa="rem">📋 Нагадування про оплату</button><button type="button" class="ghost link-btn" data-pfa="rep">📊 Звіт батькам</button><button type="button" class="ghost link-btn" data-pfa="med">🏅 Медаль</button><button type="button" class="ghost link-btn" data-pfa="cert">🎓 Сертифікат</button><button type="button" class="ghost link-btn" data-pfa="lb">${st.lbHide ? '🏆 Показати в рейтингу' : '🙈 Сховати з рейтингу'}</button></div></footer>
   </form>`;
   dlg.onclick = e => { const a = e.target.closest('[data-pfa]')?.dataset.pfa; if (!a) return;
     if (a === 'rem') return copyText(msgRemind(n), 'Нагадування скопійовано — встав у месенджер');
@@ -5361,15 +5362,51 @@ function certDue(n) {
   if (!tok || (st.certs || []).some(c => c.course === (st.course || ''))) return false;
   return Object.values(subs).some(x => x.token === tok && x.status === 'ok' && isWork(x.hw) && x.hw[0] === 'e');
 }
-$('#subsList').onclick = e => {
-  const b = e.target.closest('[data-file]');
+$('#subsList').onclick = e => subFile(e.target.closest('[data-file]'));
+function subFile(b) {
   if (!b) return;
   run(F.getDoc(F.doc(db, 'public', b.dataset.tok, 'subData', b.dataset.file)).then(d => {
     const data = d.data()?.data;
     if (typeof data !== 'string' || !data.startsWith('data:')) return toast('Файл не знайдено');
     const a = document.createElement('a'); a.href = data; a.download = b.dataset.fname || 'dz'; a.click();
   }));
-};
+}
+// 📚 Усі ДЗ учня одним списком (і роботи): що задано, що здано, оцінка, коментар, відповідь
+let hwAllF = 'all';
+function openHwAll(n) {
+  const st = students[n] || {}, today = tzParts(BASE_TZ, Date.now()).date, byHw = {}, tries = {};
+  for (const x of Object.values(subs)) if (x.token && x.token === st.token) { tries[x.hw] = (tries[x.hw] || 0) + 1; if (!byHw[x.hw] || ms(x.created) > ms(byHw[x.hw].created)) byHw[x.hw] = x; }
+  const last = notesOf(n).reduce((a, x) => x.date > a ? x.date : a, ''); // ДЗ з останнього уроку ще не прострочене
+  const items = [...notesOf(n).filter(x => x.homework).map(x => ({ id: x.date, date: x.date, ic: '📚', title: x.topic || 'Домашнє завдання', task: x.homework })),
+    ...Object.entries(st.works || {}).map(([id, w]) => ({ id, date: w.date || '', ic: WORK[w.type]?.[0] || '🛠', title: `${WORK[w.type]?.[1] || 'Робота'}${w.topic ? ': ' + w.topic : ''}`, task: w.task || '', max: w.max || 12 }))]
+    .map(x => ({ ...x, sub: byHw[x.id], n: tries[x.id] || 0, k: byHw[x.id]?.status || (x.date >= last ? 'wait' : 'none') })).sort((a, b) => b.date.localeCompare(a.date));
+  const cnt = k => items.filter(x => k === 'all' || x.k === k).length;
+  const F_ = [['all', 'Усі'], ['none', '❌ Не здано'], ['new', '⏳ На перевірці'], ['redo', '↩ Доопрацювати'], ['ok', '✅ Зараховано']];
+  const list = items.filter(x => hwAllF === 'all' || x.k === hwAllF);
+  const dlg = $('#hwAllDlg') || Object.assign(document.createElement('dialog'), { id: 'hwAllDlg', className: 'ts-dlg pf-dlg' });
+  if (!dlg.isConnected) { document.body.append(dlg); dlg.addEventListener('click', e => {
+    const f = e.target.closest('[data-hwf]'); if (f) { hwAllF = f.dataset.hwf; return openHwAll(dlg.dataset.n); }
+    subFile(e.target.closest('[data-file]'));
+  }); }
+  dlg.dataset.n = n;
+  const pct = items.length ? Math.round(items.filter(x => x.sub).length / items.length * 100) : 0;
+  dlg.innerHTML = `<form method="dialog" class="pf hwa">
+    <header class="pf-hd">${faceOf(n)}<div><h3>📚 Домашні завдання</h3><p>${esc(n)} · задано ${items.length}, здано ${items.filter(x => x.sub).length} (${pct}%)</p></div><button class="x" value="close" aria-label="Закрити">✕</button></header>
+    <div class="hwa-f">${F_.map(([k, t]) => `<button type="button" class="${hwAllF === k ? 'on' : ''}" data-hwf="${k}">${t} <b>${cnt(k)}</b></button>`).join('')}</div>
+    ${list.length ? `<ol class="hwa-l">${list.map(x => { const s = x.sub, url = s && safeUrl(s.link);
+      return `<li class="hwa-${x.k}"><div class="hwa-top"><time>${x.date ? shortDate(x.date) : '—'}</time><b>${x.ic} ${esc(x.title)}</b>
+        <span class="hwa-st">${s ? ST_LABEL[s.status] || '' : x.k === 'wait' ? '🕒 Ще не здано' : '❌ Не здано'}${s?.score != null ? ` · ${esc(s.score)}${x.max ? ' з ' + x.max : ''}` : ''}</span></div>
+        ${x.task ? `<p class="hwa-task">${linkify(x.task, true)}</p>` : ''}
+        ${s ? `<details><summary>Здано ${new Date(ms(s.created)).toLocaleString('uk', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${x.n > 1 ? ` · спроб: ${x.n}` : ''}${s.comment ? ' · є коментар' : ''}</summary>
+          ${s.text ? `<p class="sub-text">${linkify(s.text)}</p>` : ''}
+          <div class="sub-att">${url ? `<a class="ghost link-btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">🔗 Посилання</a>` : ''}${s.file ? `<button type="button" class="ghost link-btn" data-file="${s.id}" data-tok="${esc(s.token)}" data-fname="${esc(s.file)}">📎 ${esc(s.file)}</button>` : ''}</div>
+          ${s.comment ? `<p class="hwa-com">💬 ${esc(s.comment)}</p>` : ''}</details>` : ''}</li>`; }).join('')}</ol>`
+      : `<p class="pf-mute">${items.length ? 'У цьому фільтрі порожньо' : 'Учневі ще не задавали домашніх завдань'}</p>`}
+  </form>`;
+  if (!dlg.open) dlg.showModal();
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-hwall]'); if (b && isTeacher) { e.preventDefault(); hwAllF = 'all'; $('#profDlg')?.open && $('#profDlg').close(); openHwAll(b.dataset.hwall); } });
+document.addEventListener('keydown', e => { const b = e.target.closest?.('.pf-kpi-go'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); b.click(); } });
 
 // ---------- Медалі: видача викладачем ----------
 function openAwards(n) {
