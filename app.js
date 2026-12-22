@@ -1402,22 +1402,24 @@ function renderStudents(recs, rem) {
             <input name="sum" type="number" min="0" step="10" placeholder="₴" aria-label="Сума, грн">
             <button class="ghost" aria-label="Додати оплату">+</button>
           </form>
+          <div class="act-btns">
           <button class="ghost link-btn${st.price20 ? ' has' : ''}" data-price20="${esc(n)}" title="Індивідуальна ціна пакета 20 уроків">🏷 ${st.price20 ? `Своя ціна +20: ${money(st.price20)}` : 'Своя ціна +20'}</button>
           ${r <= 3 && (st.paid || 0) > 0 && !st.paused ? `<button class="ghost link-btn warnbtn" data-msg="remind" data-name="${esc(n)}">💬 Нагадати про оплату</button>` : ''}
-          <button class="ghost link-btn" data-prof="${esc(n)}" title="Усе про учня на одному екрані">👤 Профіль</button>
-          <button class="ghost link-btn" data-hwall="${esc(n)}" title="Усі домашні завдання учня: що здав, що ні">📚 Усі ДЗ</button>
-          <button class="ghost link-btn${st.map ? ' has' : ''}" data-kmap="${esc(n)}" title="Скільки світів карти навчання учень уже пройшов">🗺 ${st.map ? `Світ ${Math.min(st.map.w + 1, 7)}${st.map.w >= 7 ? ' ✓' : ''}` : 'Карта'}</button>
-          <button class="ghost link-btn${st.bday ? ' has' : ''}" data-bday="${esc(n)}" title="День народження — нагадаю за тиждень">🎂 ${st.bday ? wdBday(st.bday) : 'ДН'}</button>
           <button class="ghost link-btn${st.paused ? ' has' : ''}" data-pause="${esc(n)}" title="Тимчасово не займається — перенести в кінець списку">${st.paused ? '▶ Повернути з паузи' : '⏸ Пауза'}</button>
           <button class="ghost link-btn${st.freeze && iso(new Date()) < st.freeze.to ? ' has' : ''}" data-freeze="${esc(n)}">❄️ ${st.freeze && iso(new Date()) < st.freeze.to ? `Заморожено до ${shortDate(st.freeze.to)}` : 'Заморозити'}</button>
+          </div>
         </div>
         <div class="act-grp g-stu"><span class="act-lbl">🧑‍💻 Учень</span><div class="act-btns">
+          <button class="ghost link-btn" data-prof="${esc(n)}" title="Усе про учня на одному екрані">👤 Профіль</button>
+          <button class="ghost link-btn" data-hwall="${esc(n)}" title="Усі домашні завдання учня: що здав, що ні">📚 Усі ДЗ</button>
           ${st.token
             ? `<a class="ghost link-btn" href="?s=${esc(st.token)}" target="_blank" rel="noopener" title="Відкрити особисту сторінку учня">Кабінет ↗</a>
                <button class="ghost link-btn" data-link="${esc(n)}" title="Скопіювати посилання для учня">🔗 Посилання</button>
                <button class="ghost link-btn" data-chatwith="${esc(n)}">💬 Чат</button>`
             : `<button class="ghost link-btn" data-link="${esc(n)}" title="Створити особисту сторінку й скопіювати посилання">+ Кабінет учня</button>`}
           ${myPhotos.length ? `<button class="ghost link-btn${fresh ? ' fresh' : ''}" data-photos="${esc(n)}">📷 ${myPhotos.length}${fresh ? ` · нових ${fresh}` : ''}</button>` : ''}
+          <button class="ghost link-btn${st.bday ? ' has' : ''}" data-bday="${esc(n)}" title="День народження — нагадаю за тиждень">🎂 ${st.bday ? wdBday(st.bday) : 'ДН'}</button>
+          </div><div class="act-sel">
           <label class="aud-sel course-sel" title="Курс, який учень зараз проходить"><select data-course="${esc(n)}" aria-label="Поточний курс"><option value="">📘 Курс: ?</option>${COURSES.map(c => `<option${st.course === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}${st.course && !COURSES.includes(st.course) ? `<option selected>${esc(st.course)}</option>` : ''}</select></label>
           <label class="aud-sel" title="На яку сторінку balanstudy.com.ua йдуть відгуки учня"><select data-aud="${esc(n)}" aria-label="Вікова група">${AUDS.map(([v, t]) => `<option value="${v}"${(st.aud || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         </div></div>
@@ -1431,6 +1433,7 @@ function renderStudents(recs, rem) {
           <button class="ghost link-btn" data-works="${esc(n)}">📝 Роботи${Object.keys(st.works || {}).length ? ` · ${Object.keys(st.works).length}` : ''}</button>
           <button class="ghost link-btn" data-awards="${esc(n)}">🏅 Медалі</button>
           <button class="ghost link-btn" data-cert="${esc(n)}">🎓 Сертифікат${(st.certs || []).length ? ` · ${st.certs.length}` : ''}</button>
+          <button class="ghost link-btn${st.map ? ' has' : ''}" data-kmap="${esc(n)}" title="Скільки світів карти навчання учень уже пройшов">🗺 ${st.map ? `Світ ${Math.min(st.map.w + 1, 7)}${st.map.w >= 7 ? ' ✓' : ''}` : 'Карта'}</button>
           ${st.token ? `<button class="ghost link-btn" data-board="${esc(n)}" title="Спільна дошка для малювання — учень бачить наживо">🖍 Дошка</button><button class="ghost link-btn" data-codeview="${esc(n)}" title="Що учень пише в «Додатках» — оновлюється наживо">💻 Код</button>` : ''}
           <button class="ghost link-btn" data-folio="${esc(n)}" title="Публічна сторінка з роботами, медалями й сертифікатами — для батьків">🌐 ${st.pid ? 'Портфоліо' : '+ Портфоліо'}</button>
         </div></div>
@@ -5182,22 +5185,41 @@ $('#vidList').addEventListener('change', async e => {
   } catch (err) { toast(errText(err)); lbl.firstChild.textContent = '🌐 Опублікувати змонтоване… '; }
 });
 // Викладач: список відеовідгуків у вкладці «ДЗ»
+// Панель «ДЗ»: вкладки (чекають / перевірені / відео / усі) + пошук учня. Створюється з JS — старий кешований index теж працює
+let hwV = 'new', hwQ = '';
+const hwOk = n => !hwQ || n.toLowerCase().includes(hwQ);
+function hwpBar() {
+  let b = $('#hwpBar');
+  if (!b) {
+    b = document.createElement('div'); b.id = 'hwpBar'; b.className = 'hwp-bar';
+    b.innerHTML = `<div class="hwp-tabs">${[['new', '⏳ Чекають'], ['done', '✅ Перевірені'], ['vid', '🎬 Відео'], ['all', 'Усі']].map(([k, t]) => `<button type="button" data-hwv="${k}">${t} <b></b></button>`).join('')}</div><label class="search stu-search hwp-q"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input placeholder="Пошук учня…" autocomplete="off" aria-label="Пошук учня"></label>`;
+    $('#tab-hw').prepend(b);
+    b.onclick = e => { const x = e.target.closest('[data-hwv]'); if (x) { hwV = x.dataset.hwv; renderSubs(); renderVids(); } };
+    b.querySelector('input').oninput = e => { hwQ = e.target.value.trim().toLowerCase(); renderSubs(); renderVids(); };
+  }
+  const S = Object.values(subs), V = Object.values(vids), c = { new: S.filter(x => x.status === 'new').length + V.filter(x => x.status === 'new').length, done: S.filter(x => x.status !== 'new').length, vid: V.length, all: S.length + V.length };
+  b.querySelectorAll('[data-hwv]').forEach(x => { x.classList.toggle('on', x.dataset.hwv === hwV); x.querySelector('b').textContent = c[x.dataset.hwv] || ''; });
+}
+const hwWhen = t => t ? new Date(ms(t)).toLocaleString('uk', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'щойно';
 function renderVids() {
   const list = Object.values(vids).sort((a, b) => (b.status === 'new') - (a.status === 'new') || ms(b.created) - ms(a.created));
   const fresh = list.filter(x => x.status === 'new').length;
   if (fresh) { $('#hwCount').hidden = false; $('#hwCount').textContent = (+$('#hwCount').textContent || 0) + fresh; }
-  const html = list.length ? `<h4 class="sep">🎬 Відеовідгуки учнів${fresh ? ` · нових ${fresh}` : ''}</h4>` + list.slice(0, fresh + 10).map(x => {
-    const n = nameByToken(x.token);
-    return `<div class="sub st-${x.status === 'ok' ? 'ok' : x.status === 'no' ? 'redo' : 'new'} vid-item">${faceOf(n)}
-      <div class="who"><b>${esc(n)}</b> <small>${x.created ? new Date(ms(x.created)).toLocaleString('uk', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'щойно'} · ${x.dur} с · ${(x.size / 1048576).toFixed(1)} МБ · ${VID_ST[x.status] || ''}${x.pub ? ` · 🌐 на сайті${x.edited ? ' (змонтоване)' : ''}` : x.status === 'ok' ? ' · ще не на сайті' : ''}</small>
-        <div class="vid-box" id="vb-${x.id}"><button class="ghost link-btn" data-vidplay="${x.id}" data-tok="${esc(x.token)}">▶ Переглянути</button></div>
+  const show = list.filter(x => (hwV === 'vid' || hwV === 'all' || (hwV === 'new' && x.status === 'new')) && hwOk(nameByToken(x.token)));
+  const html = show.length ? `<h4 class="sep">🎬 Відеовідгуки${fresh ? ` · нових ${fresh}` : ''}</h4>` + show.slice(0, fresh + 20).map(x => {
+    const n = nameByToken(x.token), isNew = x.status === 'new';
+    const head = `<b>${esc(n)}</b> <small>🎬 ${hwWhen(x.created)} · ${x.dur} с · ${(x.size / 1048576).toFixed(1)} МБ${x.pub ? ` · 🌐 на сайті${x.edited ? ' (змонтоване)' : ''}` : x.status === 'ok' ? ' · ще не на сайті' : ''}</small>`;
+    return `<div class="sub st-${x.status === 'ok' ? 'ok' : x.status === 'no' ? 'redo' : 'new'} vid-item${isNew ? '' : ' hwp-c'}">${faceOf(n)}
+      <${isNew ? 'div' : 'details'} class="who">${isNew ? head : `<summary>${head}<span class="hwp-st">${VID_ST[x.status] || ''}</span></summary>`}
         <div class="sub-att">
+          <button class="ghost link-btn" data-vidplay="${x.id}" data-tok="${esc(x.token)}">▶ Переглянути</button>
           <button class="ghost link-btn" data-viddl="${x.id}" data-tok="${esc(x.token)}">⬇️ Зберегти відео</button>
           ${x.status === 'new' ? `<button class="primary" data-vidok="${x.id}" data-tok="${esc(x.token)}">✅ Схвалити (+${VIDEO_XP} XP учню)</button><button class="ghost" data-vidno="${x.id}" data-tok="${esc(x.token)}">↩ Не підійшло</button>` : ''}
           ${x.status === 'ok' && !x.pub ? `<label class="ghost link-btn">🌐 Опублікувати змонтоване…<input type="file" accept="video/*" data-vidpubfile="${x.id}" data-tok="${esc(x.token)}" hidden></label>
             <button class="ghost link-btn" data-vidpuborig="${x.id}" data-tok="${esc(x.token)}">Опублікувати оригінал</button>` : ''}
           ${x.status === 'ok' && x.pub ? `<button class="ghost link-btn danger" data-vidunpub="${x.id}" data-tok="${esc(x.token)}">Прибрати з сайту</button>` : ''}
-          <button class="ghost link-btn danger" data-viddel="${x.id}" data-tok="${esc(x.token)}">🗑 Видалити</button></div></div></div>`;
+          <button class="ghost link-btn danger" data-viddel="${x.id}" data-tok="${esc(x.token)}">🗑 Видалити</button></div>
+        <div class="vid-box" id="vb-${x.id}"></div></${isNew ? 'div' : 'details'}></div>`;
   }).join('') : '';
   const box = $('#vidList');
   if (box._html !== html) box.innerHTML = box._html = html;
@@ -5213,11 +5235,12 @@ $('#vidList').onclick = async e => {
   try {
     if (b.dataset.vidplay) {
       b.textContent = 'Завантажую…';
-      try { $('#vb-' + id).innerHTML = `<video src="${await src()}" controls playsinline class="vid-player"></video>`; }
+      try { $('#vb-' + id).innerHTML = `<video src="${await src()}" controls playsinline class="vid-player"></video>`; b.remove(); }
       catch (err) {
         if (err.message !== 'broken') throw err;
         $('#vb-' + id).innerHTML = `<p class="vid-broken">⚠️ Це відео не збереглося через технічну помилку на сайті (вже виправлено). Попросіть учня записати ще раз — нагорода його дочекається.</p>
           <button class="ghost link-btn" data-vidredo="${id}" data-tok="${esc(tok)}">📩 Попросити перезаписати</button>`;
+        b.remove();
       }
       return;
     }
@@ -5326,23 +5349,29 @@ function renderSubs() {
   const fresh = list.filter(x => x.status === 'new').length;
   $('#hwCount').hidden = !fresh;
   $('#hwCount').textContent = fresh; // renderVids далі додає нові відеовідгуки
-  $('#subsList').innerHTML = list.length ? list.slice(0, fresh + 30).map(x => {
-    const n = nameByToken(x.token), w = isWork(x.hw) ? students[n]?.works?.[x.hw] : null, task = w ? w.task : notes[`${x.hw}_${n}`]?.homework, url = safeUrl(x.link);
-    return `<div class="sub st-${x.status}">
+  hwpBar();
+  const show = list.filter(x => (hwV === 'all' || (hwV === 'new' ? x.status === 'new' : hwV === 'done' && x.status !== 'new')) && hwOk(nameByToken(x.token)));
+  const newV = Object.values(vids).some(x => x.status === 'new' && hwOk(nameByToken(x.token)));
+  $('#subsList').innerHTML = !list.length && hwV !== 'vid' ? '<p class="empty">Поки ніхто не здав ДЗ. Учні надсилають його з кабінету: вкладка «Домашні».</p>'
+    : hwV === 'vid' ? '' : !show.length ? (hwV === 'new' && !newV ? `<p class="empty">Усе перевірено 🎉 Нових робіт немає.</p>` : hwV === 'new' ? '' : '<p class="empty">Нічого не знайдено.</p>')
+    : (show.length ? `<h4 class="sep">📝 Домашні та роботи · ${show.length}</h4>` : '') + show.slice(0, fresh + 40).map(x => {
+    const n = nameByToken(x.token), w = isWork(x.hw) ? students[n]?.works?.[x.hw] : null, task = w ? w.task : notes[`${x.hw}_${n}`]?.homework, url = safeUrl(x.link), isNew = x.status === 'new';
+    const head = `<b>${esc(n)}</b> <small>здано ${hwWhen(x.created)} · ${isWork(x.hw) ? `${WORK[x.hw[0]][0]} ${WORK[x.hw[0]][1]}${w ? ': ' + esc(w.topic || '') : ''}` : `ДЗ від ${longDate(x.hw)}`}</small>`;
+    return `<div class="sub st-${x.status}${isNew ? '' : ' hwp-c'}">
       ${faceOf(n)}
-      <div class="who"><b>${esc(n)}</b> <small>здано ${x.created ? new Date(ms(x.created)).toLocaleString('uk', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'щойно'} · ${isWork(x.hw) ? `${WORK[x.hw[0]][0]} ${WORK[x.hw[0]][1]}${w ? ': ' + esc(w.topic || '') : ''}` : `ДЗ від ${longDate(x.hw)}`}</small>
+      <${isNew ? 'div' : 'details'} class="who">${isNew ? head : `<summary>${head}<span class="hwp-st">${ST_LABEL[x.status]}${x.score != null ? ` · ${esc(x.score)}${w ? '/' + (w.max || 12) : ''}` : ''}</span></summary>`}
         ${task ? `<p class="nprev">Завдання: ${esc(task)}</p>` : ''}
         ${x.text ? `<p class="sub-text">${linkify(x.text)}</p>` : ''}
         <div class="sub-att">${url ? `<a class="ghost link-btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">🔗 Відкрити посилання</a>` : ''}
           ${x.file ? `<button class="ghost link-btn" data-file="${x.id}" data-tok="${esc(x.token)}" data-fname="${esc(x.file)}">📎 ${esc(x.file)}</button>` : ''}</div>
-        ${x.status !== 'new' ? `<p class="sub-res"><b>${ST_LABEL[x.status]}${x.score != null ? ` · ${esc(x.score)}${w ? ' з ' + (w.max || 12) : ''} балів` : ''}</b>${x.comment ? ' · ' + esc(x.comment) : ''}</p>` : ''}
-      </div>
+        ${!isNew && x.comment ? `<p class="sub-res">💬 ${esc(x.comment)}</p>` : ''}
+      </${isNew ? 'div' : 'details'}>
       ${x.status === 'new' ? `<form class="review" data-sub="${x.id}" data-tok="${esc(x.token)}">
         ${isWork(x.hw) ? `<input name="score" type="number" min="0" max="${w?.max || 100}" step="0.5" placeholder="Бали${w ? ' з ' + (w.max || 12) : ''}" aria-label="Бали" class="score-in">` : ''}
         <input name="comment" maxlength="500" placeholder="Коментар учню (необов'язково)" aria-label="Коментар">
         <button class="ghost" data-st="redo">↩ Доопрацювати</button><button class="primary" data-st="ok">✅ Зарахувати</button></form>` : ''}
     </div>`;
-  }).join('') : '<p class="empty">Поки ніхто не здав ДЗ. Учні надсилають його з кабінету: вкладка «Домашні».</p>';
+  }).join('');
 }
 $('#subsList').onsubmit = e => {
   e.preventDefault();

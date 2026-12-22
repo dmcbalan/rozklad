@@ -3940,3 +3940,25 @@ svg.dn-robot, .av-live .avx-pet svg.dn-robot, .rt-pod .rt-pav svg.dn-robot { ani
 .hwa-l summary { cursor: pointer; font-weight: 600; color: var(--acc); }
 .hwa-l details .sub-text { margin: 8px 0 4px; }
 .hwa-com { margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; background: rgba(111, 134, 255, .1); }
+
+/* Картка учня: кнопки в рядок, селекти курсу/аудиторії — окремим рядком */
+.g-pay .act-btns .link-btn { flex: 1 1 auto; }
+.act-sel { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: auto; }
+.act-sel .aud-sel, .act-sel select { width: 100%; min-width: 0; }
+@media (max-width: 420px) { .act-sel { grid-template-columns: 1fr; } }
+/* Панель «ДЗ» викладача */
+.hwp-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+.hwp-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.hwp-tabs button { border: 1px solid var(--line); background: var(--surf); color: var(--ink); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.hwp-tabs button.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+.hwp-tabs b { margin-left: 2px; opacity: .7; } .hwp-tabs b:empty { display: none; }
+.hwp-bar .hwp-q { flex: 0 1 260px; }
+@media (max-width: 760px) { .hwp-bar .hwp-q { flex: 1 1 100%; } }
+.sub.hwp-c { padding: 8px 0; align-items: center; }
+.hwp-c summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.hwp-c summary::-webkit-details-marker { display: none; }
+.hwp-c summary small { color: var(--mute); }
+.hwp-c details[open] > summary, .hwp-c .who[open] > summary { margin-bottom: 8px; }
+.hwp-st { margin-left: auto; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.hwp-c.st-ok .hwp-st { color: var(--ok); } .hwp-c.st-redo .hwp-st { color: var(--warn); }
+.vid-item .vid-box:empty { display: none; }
