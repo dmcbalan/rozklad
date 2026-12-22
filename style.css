@@ -3825,6 +3825,13 @@ svg.dn-robot, .av-live .avx-pet svg.dn-robot, .rt-pod .rt-pav svg.dn-robot { ani
 .st-ask span { font: 600 13.5px 'JetBrains Mono', ui-monospace, Consolas, monospace; }
 .st-ask input { flex: 1; min-width: 140px; padding: 8px 10px; border: 0; border-radius: 9px; font: 14px 'JetBrains Mono', ui-monospace, Consolas, monospace; color: #1F2330; background: #FFF8E6; }
 .st-ask button { padding: 8px 14px; border: 0; border-radius: 9px; font: 700 14px Onest, system-ui, sans-serif; color: #1F2330; background: #FFD23F; cursor: pointer; }
+.st-why { display: grid; gap: 4px; margin: -4px 18px 12px; padding: 9px 12px; border-radius: 12px; font-size: 14px; line-height: 1.4; border-left: 4px solid var(--acc); background: rgba(111, 134, 255, .1); }
+.st-why[hidden] { display: none; }
+.st-why span { color: var(--mute); font-size: 13.5px; }
+.st-ln.dead { opacity: .38; }
+.st-ln.dead code { text-decoration: line-through; text-decoration-color: rgba(214, 222, 255, .35); }
+.st-ln em.st-dd { color: #D6DEFF; background: rgba(255, 255, 255, .14); font-weight: 600; }
+.st-k small.un { color: #fff; background: #E08A00; }
 .st-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; padding: 0 18px; }
 .st-code { max-height: 56vh; overflow: auto; padding: 8px 0; border-radius: 14px; background: #1B1F2E; font: 13.5px/1.55 'JetBrains Mono', ui-monospace, Consolas, monospace; color: #D6DEFF; }
 .st-ln { display: flex; align-items: center; gap: 10px; padding: 1px 10px 1px 0; border-left: 4px solid transparent; }

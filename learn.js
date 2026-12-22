@@ -61,6 +61,83 @@ function stVal(v, prev, ptr) {
   if (v.t === 'd') return `<span class="st-dict">${v.v.map(([k, x]) => `<span><i>${esc(k)}</i><b>${esc(x.t === 'l' || x.t === 'd' ? '…' : x.v)}</b></span>`).join('') || '<span class="st-more">порожній</span>'}</span>`;
   return `<code class="st-v ${v.t === 's' ? 'str' : ''}">${esc(v.v)}</code>`;
 }
+
+// ---------- 💡 Пояснення рядків і «мертвий» код ----------
+const stInd = l => (l.match(/^\s*/) || [''])[0].length;
+const stShort = v => !v ? '' : v.t === 'l' || v.t === 'u' ? `[${v.v.map(x => x.v ?? '…').join(', ')}${v.n > v.v.length ? ', …' : ''}]` : v.t === 'd' ? '{…}' : v.v;
+// рядки, які щось виконують: без порожніх, коментарів, else:/try:/finally: і продовжень багаторядкових дужок
+function stCodeLines(lines) {
+  const out = new Set(); let depth = 0;
+  lines.forEach((l, k) => {
+    const t = l.trim(), cont = depth > 0;
+    depth = Math.max(0, depth + (t.replace(/(["'])(?:\\.|(?!\1).)*\1/g, '').replace(/#.*/, '').match(/[([{]/g) || []).length - (t.replace(/(["'])(?:\\.|(?!\1).)*\1/g, '').replace(/#.*/, '').match(/[)\]}]/g) || []).length);
+    if (!t || t[0] === '#' || cont || /^(else|try|finally)\s*:/.test(t) || /^("{3}|'{3})/.test(t)) return;
+    out.add(k + 1);
+  });
+  return out;
+}
+// рядок → назва функції, всередині якої він стоїть (або '')
+function stFnOf(lines, ln) {
+  let ind = stInd(lines[ln - 1] || '');
+  for (let k = ln - 2; k >= 0; k--) { const l = lines[k]; if (!l.trim()) continue; const i = stInd(l); if (i < ind) { const m = /^\s*def\s+(\w+)/.exec(l); if (m) return m[1]; ind = i; } }
+  return '';
+}
+// жодного разу не виконані рядки → { рядок: причина }. Лише коли програма дійшла до кінця: при помилці чи очікуванні вводу їх не знаємо
+function stDeadCalc() {
+  const ran = new Set(st.steps.map(x => x.l)), dead = {};
+  stCodeLines(st.lines).forEach(ln => { if (ran.has(ln)) return; const f = stFnOf(st.lines, ln); dead[ln] = f ? `функцію ${f}() жодного разу не викликали` : 'програма сюди не зайшла — умова була хибна'; });
+  return dead;
+}
+// змінні, яким дали значення, але ніде не читають
+function stUnused() {
+  const code = st.lines.map(l => l.replace(/(["'])(?:\\.|(?!\1).)*\1/g, '""').replace(/#.*/, '')).join('\n'), names = new Set();
+  code.replace(/^\s*(\w+)\s*=(?!=)/gm, (m, n) => names.add(n)).replace(/^\s*for\s+(\w+)\s+in\b/gm, (m, n) => names.add(n));
+  return new Set([...names].filter(n => n !== '_' && (code.match(new RegExp(`\\b${n}\\b`, 'g')) || []).length === 1));
+}
+const ST_LM = { append: 'додаємо елемент у кінець списку', pop: 'забираємо елемент зі списку', remove: 'видаляємо значення зі списку', insert: 'вставляємо елемент у список на вказане місце',
+  sort: 'сортуємо список', reverse: 'перевертаємо список', clear: 'очищаємо', extend: 'додаємо в список кілька елементів' };
+// що робить рядок (без запуску) — підказка при наведенні
+function stDesc(L, known = {}) {
+  const t = L.trim(); let m;
+  if (!t || t[0] === '#') return t ? '💬 Коментар — пояснення для людей, програма його пропускає' : '';
+  if ((m = /^(\w+)\s*=\s*int\(\s*input\(/.exec(t))) return `⌨️ Питаємо користувача, перетворюємо відповідь на ціле число (int) і кладемо в змінну ${m[1]}`;
+  if ((m = /^(\w+)\s*=\s*float\(\s*input\(/.exec(t))) return `⌨️ Питаємо користувача, перетворюємо відповідь на дробове число (float) і кладемо в змінну ${m[1]}`;
+  if ((m = /^(\w+)\s*=\s*input\(/.exec(t))) return `⌨️ Питаємо користувача й кладемо відповідь у змінну ${m[1]}. input() завжди дає текст — для чисел потрібен int()`;
+  if ((m = /^(\w+)\s*(\+|-|\*|\/\/|\/|%)=\s*(.+)$/.exec(t))) return `${{ '+': '➕ Збільшуємо', '-': '➖ Зменшуємо', '*': '✖️ Множимо', '/': '➗ Ділимо', '//': '➗ Ділимо без остачі', '%': '➗ Беремо остачу від ділення' }[m[2]]} змінну ${m[1]} ${{ '+': 'на', '-': 'на', '*': 'на', '/': 'на', '//': 'на', '%': 'на' }[m[2]]} ${m[3]}`;
+  if ((m = /^(\w+)\s*=(?!=)\s*(.+)$/.exec(t))) return known[m[1]] ? `✏️ Змінюємо значення змінної ${m[1]}: обчислюємо праву частину й кладемо результат` : /^\[/.test(m[2]) ? `📋 Створюємо список ${m[1]}` : /^\{/.test(m[2]) ? `📖 Створюємо словник ${m[1]}` : `📦 Створюємо змінну ${m[1]} і кладемо в неї значення`;
+  if (/^print\(/.test(t)) return '🖥 Виводимо на екран те, що в дужках';
+  if ((m = /^if\s+(.+):/.exec(t))) return `❓ Перевіряємо умову ${m[1]}. Якщо вона правдива — виконуються рядки з відступом нижче, інакше програма їх пропускає`;
+  if ((m = /^elif\s+(.+):/.exec(t))) return `❓ Попередня умова не спрацювала, тож перевіряємо ще одну: ${m[1]}`;
+  if (/^else\s*:/.test(t)) return '↪️ Інакше: ці рядки виконуються, коли жодна умова вище не справдилась';
+  if ((m = /^for\s+(.+?)\s+in\s+(.+):/.exec(t))) return `🔁 Цикл for: змінна ${m[1]} по черзі бере кожне значення з ${m[2]}, і щоразу виконуються рядки з відступом`;
+  if ((m = /^while\s+(.+):/.exec(t))) return `🔁 Цикл while: повторюємо рядки з відступом, поки умова ${m[1]} правдива`;
+  if ((m = /^def\s+(\w+)\s*\((.*)\)\s*:/.exec(t))) return `🧩 Створюємо функцію ${m[1]}${m[2].trim() ? ` з параметрами ${m[2]}` : ''}. Тут її код лише запам'ятовується — виконається, коли її викличуть: ${m[1]}(…)`;
+  if ((m = /^return\b\s*(.*)$/.exec(t))) return `↩️ Функція повертає ${m[1] ? `результат (${m[1]})` : 'керування'} туди, звідки її викликали`;
+  if (/^(import|from)\b/.test(t)) return '📚 Підключаємо бібліотеку, щоб користуватися її готовими функціями';
+  if (/^break\b/.test(t)) return '⛔ break — негайно виходимо з циклу';
+  if (/^continue\b/.test(t)) return '⏭ continue — пропускаємо решту рядків і йдемо на наступне коло циклу';
+  if (/^pass\b/.test(t)) return '⏸ pass — порожня дія, нічого не робить';
+  if ((m = /^(\w+)\.(\w+)\(/.exec(t)) && ST_LM[m[2]]) return `📋 ${ST_LM[m[2]][0].toUpperCase() + ST_LM[m[2]].slice(1)} ${m[1]}`;
+  if ((m = /^(\w+)\s*\(/.exec(t))) return `📞 Викликаємо функцію ${m[1]}`;
+  return '▶ Виконуємо цей рядок';
+}
+console.assert(stDesc('x = int(input("?"))').includes('int') && stDesc('  total += 5').startsWith('➕') && stDesc('if a > 1:').startsWith('❓') && stDesc('nums.append(3)').includes('Додаємо') && stDesc('# x').startsWith('💬'), 'stDesc');
+// що сталося саме на цьому кроці: правдива умова, нове значення, вивід
+function stOutcome(i) {
+  const s = st.steps[i], nx = st.steps[i + 1], L = (st.lines[s.l - 1] || '').trim();
+  if (!nx) return '';
+  const body = () => { for (let k = s.l; k < st.lines.length; k++) if (st.lines[k].trim() && !st.lines[k].trim().startsWith('#')) return stInd(st.lines[k]) > stInd(st.lines[s.l - 1]) ? k + 1 : 0; return 0; };
+  const into = nx.l === body() || (nx.f !== s.f && !nx.end && /^(if|elif|while)\b/.test(L) === false);
+  let m;
+  if (/^(if|elif|while)\b/.test(L)) return nx.l === body() ? '✅ Зараз умова правдива — заходимо в блок' : `❌ Зараз умова хибна — ${/^while/.test(L) ? 'цикл закінчується' : 'блок пропускаємо'}`;
+  if ((m = /^for\s+(\w+)/.exec(L))) return nx.l === body() ? `👉 Зараз ${m[1]} = ${stShort(nx.v[m[1]])}` : '🏁 Значення закінчились — цикл завершується';
+  const out = nx.o.startsWith(s.o) ? nx.o.slice(s.o.length).trim() : '';
+  const parts = [];
+  if ((m = /^(\w+)\s*(?:[+\-*/%]|\/\/)?=(?!=)/.exec(L)) && nx.v[m[1]] && nx.f === s.f) parts.push(`📌 Тепер ${m[1]} = ${stShort(nx.v[m[1]])}`);
+  if (out && !/input\(/.test(L)) parts.push(`🖥 На екрані: «${out.length > 80 ? out.slice(0, 80) + '…' : out}»`);
+  if (!parts.length && into) return '';
+  return parts.join(' · ');
+}
 function stDraw() {
   const dlg = $('#stDlg');
   if (!dlg || !st) return;
@@ -68,7 +145,9 @@ function stDraw() {
   dlg.querySelector('.st-cnt').textContent = n ? `Крок ${st.i + 1} з ${n}` : '';
   const seen = new Set(), loops = {};
   st.steps.slice(0, st.i + 1).forEach(x => { seen.add(x.l); if (/^\s*(for|while)\b/.test(st.lines[x.l - 1] || '')) loops[x.l] = (loops[x.l] || 0) + 1; });
-  dlg.querySelector('.st-code').innerHTML = st.lines.map((l, k) => `<div class="st-ln${s && s.l === k + 1 ? ' cur' : seen.has(k + 1) ? ' seen' : ''}"><i>${k + 1}</i><code>${esc(l) || ' '}</code>${loops[k + 1] ? `<em title="Скільки разів цикл перевіряв умову">🔁 ${loops[k + 1]}</em>` : ''}</div>`).join('');
+  const dead = st.dead || {}, known = {};
+  dlg.querySelector('.st-code').innerHTML = st.lines.map((l, k) => { const d = stDesc(l, known), mm = /^\s*(\w+)\s*=(?!=)/.exec(l); if (mm) known[mm[1]] = 1;
+    return `<div class="st-ln${s && s.l === k + 1 ? ' cur' : seen.has(k + 1) ? ' seen' : ''}${dead[k + 1] ? ' dead' : ''}" title="${esc(dead[k + 1] ? `⚪ Не виконувався: ${dead[k + 1]}` : d)}"><i>${k + 1}</i><code>${esc(l) || ' '}</code>${dead[k + 1] ? '<em class="st-dd">не виконувався</em>' : ''}${loops[k + 1] ? `<em title="Скільки разів цикл перевіряв умову">🔁 ${loops[k + 1]}</em>` : ''}</div>`; }).join('');
   dlg.querySelector('.st-ln.cur')?.scrollIntoView({ block: 'nearest' });
   let msg;
   if (st.load) msg = st.msg || '⏳ Готую покрокове виконання…';
@@ -77,6 +156,16 @@ function stDraw() {
     : st.err ? `❌ ${st.err}` : '✅ Програма завершилась. Нижче — змінні в кінці';
   else msg = `▶ Зараз виконається рядок ${s.l}${s.f !== '<module>' ? ` — у функції ${s.f}()` : ''}`;
   dlg.querySelector('.st-msg').textContent = msg;
+  // 💡 що робить рядок і що сталося; у кінці — підсумок: невиконані рядки й непотрібні змінні
+  let why = '';
+  if (s && !s.end) { const o = stOutcome(st.i); why = `<b>💡 ${esc(stDesc(st.lines[s.l - 1] || '', s.v))}</b>${o ? `<span>${esc(o)}</span>` : ''}`; }
+  else if (s?.end && !st.err) {
+    const dl = Object.keys(dead).map(Number), rng = dl.reduce((a, x) => { const r = a[a.length - 1]; if (r && x === r[1] + 1) r[1] = x; else a.push([x, x]); return a; }, []).map(([a, b]) => a === b ? a : `${a}–${b}`);
+    const un = [...st.unused];
+    why = (dl.length ? `<b>⚪ ${dl.length > 1 ? `Рядки ${rng.join(', ')} жодного разу не виконались` : `Рядок ${rng[0]} жодного разу не виконався`}</b><span>Вони бліді в коді — торкнись рядка, щоб побачити чому. Це гілки, куди програма не зайшла, або функції, які ніхто не викликав. Спробуй інші відповіді — і програма піде іншим шляхом</span>` : '<b>🎯 Кожен рядок програми виконався хоча б раз</b>')
+      + (un.length ? `<span>⚠️ ${un.length > 1 ? 'Змінні' : 'Змінна'} ${un.join(', ')} ${un.length > 1 ? 'отримують' : 'отримує'} значення, але ніде не ${un.length > 1 ? 'використовуються' : 'використовується'} — ${un.length > 1 ? 'їх' : 'її'} можна прибрати</span>` : '');
+  }
+  const wb = dlg.querySelector('.st-why'); wb.innerHTML = why; wb.hidden = !why;
   dlg.querySelector('.st-msg').className = 'st-msg' + (s?.end && st.err && st.err !== 'input' ? ' bad' : '');
   // input(): поле відповіді прямо тут — відповідь додається, програма перезапускається й крокує далі з того ж місця
   const ask = dlg.querySelector('.st-ask'), asking = !!s?.end && st.err === 'input';
@@ -87,7 +176,7 @@ function stDraw() {
   dlg.querySelector('.st-vars').innerHTML = `<h4>${s && s.f !== '<module>' ? `📦 Змінні функції ${esc(s.f)}()` : '📦 Змінні'}</h4>` + (vars.length ? vars.map(([k, v]) => {
     const pv = same ? prev.v[k] : undefined, chg = same && JSON.stringify(pv) !== JSON.stringify(v), nw = same && pv === undefined;
     const p = {}; if (v.t === 'l' || v.t === 'u') Object.entries(ptr).forEach(([pk, i]) => { if (i >= 0 && i < v.v.length) p[i] = p[i] ? p[i] + ', ' + pk : pk; });
-    return `<div class="st-var${chg ? ' chg' : ''}"><span class="st-k">${esc(k)}${nw ? ' <small>нова</small>' : chg ? ' <small>змінилась</small>' : ''}</span>${stVal(v, pv, p)}</div>`;
+    return `<div class="st-var${chg ? ' chg' : ''}"><span class="st-k">${esc(k)}${nw ? ' <small>нова</small>' : chg ? ' <small>змінилась</small>' : ''}${st.unused?.has(k) ? ' <small class="un" title="Значення є, але програма його ніде не використовує">не використовується</small>' : ''}</span>${stVal(v, pv, p)}</div>`;
   }).join('') : '<p class="st-none">Поки що змінних немає</p>');
   dlg.querySelector('.st-out pre').textContent = s?.o || '';
   const r = dlg.querySelector('[data-st="seek"]');
@@ -110,13 +199,16 @@ function stDialog() {
   dlg.id = 'stDlg'; dlg.className = 'st-dlg';
   dlg.innerHTML = `<div class="st-hd"><h3>🔍 Крок за кроком</h3><span class="st-cnt"></span><button type="button" class="x" data-st="close" aria-label="Закрити">✕</button></div>
     <p class="st-msg" aria-live="polite"></p>
+    <p class="st-why" hidden></p>
     <form class="st-ask" hidden><span></span><input aria-label="Відповідь програмі" placeholder="Введи відповідь і натисни Enter" autocomplete="off" spellcheck="false"><button type="submit">↵ Відповісти</button></form>
     <div class="st-grid"><div class="st-code"></div><div class="st-side"><div class="st-vars"></div><div class="st-out"><h4>🖥 Вивід</h4><pre></pre></div></div></div>
     <div class="st-ctl"><button type="button" data-st="first" title="На початок">⏮</button><button type="button" data-st="prev">◀ Назад</button><button type="button" data-st="play">▶ Авто</button><button type="button" data-st="next">Далі ▶</button><button type="button" data-st="last" title="В кінець">⏭</button>
       <input type="range" data-st="seek" min="0" max="0" value="0" aria-label="Перейти до кроку"></div>
-    <p class="st-tip">Жовтий рядок — той, що виконається наступним. 🔁 — скільки разів спрацював цикл. Списки показано клітинками з номерами, а змінні i, j, idx — стрілками під ними.</p>`;
+    <p class="st-tip">Жовтий рядок — той, що виконається наступним. Наведи на будь-який рядок або торкнись його — побачиш, що він робить. Бліді рядки не виконались жодного разу. 🔁 — скільки разів спрацював цикл. Списки показано клітинками з номерами, а змінні i, j, idx — стрілками під ними.</p>`;
   document.body.append(dlg);
   dlg.addEventListener('click', e => {
+    const ln = e.target.closest('.st-ln');
+    if (ln?.title) return toast(ln.title); // на телефоні немає наведення — пояснення рядка за дотиком
     const b = e.target.closest('button[data-st]');
     if (!b || !st) return;
     const a = b.dataset.st;
@@ -150,7 +242,7 @@ function stepOpen(w, ans = [], from = 0) {
   runW.onmessage = ({ data: m }) => {
     if (st !== me0) return;
     if (m.t === 'load') { st.msg = '⏳ Завантажую Python (лише перший раз, ~10 МБ)…'; stDraw(); }
-    else if (m.t === 'trace') { clearTimeout(st.kill); try { const r = JSON.parse(m.d); st.steps = r.steps; st.err = r.err; } catch { st.err = 'не вдалося прочитати кроки'; } st.load = false; st.i = Math.min(from, Math.max(0, st.steps.length - 1)); stDraw(); }
+    else if (m.t === 'trace') { clearTimeout(st.kill); try { const r = JSON.parse(m.d); st.steps = r.steps; st.err = r.err; } catch { st.err = 'не вдалося прочитати кроки'; } st.load = false; st.dead = st.err || !st.steps.length ? {} : stDeadCalc(); st.unused = stUnused(); st.i = Math.min(from, Math.max(0, st.steps.length - 1)); stDraw(); }
     else if (m.t === 'exc') fail(`${m.name}: ${m.msg}`);
     else if (m.t === 'err') fail(String(m.s).trim());
   };
