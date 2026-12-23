@@ -4076,3 +4076,63 @@ button.sb-st { cursor: pointer; } button.sb-st:hover { box-shadow: inset 0 0 0 1
 .tq-bulb.on span { filter: none; }
 .tq-bulbs.win .tq-bulb.on { animation: tqBoom .45s; }
 @media (max-width: 420px) { .tq-bulbs { gap: 6px; } .tq-bulb { width: 48px; } .tq-bulb span { font-size: 24px; } .tq-bulb b { font-size: 14px; } }
+
+/* 🧪 lab.js — задачі з автоперевіркою, машина часу, поділитися, картинка коду */
+.lx-bar { display: flex; gap: 6px; flex-wrap: wrap; padding: 7px 10px; background: #11152A; border-bottom: 1px solid #262C42; }
+.lx-bar button { border: 0; border-radius: 9px; padding: 5px 11px; font: 600 12.5px Onest, system-ui, sans-serif; color: #DDE3FF; background: #232842; cursor: pointer; }
+.lx-bar button:hover { background: #2F3658; }
+.lx-bar [data-lx="task"] { background: linear-gradient(135deg, #FFB547, #FF6E9C); color: #1A1026; }
+.lx-dlg { width: min(1060px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 18px; display: flex; flex-direction: column; }
+.lx-dlg:not([open]) { display: none; }
+.lx-hd { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; padding-right: 40px; }
+.lx-hd h3 { margin: 0; padding: 0; }
+.lx-hd .x { top: 12px; right: 12px; }
+.lx-prog { position: relative; font-size: 13px; color: var(--mute); padding-bottom: 6px; min-width: 120px; }
+.lx-prog i { position: absolute; left: 0; bottom: 0; height: 4px; border-radius: 4px; background: linear-gradient(90deg, #28C840, #82E0AA); }
+.lx-grid { display: grid; grid-template-columns: 230px 1fr; gap: 16px; min-height: 0; flex: 1; }
+.lx-list { display: flex; flex-direction: column; gap: 4px; overflow: auto; max-height: calc(100vh - 120px); padding-right: 4px; }
+.lx-list button { display: grid; grid-template-columns: 28px 1fr; align-items: center; gap: 0 8px; text-align: left; border: 0; border-radius: 10px; padding: 7px 9px; background: transparent; color: var(--ink); cursor: pointer; font: 500 13.5px Onest, system-ui, sans-serif; }
+.lx-list button i { grid-row: span 2; font-style: normal; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; background: var(--bg); color: var(--mute); }
+.lx-list button small { color: #E0A400; font-size: 10px; letter-spacing: 1px; }
+.lx-list button:hover { background: var(--bg); }
+.lx-list button.on { background: #6C5CE7; color: #fff; }
+.lx-list button.on i { background: rgba(255, 255, 255, .2); color: #fff; }
+.lx-list button.on small { color: #FFE58A; }
+.lx-list button.ok i { background: #DFF7E6; }
+.lx-main { overflow: auto; max-height: calc(100vh - 120px); min-width: 0; }
+.lx-task h4 { margin: 0 0 6px; font-size: 18px; } .lx-task h4 small { color: #E0A400; font-size: 12px; }
+.lx-task p { margin: 0 0 10px; line-height: 1.5; }
+.lx-task code { background: var(--bg); padding: 1px 6px; border-radius: 6px; }
+.lx-done { font-style: normal; font-size: 13px; color: #1E9E50; font-weight: 600; }
+.lx-ex { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.lx-ex > div, .lx-diff { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: start; background: var(--bg); border-radius: 12px; padding: 10px 12px; font-size: 12px; color: var(--mute); }
+.lx-ex > div { flex: 1 1 200px; }
+.lx-ex pre, .lx-diff pre { margin: 0; font: 13px/1.4 Consolas, ui-monospace, monospace; color: var(--ink); white-space: pre-wrap; word-break: break-word; max-height: 160px; overflow: auto; }
+.lx-ed { margin: 10px 0; }
+.lx-ed .nb-code-b pre { min-height: 220px; }
+.lx-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.lx-hint { margin: 0; padding: 8px 12px; border-radius: 10px; background: #FFF6DB; color: #6B5300; font-size: 14px; }
+.lx-res { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.lx-res li { padding: 9px 12px; border-radius: 10px; background: var(--bg); font-weight: 600; font-size: 14px; }
+.lx-res li.ok { background: #E3F8EA; color: #14753A; }
+.lx-res li.bad { background: #FDE8EC; color: #A3213A; }
+.lx-res li.win { background: linear-gradient(135deg, #FFE58A, #FFB5CF); color: #3A2200; }
+.lx-res li.win.muted { background: var(--bg); color: var(--mute); }
+.lx-diff { margin-top: 8px; font-weight: 400; }
+.lx-hist .lx-chg { background: rgba(255, 203, 107, .16); box-shadow: inset 3px 0 #FFCB6B; }
+.lx-hist .nb-code-b pre { max-height: 52vh; overflow: auto; }
+.lx-empty { padding: 30px 10px; text-align: center; color: var(--mute); grid-column: 1 / -1; line-height: 1.6; }
+.lx-view { width: min(820px, calc(100vw - 24px)); }
+.lx-view .lx-ed { overflow: auto; }
+@media (max-width: 640px) {
+  .lx-dlg { padding: 12px; max-height: calc(100vh - 12px); width: calc(100vw - 12px); }
+  .lx-hd { flex-wrap: wrap; gap: 4px 10px; position: sticky; top: -12px; z-index: 2; margin: -12px -12px 10px; padding: 12px 52px 8px 12px; background: var(--surf); }
+  .lx-grid { grid-template-columns: 1fr; }
+  .lx-list { flex-direction: row; max-height: none; overflow-x: auto; padding-bottom: 4px; }
+  .lx-list button { flex: 0 0 auto; grid-template-columns: 24px auto; max-width: 170px; }
+  .lx-list button i { width: 24px; height: 24px; }
+  .lx-main { max-height: none; }
+  .lx-dlg { overflow: auto; } .lx-grid { flex: none; }
+  .lx-bar span { display: none; }
+  .lx-bar button { padding: 6px 12px; font-size: 15px; }
+}

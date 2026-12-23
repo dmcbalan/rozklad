@@ -3764,31 +3764,35 @@ const C_PRE = seed => ['#define _GNU_SOURCE', '#include <stdio.h>', '#include <s
   'static ssize_t askrd_(void *c, char *b, size_t n) { (void)c; (void)n; char x; if (read(0, &x, 1) != 1) { fflush(stdout); fputs("@@ASK@@", stdout); fflush(stdout); _Exit(0); } fputc(x, stdout); b[0] = x; return 1; }',
   '__attribute__((constructor)) static void askinit_(void) { cookie_io_functions_t f = { askrd_, 0, 0, 0 }; stdin = fopencookie(0, "r", f); setvbuf(stdin, 0, _IONBF, 0); }',
   'static time_t seedtime_(time_t *t) { time_t v = ' + (seed >>> 0) + '; if (t) *t = v; return v; }', '#define time seedtime_', ''].join('\n');
-async function cppRun({ code, input, answers, seed }, emit, lang = 'cpp') {
-  const isC = lang === 'c', NAME = isC ? 'C' : 'C++';
-  const L = String(input || '').split('\n'); if (L[L.length - 1] === '') L.pop();
-  const all = [...L, ...(answers || [])];
-  const PRE = ['#include <iostream>', '#include <cstdio>', '#include <cstdlib>', '#include <ctime>',
-    'struct AskBuf_ : std::streambuf { char c_; int_type underflow() override { int x = std::getchar(); if (x == EOF) { std::cout.flush(); std::fputs("@@ASK@@", stdout); std::fflush(stdout); std::_Exit(0); } std::fputc(x, stdout); c_ = (char)x; setg(&c_, &c_, &c_ + 1); return traits_type::to_int_type(c_); } };',
-    'static AskBuf_ askbuf_; static struct AskInit_ { AskInit_() { std::cin.rdbuf(&askbuf_); } } askinit_;',
-    'namespace std { inline time_t seedtime_(time_t*) { return ' + (seed >>> 0) + '; } } using std::seedtime_;', '#define time seedtime_', ''].join('\n');
-  const pre = isC ? C_PRE(seed) : PRE, OFF = pre.split('\n').length - 1, source = pre + code, stdin = all.length ? all.join('\n') + '\n' : '';
-  emit({ t: 'ready', slow: true });
+const CPP_PRE = seed => ['#include <iostream>', '#include <cstdio>', '#include <cstdlib>', '#include <ctime>',
+  'struct AskBuf_ : std::streambuf { char c_; int_type underflow() override { int x = std::getchar(); if (x == EOF) { std::cout.flush(); std::fputs("@@ASK@@", stdout); std::fflush(stdout); std::_Exit(0); } std::fputc(x, stdout); c_ = (char)x; setg(&c_, &c_, &c_ + 1); return traits_type::to_int_type(c_); } };',
+  'static AskBuf_ askbuf_; static struct AskInit_ { AskInit_() { std::cin.rdbuf(&askbuf_); } } askinit_;',
+  'namespace std { inline time_t seedtime_(time_t*) { return ' + (seed >>> 0) + '; } } using std::seedtime_;', '#define time seedtime_', ''].join('\n');
+// компіляція й запуск: { build } — помилка компіляції, інакше { out, errOut, code, timedOut }; null — немає звʼязку (learn.js теж користується)
+async function cppExec(source, stdin, isC) {
   const txt = a => (a || []).map(x => x.text).join('\n');
-  let r;
   try {
     const res = await fetch(`https://godbolt.org/api/compiler/${isC ? 'cg132' : 'g132'}/compile`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ source, options: { userArguments: `-std=${isC ? 'c11' : 'c++17'} -O0 -w -fdiagnostics-color=never`, executeParameters: { stdin }, compilerOptions: { executorRequest: true }, filters: { execute: true } } }) });
     if (!res.ok) throw new Error(res.status);
     const j = await res.json();
-    r = j.buildResult && j.buildResult.code !== 0 ? { build: txt(j.buildResult.stderr) } : { out: txt(j.stdout), errOut: txt(j.stderr), code: j.code, timedOut: j.timedOut };
+    return j.buildResult && j.buildResult.code !== 0 ? { build: txt(j.buildResult.stderr) } : { out: txt(j.stdout), errOut: txt(j.stderr), code: j.code, timedOut: j.timedOut };
   } catch {
     try {
       const j = await (await fetch('https://wandbox.org/api/compile.json', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: source, compiler: isC ? 'gcc-13.2.0-c' : 'gcc-13.2.0', 'compiler-option-raw': `-std=${isC ? 'c11' : 'c++17'}\n-O0\n-w`, stdin }) })).json();
-      r = j.status !== '0' && j.compiler_error && !j.program_output ? { build: j.compiler_error.replace(/prog\.cc:/g, '<source>:') } : { out: j.program_output || '', errOut: (j.program_error || '') + (j.signal ? ' ' + j.signal : ''), code: +j.status || 0 };
-    } catch { emit({ t: 'err', s: `Не вдалося зв’язатися з компілятором ${NAME} — перевір інтернет і спробуй ще раз\n` }); return emit({ t: 'done', bad: true }); }
+      return j.status !== '0' && j.compiler_error && !j.program_output ? { build: j.compiler_error.replace(/prog\.cc:/g, '<source>:') } : { out: j.program_output || '', errOut: (j.program_error || '') + (j.signal ? ' ' + j.signal : ''), code: +j.status || 0 };
+    } catch { return null; }
   }
+}
+async function cppRun({ code, input, answers, seed }, emit, lang = 'cpp') {
+  const isC = lang === 'c', NAME = isC ? 'C' : 'C++';
+  const L = String(input || '').split('\n'); if (L[L.length - 1] === '') L.pop();
+  const all = [...L, ...(answers || [])];
+  const pre = isC ? C_PRE(seed) : CPP_PRE(seed), OFF = pre.split('\n').length - 1, source = pre + code, stdin = all.length ? all.join('\n') + '\n' : '';
+  emit({ t: 'ready', slow: true });
+  const r = await cppExec(source, stdin, isC);
+  if (!r) { emit({ t: 'err', s: `Не вдалося зв’язатися з компілятором ${NAME} — перевір інтернет і спробуй ще раз\n` }); return emit({ t: 'done', bad: true }); }
   if (r.build != null) {
     const E = r.build.split('\n'), em = E.map(x => x.match(/:(\d+):\d+: (?:fatal )?error: (.*)$/)).find(Boolean);
     emit({ t: 'exc', lang, name: 'Помилка компіляції', msg: em ? em[2] : (E.find(x => x.trim()) || 'не вдалося скомпілювати'), line: em ? Math.max(0, em[1] - OFF) : 0,
@@ -4128,7 +4132,7 @@ const nbCodeSync = w => {
   const code = w.querySelector('.nb-code-b textarea').value;
   w.querySelector('.nb-code-b pre').innerHTML = nbLines(nbHi(code, w.dataset.lang));
   w.querySelector('.nb-run').hidden = !RUNNABLE[w.dataset.lang];
-  const sb = w.querySelector('.nb-step'); if (sb) sb.hidden = w.dataset.lang !== 'py' || typeof stepOpen !== 'function';
+  const sb = w.querySelector('.nb-step'); if (sb) sb.hidden = !['py', 'c', 'cpp'].includes(w.dataset.lang) || typeof stepOpen !== 'function' || (w.dataset.lang !== 'py' && typeof ctInstrument !== 'function');
   w.querySelector('.nb-io').hidden = !RUNNABLE[w.dataset.lang] || !/\b(input|prompt)\s*\(/.test(code);
 };
 const nbMount = () => $('#nbText').querySelectorAll('pre[data-lang]').forEach(p => p.replaceWith(nbCodeEl(p.dataset.lang, p.textContent)));
@@ -4780,6 +4784,7 @@ function appShow(id) {
       if (id === 'web') webMount(el); }
     else { el = document.createElement('div'); if (id === 'pix') pixMount(el); else { el.innerHTML = id === 'pal' ? palHtml() : linksHtml(); if (id === 'pal') palDraw(el); } }
     el.dataset.app = id; body.append(el);
+    if (code && typeof lxBar === 'function') lxBar(el, id); // lab.js: задачі, історія, поділитися, картинка
     if (id === 'pix') pixDraw(el); // тепер полотно вже на екрані — товщина сітки рахується від справжнього розміру
   }
   edApply();
@@ -4804,6 +4809,7 @@ function appSave(w) {
   clearTimeout(w._t);
   w._t = setTimeout(() => {
     const code = w.querySelector('.nb-code-b textarea').value.slice(0, 100000), ver = w._ver;
+    if (typeof lxSnap === 'function') lxSnap(id, code); // 🕰 машина часу (lab.js)
     F.setDoc(F.doc(db, 'public', token, 'apps', id), { code, updated: F.serverTimestamp() })
       .then(() => { if (w._ver === ver) w._dirty = false; if (appOpen === id && w._ver === ver) $('#appSt').textContent = '✓ збережено'; }, e => { $('#appSt').textContent = ''; toast(errText(e)); });
   }, 900);
@@ -6748,7 +6754,7 @@ try { token ? localStorage.setItem('rozklad-token', token) : token = (standalone
 if (parentId) token = null; // у кабінеті батьків не підписуємось на кабінет дитини (і не ставимо їй «в мережі»)
 try { meSeen = +localStorage.getItem('rozklad-chat-' + token) || 0; } catch {}
 
-{ const h = decodeURIComponent(location.hash.slice(1)); setView(VIEWS.includes(h) ? h : token ? 'profile' : 'schedule'); } // учень за посиланням — одразу в кабінет
+{ const h = decodeURIComponent(location.hash.slice(1)); if (h.startsWith('code=')) window.lxHash0 = location.hash; setView(VIEWS.includes(h) ? h : token ? 'profile' : 'schedule'); } // учень за посиланням — одразу в кабінет
 
 if (!configured) {
   lessons = { ...SEED };
