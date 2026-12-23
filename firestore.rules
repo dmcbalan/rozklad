@@ -317,7 +317,7 @@ service cloud.firestore {
         allow read: if true;
         allow write: if id.matches('[a-z]{1,12}') && exists(/databases/$(db)/documents/public/$(token))
           && request.resource.data.keys().hasOnly(['code', 'updated'])
-          && request.resource.data.code is string && request.resource.data.code.size() <= 100000
+          && request.resource.data.code is string && request.resource.data.code.size() <= (id == 'pix' ? 900000 : 100000)
           && request.resource.data.updated == request.time;
         allow delete: if isTeacher();
       }

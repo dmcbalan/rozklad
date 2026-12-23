@@ -169,6 +169,8 @@ const monday = (() => { const d = new Date(); const k = (d.getUTCDay() + 6) % 7;
   console.log('Нові тренажери:');
   await res('приз тренажера «bin»', true, setDoc(doc(db, 'public', T4, 'train', today + '-bin'), { xp: 7, score: 9, created: serverTimestamp() }));
   await res('приз за задачу з коду «code»', true, setDoc(doc(db, 'public', T4, 'train', today + '-code'), { xp: 10, score: 3, created: serverTimestamp() }));
+  await res('великий піксель-арт (500 КБ) у apps/pix', true, setDoc(doc(db, 'public', T4, 'apps', 'pix'), { code: 'x'.repeat(500000), updated: serverTimestamp() }));
+  await res('500 КБ коду в apps/py — заборонено', false, setDoc(doc(db, 'public', T4, 'apps', 'py'), { code: 'x'.repeat(500000), updated: serverTimestamp() }));
   await res('приз невідомого тренажера', false, setDoc(doc(db, 'public', T4, 'train', today + '-hack'), { xp: 7, score: 9, created: serverTimestamp() }));
   const claimK = (id, k) => { const b = writeBatch(db); b.set(doc(db, 'public', T4, 'claims', id), { n: 5, created: serverTimestamp(), k });
     b.set(doc(db, 'public', T4, 'wallet', 'me'), { earned: 5, spent: 0, bought: [], last: id }); return b.commit(); };
