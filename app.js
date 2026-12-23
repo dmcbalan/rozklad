@@ -94,7 +94,7 @@ const SKINS = [['classic', 'Класика', '✨', 1], ['mint', 'М’ята', 
 const rank = lvl => RANKS[Math.min(RANKS.length - 1, Math.floor((lvl - 1) / 2))];
 // 🎯 Тренажери (вкладка «Тренажери»): кожен раз на день дає 5–10 XP за результатом → public/{код}/train/{дата}-{тренажер} = { xp, score }
 // typ/ і mouse/ — перші версії призів (друк і сніжки), кожен такий приз рахуємо як TR_OLD_XP
-const TR_KINDS = ['typ', 'keys', 'click', 'drag', 'bug', 'mem'], TR_OLD_XP = 10;
+const TR_KINDS = ['typ', 'keys', 'click', 'drag', 'bug', 'mem', 'math', 'clr', 'bot', 'out', 'bin'], TR_OLD_XP = 10;
 let meTrain = {}, meTrainReady = false, trains = {};
 let meTyp = {}, typs = {}, meMs = {}, mss = {};
 const XP = { lesson: 10, hw: 15, medal: 5, review: 50, reviewNext: 15, prac: 30, exam: 60 }; // review — за перший текстовий відгук, reviewNext — за кожен наступний
@@ -1175,7 +1175,7 @@ function renderTyTeaser() {
   if (!b) return;
   const n = TR_KINDS.filter(k => trDone(k)).length, xp = TR_KINDS.reduce((a, k) => a + window.trPrize.xpToday(k), 0), all = n === TR_KINDS.length;
   b.classList.toggle('done', all);
-  b.innerHTML = `<span>🎯</span><span><b>${all ? 'Усі тренажери сьогодні пройдено ✅' : 'Тренажери — кожен до +10 XP щодня'}</b><small>${n ? `Сьогодні: ${n} з ${TR_KINDS.length} · +${xp} XP` : '⌨️ друк · ⌘ клавіші · 🖱 мишка · 🔍 уважність · 🧠 памʼять'}</small></span><i>›</i>`;
+  b.innerHTML = `<span>🎯</span><span><b>${all ? 'Усі тренажери сьогодні пройдено ✅' : 'Тренажери — кожен до +10 XP щодня'}</b><small>${n ? `Сьогодні: ${n} з ${TR_KINDS.length} · +${xp} XP` : '⌨️ друк · 🧮 математика · 🤖 робот · 💻 код · 💡 двійковий · 🧠 памʼять'}</small></span><i>›</i>`;
 }
 function renderEgg() {
   const day = tzParts(BASE_TZ, Date.now()).date, old = $('#eggToday');

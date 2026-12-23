@@ -82,7 +82,8 @@ function kClaim(id, n) {
   if (!kSrv) { kSave({ claimed: { ...s.claimed, [id]: n } }); return kFx(fx); }
   // захищено: документ нагороди + гаманець одним записом; правила перевіряють, що нагорода справжня
   const w = meWallet || {}, bt = F.writeBatch(db);
-  bt.set(F.doc(db, 'public', token, 'claims', id), { n, created: F.serverTimestamp() });
+  const tk = id.startsWith('tr:') ? Object.keys(meTrain).find(x => x.startsWith(id.slice(3) + '-'))?.slice(11) : ''; // який тренажер — правилам досить однієї перевірки
+  bt.set(F.doc(db, 'public', token, 'claims', id), { n, created: F.serverTimestamp(), ...(tk ? { k: tk } : {}) });
   bt.set(F.doc(db, 'public', token, 'wallet', 'me'), { earned: (w.earned || 0) + n, spent: w.spent || 0, bought: w.bought || [], last: id });
   kBusy = true;
   bt.commit().then(() => { meClaims = { ...meClaims, [id]: { n } }; meWallet = { earned: (w.earned || 0) + n, spent: w.spent || 0, bought: w.bought || [], last: id }; kFx(fx); })

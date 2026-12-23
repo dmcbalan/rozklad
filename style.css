@@ -4022,3 +4022,57 @@ button.sb-st { cursor: pointer; } button.sb-st:hover { box-shadow: inset 0 0 0 1
   .sb-bal .sb-pay { margin: 0; }
   .sb-d { min-width: 58px; } .sb-sep { display: none; }
 }
+
+/* ===== Нові тренажери (tq-): математика, кольори, робот, що виведе код, двійковий ===== */
+.tq-card { margin: 12px 0; padding: 22px 16px; border-radius: 22px; text-align: center; background: var(--surf2); box-shadow: inset 0 0 0 1px var(--line); }
+.tq-q { margin: 0; font: 700 clamp(30px, 7vw, 46px)/1.1 Unbounded, sans-serif; font-variant-numeric: tabular-nums; }
+.tq-word { margin: 0; font: 800 clamp(32px, 8vw, 54px)/1.1 Unbounded, sans-serif; letter-spacing: .02em; }
+.tq-opts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.tq-opt { position: relative; min-height: 58px; padding: 10px 14px; border: 0; border-radius: 16px; background: var(--surf); box-shadow: inset 0 0 0 1.5px var(--line); color: var(--ink); font: 700 20px/1.2 Onest, sans-serif; cursor: pointer; transition: transform .1s, box-shadow .15s, background .15s; overflow-wrap: anywhere; white-space: pre-wrap; }
+.tq-opt:hover { box-shadow: inset 0 0 0 1.5px var(--acc); transform: translateY(-2px); }
+.tq-opt:active { transform: scale(.97); }
+.tq-opt kbd { position: absolute; top: 6px; left: 8px; font: 700 10px Onest, sans-serif; color: var(--mute); opacity: .7; }
+.tq-opt.ok { background: rgba(52, 209, 122, .18); box-shadow: inset 0 0 0 2px var(--ok); }
+.tq-opt.no { background: rgba(255, 92, 115, .16); box-shadow: inset 0 0 0 2px var(--bad); }
+@media (hover: none) { .tq-opt kbd { display: none; } }
+.tq-clr .tq-opt { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 16px; }
+.tq-clr .tq-opt i { width: 26px; height: 26px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); }
+.tq-rule { margin: 10px 0 0; padding: 8px 14px; border-radius: 12px; text-align: center; font-weight: 800; transition: background .2s; }
+.tq-rule.ink { background: rgba(111, 134, 255, .16); color: var(--acc); }
+.tq-rule.word { background: rgba(255, 176, 32, .18); color: var(--warn); animation: tqFlip .4s; }
+@keyframes tqFlip { 0% { transform: scale(1.12); } 100% { transform: none; } }
+.tq-msg { min-height: 1.5em; margin: 8px 0 0; text-align: center; font-weight: 700; }
+.tq-code { margin: 12px 0; padding: 16px 18px; border-radius: 18px; background: #0B1022; color: #E6EBFF; font: 600 17px/1.55 ui-monospace, Consolas, monospace; overflow-x: auto; box-shadow: inset 0 0 0 1px #26335A; }
+.tq-code code { white-space: pre; }
+.tq-opts .tq-opt { font-family: ui-monospace, Consolas, monospace; }
+.tq-clr .tq-opt { font-family: Onest, sans-serif; }
+/* робот */
+.tq-bot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 300px); gap: 16px; margin: 12px 0; align-items: start; }
+.tq-grid { --n: 5; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 5px; padding: 10px; border-radius: 20px; background: var(--surf2); box-shadow: inset 0 0 0 1px var(--line); max-width: 440px; width: 100%; margin: 0 auto; }
+.tq-grid i { min-height: 40px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 10px; background: var(--surf); font-style: normal; font-size: clamp(20px, 5vw, 32px); line-height: 1; }
+.tq-grid i.w { background: rgba(196, 100, 74, .25); }
+.tq-grid i.boom { background: rgba(255, 92, 115, .35); animation: tqBoom .4s; }
+@keyframes tqBoom { 50% { transform: scale(1.15); } }
+.tq-side { display: flex; flex-direction: column; gap: 10px; }
+.tq-lim { margin: 0; font-weight: 700; color: var(--mute); } .tq-lim b { color: var(--ink); } .tq-lim b.over { color: var(--bad); }
+.tq-prog { display: flex; flex-wrap: wrap; gap: 6px; min-height: 52px; padding: 8px; border-radius: 14px; background: var(--surf2); box-shadow: inset 0 0 0 1px var(--line); align-content: flex-start; }
+.tq-prog button { display: inline-flex; align-items: center; gap: 2px; padding: 5px 8px; border: 0; border-radius: 10px; background: var(--surf); box-shadow: inset 0 0 0 1px var(--acc); font-size: 18px; cursor: pointer; color: var(--ink); }
+.tq-prog button b { font: 800 13px Onest, sans-serif; color: var(--acc2); }
+.tq-pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tq-pad button { height: 56px; border: 0; border-radius: 14px; background: var(--surf); box-shadow: inset 0 0 0 1.5px var(--line); font-size: 26px; cursor: pointer; transition: transform .1s; }
+.tq-pad button:active { transform: scale(.93); }
+.tq-acts { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+.tq-side .tq-msg { text-align: left; margin: 0; }
+@media (max-width: 640px) { .tq-bot { grid-template-columns: 1fr; } .tq-grid i { min-height: 0; } }
+/* двійковий */
+.tq-bits { margin: 10px 0 0; color: var(--mute); font-weight: 600; }
+.tq-bits b { color: var(--ink); font-size: 18px; } .tq-bits b.over { color: var(--bad); }
+.tq-bits code { font: 700 18px ui-monospace, Consolas, monospace; letter-spacing: .15em; color: var(--acc2); }
+.tq-bulbs { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 6px 0 12px; }
+.tq-bulb { width: 74px; padding: 10px 0 8px; border: 0; border-radius: 18px; background: var(--surf); box-shadow: inset 0 0 0 1.5px var(--line); display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; color: var(--ink); transition: transform .12s, box-shadow .15s, background .15s; }
+.tq-bulb span { font-size: 34px; line-height: 1; filter: grayscale(1) brightness(.6); transition: filter .15s; }
+.tq-bulb b { font: 700 16px Unbounded, sans-serif; } .tq-bulb small { font: 700 12px ui-monospace, Consolas, monospace; color: var(--mute); }
+.tq-bulb.on { background: rgba(255, 210, 63, .16); box-shadow: inset 0 0 0 2px #FFD23F, 0 10px 26px -12px #FFD23F; }
+.tq-bulb.on span { filter: none; }
+.tq-bulbs.win .tq-bulb.on { animation: tqBoom .45s; }
+@media (max-width: 420px) { .tq-bulbs { gap: 6px; } .tq-bulb { width: 48px; } .tq-bulb span { font-size: 24px; } .tq-bulb b { font-size: 14px; } }

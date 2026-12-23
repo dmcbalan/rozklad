@@ -277,7 +277,7 @@ service cloud.firestore {
       match /train/{id} {
         allow read: if true;
         allow create: if exists(/databases/$(db)/documents/public/$(token))
-          && id.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}-(typ|keys|click|drag|bug|mem)')
+          && id.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}-(typ|keys|click|drag|bug|mem|math|clr|bot|out|bin)')
           && request.resource.data.keys().hasOnly(['xp', 'score', 'created'])
           && request.resource.data.xp is int && request.resource.data.xp >= 5 && request.resource.data.xp <= 10
           && request.resource.data.score is int && request.resource.data.score >= 0 && request.resource.data.score <= 5000
@@ -352,13 +352,15 @@ service cloud.firestore {
       function has(col, id) { return exists(/databases/$(db)/documents/public/$(token)/$(col)/$(id)); }
       function trainedOn(d) { return has('typ', d) || has('mouse', d) || has('train', d + '-typ') || has('train', d + '-keys') || has('train', d + '-click')
         || has('train', d + '-drag') || has('train', d + '-bug') || has('train', d + '-mem'); }
+      // k — який тренажер пройдено (нові клієнти): одна перевірка замість восьми, щоб не впертися в ліміт exists() на запит
+      function trainedK(d) { let k = request.resource.data.get('k', ''); return k == '' ? trainedOn(d) : (k is string && k.matches('(typ|keys|click|drag|bug|mem|math|clr|bot|out|bin)') && has('train', d + '-' + k)); }
       function claimOk(id, n) {
         let k = id.split(':');
         return k.size() == 2 && (
           (k[0] == 'q' && n == 5 && dayOk(k[1]))
           || (k[0] == 'adv' && n == 5 && dayOk(k[1]) && k[1][5:7] == '12' && int(k[1][8:10]) <= 24)
           || (k[0] == 'egg' && n == 5 && dayOk(k[1]) && has('eggs', k[1]))
-          || (k[0] == 'tr' && n == 5 && dayOk(k[1]) && trainedOn(k[1]))
+          || (k[0] == 'tr' && n == 5 && dayOk(k[1]) && trainedK(k[1]))
           || (k[0] == 'hw' && n == 15 && weekOk(k[1]))
           || (k[0] == 'les' && n == 10 && weekOk(k[1]))
           || (k[0] == 'rep' && n == 5 && weekOk(k[1]))
@@ -420,7 +422,8 @@ service cloud.firestore {
         allow read: if true;
         allow create: if exists(/databases/$(db)/documents/public/$(token))
           && id.size() <= 30
-          && request.resource.data.keys().hasOnly(['n', 'created'])
+          && request.resource.data.keys().hasOnly(['n', 'created', 'k'])
+          && (!('k' in request.resource.data) || id.matches('tr:.*'))
           && request.resource.data.n is int
           && request.resource.data.created == request.time
           && claimOk(id, request.resource.data.n)

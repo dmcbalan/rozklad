@@ -353,10 +353,219 @@
     },
   };
 
+  // ---------- Спільне для ігор «питання + 4 відповіді»: клавіші 1–4 на компʼютері ----------
+  const quiz = (box, g, onPick) => {
+    const opts = box.querySelector('[data-opts]');
+    opts.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b && e.isTrusted && !g.done) onPick(b); });
+    const key = e => { if (g.done || box.hidden || e.repeat) return; const i = '1234'.indexOf(e.key); const b = opts.children[i]; if (i >= 0 && b) { e.preventDefault(); onPick(b); } };
+    document.addEventListener('keydown', key); g.cleanup.push(() => document.removeEventListener('keydown', key));
+  };
+  const near = (ans, n, f) => { const s = new Set([String(ans)]); let k = 0; while (s.size < n && k++ < 80) s.add(String(f())); return shuffle([...s]); };
+  const optsHtml = vals => vals.map((v, i) => `<button type="button" class="tq-opt" data-v="${esc(v)}"><kbd>${i + 1}</kbd>${esc(v)}</button>`).join('');
+
+  // ---------- 🧮 Швидка математика ----------
+  const mathQ = lvl => {
+    const r = (a, b) => a + rnd(b - a + 1), t = Math.min(lvl, 5);
+    const k = pick([['+', '−'], ['+', '−', '×'], ['+', '−', '×', '÷'], ['×', '÷', '()'], ['×', '÷', '()', '+'], ['()', '×', '÷', '−']][t]);
+    if (k === '+') { const a = r(2, 10 + t * 18), b = r(2, 10 + t * 18); return [`${a} + ${b}`, a + b]; }
+    if (k === '−') { const a = r(5, 15 + t * 18), b = r(1, a); return [`${a} − ${b}`, a - b]; }
+    if (k === '×') { const a = r(2, 5 + t), b = r(2, 9); return [`${a} × ${b}`, a * b]; }
+    if (k === '÷') { const b = r(2, 9), c = r(2, 4 + t); return [`${b * c} ÷ ${b}`, c]; }
+    const a = r(1, 9), b = r(1, 9), c = r(2, 5); return pick([[`(${a} + ${b}) × ${c}`, (a + b) * c], [`${a} + ${b} × ${c}`, a + b * c]]);
+  };
+  console.assert([...Array(300)].every((_, i) => { const [q, a] = mathQ(i % 6); return Number.isInteger(a) && a >= 0 && q; }), 'mathQ');
+  const tMath = {
+    kind: 'math', pcOnly: false, timed: true, unit: 'правильно', tiers: [8, 12, 16, 20, 25, 30],
+    icon: () => '🧮', title: () => 'Швидка математика', sub: 'рахунок · швидкість',
+    desc: () => '<div class="ms-legend"><span>✅ правильно — +1</span><span>❌ помилка — −1</span><span>🔥 серія з 5 — +1 бонус</span></div><p>Рахуй у голові й обирай відповідь. Кожні 4 правильні — приклади складніші: множення, ділення, дужки. На компʼютері можна тиснути 1–4.</p>',
+    start(box) {
+      const T = this, g = shell(box, T, [['s', 'очок', 0], ['c', 'серія', '—']], '<div class="tq-card"><p class="tq-q" data-q></p></div><div class="tq-opts" data-opts></div>');
+      const st = { ok: 0, bad: 0, bonus: 0, combo: 0 }, q = box.querySelector('[data-q]'), opts = box.querySelector('[data-opts]');
+      let ans = 0, lock = false;
+      const score = () => Math.max(0, st.ok + st.bonus - st.bad);
+      const next = () => { if (g.done) return; lock = false; const [t, a] = mathQ(Math.floor(st.ok / 4)); ans = a; q.textContent = t + ' = ?';
+        opts.innerHTML = optsHtml(near(a, 4, () => Math.max(0, a + pick([-10, -2, -1, 1, 2, 10, 3, -3])))); };
+      quiz(box, g, b => {
+        if (lock) return; lock = true; const right = +b.dataset.v === ans;
+        if (right) { st.ok++; st.combo++; if (st.combo % 5 === 0) st.bonus++; b.classList.add('ok'); }
+        else { st.bad++; st.combo = 0; b.classList.add('no'); [...opts.children].find(x => +x.dataset.v === ans)?.classList.add('ok'); shake(opts); }
+        g.set('s', score()); g.set('c', st.combo ? '🔥' + st.combo : '—');
+        g.later(next, right ? 280 : 900);
+      });
+      g.end = full => result(box, T, g, { score: score(), full, stats: [[st.ok, 'правильно'], [st.bad, 'помилок'], [st.bonus, 'бонусів']],
+        tip: st.bad > 3 ? 'Не поспішай: краще на секунду довше, ніж −1.' : 'Калькулятор у голові! 🧠' });
+      g.run(g.end); next();
+    },
+  };
+
+  // ---------- 🎨 Кольори-пастка (тест Струпа): слово одного кольору, а написано іншим ----------
+  const CLR = [['червоний', '#FF4D5E'], ['синій', '#3D7BFF'], ['зелений', '#1FBF6A'], ['жовтий', '#FFC21A']];
+  const tClr = {
+    kind: 'clr', pcOnly: false, timed: true, unit: 'очок', tiers: [12, 18, 24, 30, 36, 44],
+    icon: () => '🎨', title: () => 'Кольори-пастка', sub: 'увага · гнучкість',
+    desc: () => `<div class="ms-legend"><span><b style="color:${CLR[1][1]}">ЗЕЛЕНИЙ</b> → натисни <b>синій</b></span><span>🔄 правило змінюється</span></div><p>Мозок хоче прочитати слово, а треба назвати <b>колір літер</b>! Іноді правило перевертається: тоді обирай те, що <b>написано</b>. Дивись на підказку вгорі. Правильно — +1, помилка — −1.</p>`,
+    start(box) {
+      const T = this, g = shell(box, T, [['s', 'очок', 0], ['b', 'помилок', 0]], `<p class="tq-rule" data-rule></p><div class="tq-card"><p class="tq-word" data-q></p></div>
+        <div class="tq-opts tq-clr" data-opts>${CLR.map(([n, c], i) => `<button type="button" class="tq-opt" data-v="${i}"><kbd>${i + 1}</kbd><i style="background:${c}"></i>${n}</button>`).join('')}</div>`);
+      const st = { ok: 0, bad: 0, n: 0 }, q = box.querySelector('[data-q]'), rule = box.querySelector('[data-rule]'), opts = box.querySelector('[data-opts]');
+      let word = 0, ink = 0, mode = 'ink', lock = false;
+      const next = () => {
+        if (g.done) return; lock = false; st.n++;
+        if (st.n > 6 && st.n % 7 === 0) mode = mode === 'ink' ? 'word' : 'ink';
+        rule.className = 'tq-rule ' + mode; rule.textContent = mode === 'ink' ? '🎨 Обирай КОЛІР літер' : '📖 Обирай те, що НАПИСАНО';
+        word = rnd(4); ink = Math.random() < .8 ? (word + 1 + rnd(3)) % 4 : word;
+        q.textContent = CLR[word][0].toUpperCase(); q.style.color = CLR[ink][1];
+        [...opts.children].forEach(b => b.classList.remove('ok', 'no'));
+      };
+      quiz(box, g, b => {
+        if (lock) return; lock = true; const want = mode === 'ink' ? ink : word, right = +b.dataset.v === want;
+        if (right) { st.ok++; b.classList.add('ok'); } else { st.bad++; b.classList.add('no'); opts.children[want].classList.add('ok'); shake(opts); }
+        g.set('s', Math.max(0, st.ok - st.bad)); g.set('b', st.bad);
+        g.later(next, right ? 220 : 800);
+      });
+      g.end = full => result(box, T, g, { score: Math.max(0, st.ok - st.bad), full, stats: [[st.ok, 'правильно'], [st.bad, 'помилок']],
+        tip: st.bad > 4 ? 'Хитрість: розфокусуй погляд — дивись на колір, а не читай слово.' : 'Мозок не обдуриш! 🎯' });
+      g.run(g.end); next();
+    },
+  };
+
+  // ---------- 🤖 Робот-маршрут: склади програму зі стрілок, повтори = цикл ----------
+  const DIRS = { u: [0, -1, '⬆️'], d: [0, 1, '⬇️'], l: [-1, 0, '⬅️'], r: [1, 0, '➡️'] };
+  const botLevel = lvl => {
+    const N = lvl < 3 ? 5 : 6;
+    for (let tries = 0; tries < 400; tries++) {
+      const wall = new Set(), cells = N * N, nw = Math.min(Math.round(cells * .32), 3 + lvl * 2);
+      while (wall.size < nw) wall.add(rnd(cells));
+      const s = rnd(cells); if (wall.has(s)) continue;
+      const prev = { [s]: -1 }, dist = { [s]: 0 }, Q = [s];
+      while (Q.length) { const c = Q.shift(), x = c % N, y = (c - x) / N;
+        for (const k in DIRS) { const nx = x + DIRS[k][0], ny = y + DIRS[k][1], n = ny * N + nx;
+          if (nx < 0 || ny < 0 || nx >= N || ny >= N || wall.has(n) || n in dist) continue; dist[n] = dist[c] + 1; prev[n] = [c, k]; Q.push(n); } }
+      const far = Object.keys(dist).map(Number).filter(c => dist[c] >= Math.min(3 + lvl, 9));
+      if (!far.length) continue;
+      const t = pick(far), path = []; for (let c = t; prev[c] !== -1; c = prev[c][0]) path.unshift(prev[c][1]);
+      const blocks = path.reduce((a, k) => (a.length && a[a.length - 1][0] === k && a[a.length - 1][1] < 4 ? a[a.length - 1][1]++ : a.push([k, 1]), a), []).length;
+      return { N, wall, s, t, limit: lvl < 2 ? 0 : blocks + (lvl < 5 ? 1 : 0) };
+    }
+    return botLevel(0);
+  };
+  // перевірка: маршрут BFS справді веде від старту до зірки в межах ліміту
+  const botRun = (L, prog) => { let c = L.s; const trail = [];
+    for (const [k, n] of prog) for (let i = 0; i < n; i++) { const x = c % L.N + DIRS[k][0], y = Math.floor(c / L.N) + DIRS[k][1], nc = y * L.N + x;
+      if (x < 0 || y < 0 || x >= L.N || y >= L.N || L.wall.has(nc)) return { trail, crash: nc, ok: false }; c = nc; trail.push(c); if (c === L.t) return { trail, ok: true }; }
+    return { trail, ok: c === L.t }; };
+  console.assert([...Array(40)].every((_, i) => { const L = botLevel(i % 8); return L.s !== L.t && !L.wall.has(L.t); }), 'botLevel');
+  const tBot = {
+    kind: 'bot', pcOnly: false, timed: false, unit: 'рівнів', tiers: [3, 4, 5, 6, 8, 10],
+    icon: () => '🤖', title: () => 'Робот-маршрут', sub: 'алгоритми · цикли',
+    desc: () => '<div class="ms-legend"><span>🤖 → ⭐</span><span>🧱 стіна</span><span>➡️×3 — цикл</span></div><p>Склади програму для робота стрілками й натисни «▶ Запуск». Натиснеш ту саму стрілку ще раз — вийде повтор <b>×2, ×3</b>, як цикл <code>for</code>. З 3-го рівня кількість блоків обмежена — шукай коротший алгоритм! Є 3 спроби.</p>',
+    start(box) {
+      const T = this, g = shell(box, T, [['s', 'рівень', 0], ['l', 'спроби', '❤️❤️❤️']], `<div class="tq-bot"><div class="tq-grid" data-grid></div>
+        <div class="tq-side"><p class="tq-lim" data-lim></p><div class="tq-prog" data-prog></div>
+          <div class="tq-pad">${Object.entries(DIRS).map(([k, d]) => `<button type="button" data-dir="${k}" aria-label="${k}">${d[2]}</button>`).join('')}</div>
+          <div class="tq-acts"><button type="button" class="ghost" data-undo>⌫</button><button type="button" class="btn" data-run>▶ Запуск</button></div>
+          <p class="tq-msg" data-msg>&nbsp;</p></div></div>`);
+      const grid = box.querySelector('[data-grid]'), progEl = box.querySelector('[data-prog]'), lim = box.querySelector('[data-lim]'), msg = box.querySelector('[data-msg]');
+      let lvl = 0, lives = 3, L, prog = [], busy = false;
+      const drawGrid = (pos = L.s, crash = -1) => { grid.style.setProperty('--n', L.N);
+        grid.innerHTML = [...Array(L.N * L.N)].map((_, c) => `<i class="${L.wall.has(c) ? 'w' : ''}${c === crash ? ' boom' : ''}">${L.wall.has(c) ? '🧱' : c === pos ? '🤖' : c === L.t ? '⭐' : ''}</i>`).join(''); };
+      const drawProg = () => { progEl.innerHTML = prog.length ? prog.map(([k, n], i) => `<button type="button" data-blk="${i}" title="Прибрати">${DIRS[k][2]}${n > 1 ? `<b>×${n}</b>` : ''}</button>`).join('') : '<span class="muted small">Програма порожня — тисни стрілки</span>';
+        lim.innerHTML = L.limit ? `Блоків: <b class="${prog.length > L.limit ? 'over' : ''}">${prog.length}</b> / ${L.limit}` : `Блоків: <b>${prog.length}</b>`; };
+      const level = () => { L = botLevel(lvl); prog = []; busy = false; drawGrid(); drawProg(); msg.textContent = `Рівень ${lvl + 1}${L.limit ? ' · вмісти в ' + L.limit + ' блоків' : ''}`; };
+      box.querySelector('.tq-pad').addEventListener('click', e => { const b = e.target.closest('[data-dir]'); if (!b || busy || g.done) return;
+        const k = b.dataset.dir, last = prog[prog.length - 1]; if (last && last[0] === k && last[1] < 4) last[1]++; else if (prog.length < 14) prog.push([k, 1]); drawProg(); });
+      progEl.addEventListener('click', e => { const b = e.target.closest('[data-blk]'); if (!b || busy) return; prog.splice(+b.dataset.blk, 1); drawProg(); });
+      box.querySelector('[data-undo]').onclick = () => { if (busy) return; const last = prog[prog.length - 1]; if (last && last[1] > 1) last[1]--; else prog.pop(); drawProg(); };
+      box.querySelector('[data-run]').onclick = () => {
+        if (busy || g.done || !prog.length) return;
+        if (L.limit && prog.length > L.limit) { msg.textContent = `✋ Забагато блоків: об'єднуй однакові кроки в повтори (×2, ×3)`; shake(lim); return; }
+        busy = true; const r = botRun(L, prog);
+        r.trail.forEach((c, i) => g.later(() => drawGrid(c), 260 * (i + 1)));
+        g.later(() => {
+          if (r.ok) { lvl++; g.set('s', lvl); msg.textContent = '🎉 Робот дійшов! Наступний рівень…'; g.later(level, 900); return; }
+          drawGrid(r.trail[r.trail.length - 1] ?? L.s, r.crash ?? -1); lives--; g.set('l', '❤️'.repeat(lives) || '—'); shake(grid);
+          msg.textContent = r.crash != null ? '💥 Бум! Робот врізався. Виправ програму' : '🤔 Програма скінчилась, а зірки нема';
+          if (!lives) return g.later(() => g.end(true), 1000);
+          g.later(() => { busy = false; drawGrid(); }, 900);
+        }, 260 * (r.trail.length + 1));
+      };
+      g.end = full => result(box, T, g, { score: lvl, full, stats: [[lvl, 'рівнів'], ['❤️'.repeat(lives) || '—', 'спроби']],
+        tip: lvl < 4 ? 'Підказка: спершу порахуй клітинки до повороту, а тоді натискай стрілку стільки ж разів.' : 'Справжній програміст роботів! 🤖' });
+      level();
+    },
+  };
+
+  // ---------- 💻 Що виведе код? (Python) ----------
+  const outQ = () => {
+    const r = (a, b) => a + rnd(b - a + 1), W = ['кіт', 'код', 'гра', 'сир', 'ліс', 'мяч'];
+    const G = [
+      () => { const a = r(2, 9), b = r(2, 9); return [`a = ${a}\nb = ${b}\nprint(a + b * 2)`, a + b * 2, [(a + b) * 2, a + b, a * b + 2]]; },
+      () => { const a = r(2, 9), b = r(1, 5); return [`x = ${a}\nx += ${b}\nx *= 2\nprint(x)`, (a + b) * 2, [a + b * 2, a * 2 + b, a + b]]; },
+      () => { const w = pick(W), n = r(2, 4); return [`print("${w}" * ${n})`, w.repeat(n), [`${w} * ${n}`, w.repeat(n - 1), w + n]]; },
+      () => { const n = r(3, 6); return [`s = 0\nfor i in range(${n}):\n    s += i\nprint(s)`, n * (n - 1) / 2, [n * (n + 1) / 2, n, n - 1]]; },
+      () => { const a = r(10, 29), b = r(3, 6); return [`print(${a} // ${b}, ${a} % ${b})`, `${Math.floor(a / b)} ${a % b}`, [`${(a / b).toFixed(1)} ${a % b}`, `${a % b} ${Math.floor(a / b)}`, `${Math.floor(a / b) + 1} ${a % b}`]]; },
+      () => { const w = pick(['Привіт', 'Python', 'Balan', 'Монета', 'Код']); return [`print(len("${w}"))`, w.length, [w.length + 1, w.length - 1, `"${w}"`]]; },
+      () => { const L = [r(1, 9), r(10, 19), r(20, 29), r(30, 39)], i = r(0, 3); return [`nums = [${L.join(', ')}]\nprint(nums[${i}])`, L[i], [L[(i + 1) % 4], L[(i + 3) % 4], i]]; },
+      () => { const L = [r(1, 9), r(10, 19), r(20, 29)]; return [`nums = [${L.join(', ')}]\nprint(nums[-1])`, L[2], [L[0], L[1], 'помилка']]; },
+      () => { const a = r(1, 9), b = r(1, 9); return [`a = ${a}\nb = ${b}\nif a > b:\n    print("A")\nelse:\n    print("B")`, a > b ? 'A' : 'B', [a > b ? 'B' : 'A', 'A B', 'нічого']]; },
+      () => { const x = r(1, 7); return [`x = ${x}\nprint(x > 2 and x < 5)`, x > 2 && x < 5 ? 'True' : 'False', [x > 2 && x < 5 ? 'False' : 'True', 'None', x]]; },
+      () => { const w = pick(['Python', 'Привіт', 'Робот']); return [`word = "${w}"\nprint(word[0] + word[-1])`, w[0] + w[w.length - 1], [w[0] + w[w.length - 2], w[1] + w[w.length - 1], w.slice(0, 2)]]; },
+      () => { const n = r(2, 4); return [`i = 0\nwhile i < ${n * 3}:\n    i += ${n}\nprint(i)`, n * 3, [n * 3 - n, n * 3 + n, n]]; },
+      () => { const a = r(2, 6); return [`def f(x):\n    return x * x\nprint(f(${a}) + 1)`, a * a + 1, [a * a, (a + 1) * (a + 1), a * 2 + 1]]; },
+    ];
+    const [code, ans, wrong] = pick(G)(), s = new Set([String(ans)]);
+    wrong.forEach(w => s.add(String(w))); let k = 0; while (s.size < 4 && k++ < 20) s.add(isNaN(+ans) ? pick(['помилка', 'None', String(ans) + String(ans)]) : String(+ans + k));
+    return { code, ans: String(ans), opts: shuffle([...s].slice(0, 4)) };
+  };
+  window.trOutQ = outQ; // для автотесту: відповіді звіряються зі справжнім Python
+  const tOut = {
+    kind: 'out', pcOnly: false, timed: true, unit: 'правильно', tiers: [4, 6, 8, 10, 12, 15],
+    icon: () => '💻', title: () => 'Що виведе код?', sub: 'Python · логіка',
+    desc: () => '<p>Прочитай маленьку програму на Python і вгадай, що вона надрукує. Змінні, цикли, списки, умови й функції. Правильно — +1, помилка — −1. Читай уважно, як компʼютер: рядок за рядком!</p>',
+    start(box) {
+      const T = this, g = shell(box, T, [['s', 'очок', 0], ['b', 'помилок', 0]], '<pre class="tq-code"><code data-q></code></pre><div class="tq-opts" data-opts></div><p class="tq-msg" data-msg>&nbsp;</p>');
+      const st = { ok: 0, bad: 0 }, q = box.querySelector('[data-q]'), opts = box.querySelector('[data-opts]'), msg = box.querySelector('[data-msg]');
+      let cur0, lock = false;
+      const next = () => { if (g.done) return; lock = false; cur0 = outQ(); q.textContent = cur0.code; opts.innerHTML = optsHtml(cur0.opts); msg.innerHTML = '&nbsp;'; };
+      quiz(box, g, b => {
+        if (lock) return; lock = true; const right = b.dataset.v === cur0.ans;
+        if (right) { st.ok++; b.classList.add('ok'); msg.textContent = '✅ Так!'; }
+        else { st.bad++; b.classList.add('no'); [...opts.children].find(x => x.dataset.v === cur0.ans)?.classList.add('ok'); msg.textContent = `❌ Компʼютер надрукує: ${cur0.ans}`; shake(opts); }
+        g.set('s', Math.max(0, st.ok - st.bad)); g.set('b', st.bad);
+        g.later(next, right ? 600 : 1800);
+      });
+      g.end = full => result(box, T, g, { score: Math.max(0, st.ok - st.bad), full, stats: [[st.ok, 'правильно'], [st.bad, 'помилок']],
+        tip: st.bad > 2 ? 'Підказка: виконуй програму на папірці — записуй, яке значення в кожній змінній.' : 'Ти думаєш як інтерпретатор Python! 🐍' });
+      g.run(g.end); next();
+    },
+  };
+
+  // ---------- 💡 Двійковий код: увімкни лампочки, щоб сума дорівнювала числу ----------
+  const tBin = {
+    kind: 'bin', pcOnly: false, timed: true, unit: 'чисел', tiers: [4, 6, 8, 10, 13, 16],
+    icon: () => '💡', title: () => 'Двійковий код', sub: 'як думає компʼютер',
+    desc: () => '<div class="ms-legend"><span>💡16 💡8 💡4 💡2 💡1</span><span>13 = 8 + 4 + 1 → 01101</span></div><p>Компʼютер зберігає числа нулями й одиницями. Кожна лампочка має свою вагу. Вмикай лампочки, щоб їхня сума дорівнювала числу на екрані! Після 5 чисел зʼявиться ще одна лампочка — 32.</p>',
+    start(box) {
+      const T = this, g = shell(box, T, [['s', 'чисел', 0]], '<div class="tq-card"><p class="tq-q" data-q></p><p class="tq-bits" data-bits></p></div><div class="tq-bulbs" data-bulbs></div>');
+      const q = box.querySelector('[data-q]'), bitsEl = box.querySelector('[data-bits]'), bulbs = box.querySelector('[data-bulbs]');
+      let n = 0, target = 0, on = [], lock = false;
+      const W = () => (n >= 5 ? [32, 16, 8, 4, 2, 1] : [16, 8, 4, 2, 1]);
+      const sum = () => W().reduce((a, w, i) => a + (on[i] ? w : 0), 0);
+      const draw = () => { const s = sum(); bulbs.innerHTML = W().map((w, i) => `<button type="button" class="tq-bulb${on[i] ? ' on' : ''}" data-b="${i}"><span>💡</span><b>${w}</b><small>${on[i] ? 1 : 0}</small></button>`).join('');
+        bitsEl.innerHTML = `Зараз: <b class="${s > target ? 'over' : ''}">${s}</b> · код <code>${W().map((_, i) => (on[i] ? 1 : 0)).join('')}</code>`; };
+      const next = () => { if (g.done) return; lock = false; const max = n >= 5 ? 63 : 31; let t; do t = 1 + rnd(max); while (t === target); target = t; on = W().map(() => 0); q.textContent = target; draw(); };
+      bulbs.addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (!b || lock || g.done || !e.isTrusted) return;
+        on[+b.dataset.b] ^= 1; draw();
+        if (sum() === target) { lock = true; n++; g.set('s', n); bulbs.classList.add('win'); g.later(() => { bulbs.classList.remove('win'); next(); }, 500); } });
+      g.end = full => result(box, T, g, { score: n, full, stats: [[n, 'чисел']], tip: n < 8 ? 'Хитрість: починай з найбільшої лампочки, яка ще влазить у число.' : 'Ти говориш мовою компʼютера! 0️⃣1️⃣' });
+      g.run(g.end); next();
+    },
+  };
+
   // ---------- Меню ----------
   const LIST = [
     { kind: 'typ', icon: () => '⌨️', title: () => 'Друк', sub: 'клавіатура · швидкість', pcOnly: true, box: tab.querySelector('[data-trainer-box="typ"]') },
-    tKeys, tClick, tDrag, tBug, tMem,
+    tKeys, tClick, tDrag, tBug, tMem, tMath, tClr, tBot, tOut, tBin,
   ];
   const boxes = tab.querySelector('#trBoxes');
   LIST.forEach(T => { if (!T.box) { T.box = document.createElement('div'); T.box.dataset.trainerBox = T.kind; T.box.hidden = true; boxes.appendChild(T.box); } });

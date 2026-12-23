@@ -4,7 +4,7 @@ const { initializeTestEnvironment, assertSucceeds, assertFails } = require('@fir
 const { doc, setDoc, deleteDoc, writeBatch, serverTimestamp, getDoc } = require('firebase/firestore');
 
 const RULES = require('path').join(__dirname, '../../firestore.rules');
-const T = 'tok123', T2 = 'tokTest', T3 = 'tokLot';
+const T = 'tok123', T2 = 'tokTest', T3 = 'tokLot', T4 = 'tokTr';
 const iso = d => d.toISOString().slice(0, 10);
 const today = iso(new Date()), old = '2026-01-05';
 const ssKey = (() => { const d = new Date(), y = d.getUTCFullYear(), m = d.getUTCMonth() + 1, i = Math.floor(m % 12 / 2), sm = i ? i * 2 : 12; return `${m === 1 ? y - 1 : y}-${String(sm).padStart(2, '0')}`; })();
@@ -19,6 +19,7 @@ const monday = (() => { const d = new Date(); const k = (d.getUTCDay() + 6) % 7;
     await setDoc(doc(db, 'public', T, 'train', today + '-typ'), { xp: 5, score: 1, created: new Date() });
     await setDoc(doc(db, 'public', T2), { name: 'Тест', present: 0, xpc: 100000, test: true });
     await setDoc(doc(db, 'public', T3), { name: 'Оля', present: 9, streak: 7, xpc: 0 });
+    await setDoc(doc(db, 'public', T4), { name: 'Ліна', present: 1, xpc: 0 });
     await setDoc(doc(db, 'public', T3, 'wallet', 'me'), { earned: 0, spent: 60, bought: ['frz1'], last: 'frz1' });
     await setDoc(doc(db, 'public', T3, 'spins', monday), { prize: 11, created: new Date() });
     await setDoc(doc(db, 'public', T3, 'spins', '2026-01-05'), { prize: 2, created: new Date() });
@@ -164,6 +165,15 @@ const monday = (() => { const d = new Date(); const k = (d.getUTCDay() + 6) % 7;
   await res('ракета для тестового (xpc 100000)', true, setDoc(doc(db, 'public', T2, 'wallet', 'me'), { earned: 100, spent: 150, bought: ['rocket'], last: 'rocket' }));
   await res('заморозка серії за 60', true, setDoc(doc(db, 'public', T2, 'wallet', 'me'), { earned: 100, spent: 210, bought: ['rocket', 'frz1'], last: 'frz1' }));
   await res('заморозка дешевше (за 10)', false, setDoc(doc(db, 'public', T2, 'wallet', 'me'), { earned: 100, spent: 220, bought: ['rocket', 'frz1', 'frz2'], last: 'frz2' }));
+
+  console.log('Нові тренажери:');
+  await res('приз тренажера «bin»', true, setDoc(doc(db, 'public', T4, 'train', today + '-bin'), { xp: 7, score: 9, created: serverTimestamp() }));
+  await res('приз невідомого тренажера', false, setDoc(doc(db, 'public', T4, 'train', today + '-hack'), { xp: 7, score: 9, created: serverTimestamp() }));
+  const claimK = (id, k) => { const b = writeBatch(db); b.set(doc(db, 'public', T4, 'claims', id), { n: 5, created: serverTimestamp(), k });
+    b.set(doc(db, 'public', T4, 'wallet', 'me'), { earned: 5, spent: 0, bought: [], last: id }); return b.commit(); };
+  await res('монети «тренажер дня» з k=mem (не проходив)', false, claimK('tr:' + today, 'mem'));
+  await res('k у чужій нагороді', false, claimK('q:' + today, 'bin'));
+  await res('монети «тренажер дня» лише за новим тренажером (k=bin)', true, claimK('tr:' + today, 'bin'));
 
   console.log('Читання:');
   await res('учень читає свій гаманець', true, getDoc(doc(db, 'public', T, 'wallet', 'me')));
