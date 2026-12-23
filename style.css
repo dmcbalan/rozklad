@@ -3593,7 +3593,7 @@ body.dd-on .slot.dd-over{outline:2px dashed var(--acc);outline-offset:-3px}
 @media (max-width: 760px) { .adp-grid { grid-template-columns: minmax(0, 1fr); } .adp-jar { grid-template-columns: auto minmax(0, 1fr); } .adp-jar .jar-btn { grid-column: 1 / -1; text-align: center; } }
 
 /* 🎄 ялинка в кімнаті (play.js hmRoom) — за меблями, клік веде до редактора під кімнатою */
-.hm-tree { position: absolute; left: 1.5%; top: 41.5%; width: 19%; z-index: 0; border: 0; padding: 0; background: none; cursor: pointer; filter: drop-shadow(0 1.2cqw .8cqw rgb(0 0 0 / .3)); transition: transform .18s; }
+.hm-tree { position: absolute; left: 41%; top: 37%; width: 18%; z-index: 0; border: 0; padding: 0; background: none; cursor: pointer; filter: drop-shadow(0 1.2cqw .8cqw rgb(0 0 0 / .3)); transition: transform .18s; }
 .hm-tree:hover { transform: scale(1.04); }
 .hm-tree svg { display: block; width: 100%; height: auto; cursor: pointer; }
 #meTree { margin-top: 18px; scroll-margin-top: 80px; }
