@@ -5138,7 +5138,8 @@ function pixMount(el) {
   let raf = 0, mode = null, last = null, pan = null, pinch = null;
   const redraw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; pixDraw(el); }); };
   const pts = new Map();
-  const pos = (c, e) => { const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  // html{zoom} на великих моніторах: екранні px миші ≠ CSS px полотна — ділимо на справжній масштаб
+  const pos = (c, e) => { const r = c.getBoundingClientRect(), k = r.width / c.clientWidth || 1; return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; };
   const objOf = c => c === cv ? pix : pix.ref, viewOf = c => c === cv ? pix.v : pixRefView(el);
   const cellOf = (c, p) => { const o = objOf(c), v = viewOf(c), x = Math.floor((p.x - v.ox) / v.z), y = Math.floor((p.y - v.oy) / v.z); return p.x < PIX_R || p.y < PIX_R || x < 0 || y < 0 || x >= o.w || y >= o.h ? null : { x, y }; };
   // між двома точками малюємо лінію клітинок — швидкий рух мишею не лишає дірок
