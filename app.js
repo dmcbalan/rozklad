@@ -4826,45 +4826,18 @@ function webMount(w) {
   webPreview(w, true);
 }
 
-// 👾 Піксель-арт: полотно від 1×1 до 1000×1000, масштаб і перетягування, лінійки з номерами, жирні лінії кожні 5 і 10 клітинок — щоб легко рахувати.
-// Ліва кнопка — малювати, права — стирати, коліщатко — масштаб. Зразки — у pixart.js (PIX_ART).
-// У apps/pix зберігаємо компактно: палітра + «скільки клітинок підряд» (RLE), тож навіть великий малюнок влазить у документ
-const PIX_COLORS = ['#000000', '#FFFFFF', '#9E9E9E', '#5D4037', '#E53935', '#FF7043', '#FFB300', '#FDD835', '#7CB342', '#2E7D32', '#26C6DA', '#1E88E5', '#3949AB', '#8E24AA', '#EC407A', '#F8BBD0'];
-const PIX_MAX = 1000, PIX_R = 28, PIX_HEX = /^#[0-9A-F]{6}$/i; // PIX_R — ширина лінійок з номерами
-const pix = { w: 16, h: 16, px: [], tool: 'pen', c: '#E53935', grid: true, undo: [], v: null, hov: null, rhov: null, ref: null, ghost: true, img: null, cur: null, space: false };
+// 👾 Піксель-арт — редактор як у дорослих програмах: інструменти зліва, налаштування зверху, навігація / шари / палітра справа.
+// Полотно від 1×1 до 1000×1000, шари, масштаб, лінійки з номерами, сітка з лініями кожні 5 і 10 клітинок. Зразки — у pixart.js (PIX_ART).
+// У apps/pix зберігаємо компактно: спільна палітра + «скільки клітинок підряд» (RLE) для кожного шару
+const PIX_COLORS = ['#000000', '#4A4A4A', '#9E9E9E', '#D9D9D9', '#FFFFFF', '#5D4037', '#8D6E63', '#FFE0B2', '#FFCC80', '#B71C1C', '#E53935', '#F48FB1', '#EC407A', '#F8BBD0', '#FF7043', '#FB8C00',
+  '#FFB300', '#FDD835', '#FFF59D', '#C0CA33', '#7CB342', '#2E7D32', '#A5D6A7', '#26A69A', '#26C6DA', '#81D4FA', '#1E88E5', '#3949AB', '#1A237E', '#8E24AA', '#CE93D8', '#6D4C41'];
+const PIX_MAX = 1000, PIX_R = 28, PIX_HEX = /^#[0-9A-F]{6}$/i, PIX_LMAX = 10; // PIX_R — ширина лінійок з номерами
+const PIX_TH = { bar: '#262830', ink: '#E6E8F0', mute: '#8F95AB', line: '#3D404B' };
+const PIX_TOOLS = [['pen', '✏️', 'Олівець', 'B'], ['eraser', '🧽', 'Гумка', 'E'], ['line', '📏', 'Лінія', 'L'], ['rect', '⬜', 'Прямокутник', 'R'], ['ellipse', '⭕', 'Еліпс', 'O'],
+  ['fill', '🪣', 'Заливка', 'G'], ['pick', '💧', 'Піпетка — взяти колір', 'I'], ['move', '✥', 'Перемістити шар', 'M'], ['hand', '✋', 'Рука — рухати полотно (або пробіл)', 'H']];
+const pix = { w: 16, h: 16, L: [], a: 0, ln: 1, lk: 0, tool: 'pen', c: '#E53935', c2: '#FFFFFF', size: 1, mx: false, my: false, rce: true, sfill: false, fall: false, grid: true,
+  undo: [], redo: [], v: null, hov: null, rhov: null, ref: null, ghost: true, cur: null, prev: null, pimg: null, space: false };
 const pixBlank = (w, h) => Array(w * h).fill('');
-function pixEnc(w, h, px) {
-  const pal = [], idx = new Map(), out = [];
-  let prev = -1, cnt = 0;
-  const flush = () => { if (cnt) out.push(prev.toString(36) + (cnt > 1 ? '*' + cnt.toString(36) : '')); };
-  for (const c of px) {
-    let k = 0;
-    if (c) { k = idx.get(c); if (k === undefined) { pal.push(c); k = pal.length; idx.set(c, k); } }
-    if (k === prev) cnt++; else { flush(); prev = k; cnt = 1; }
-  }
-  flush();
-  return JSON.stringify({ v: 2, w, h, pal, d: out.join('.') });
-}
-function pixDec(s) {
-  try {
-    const d = JSON.parse(s);
-    if (d.v === 2) {
-      const { w, h, pal } = d;
-      if (![w, h].every(n => Number.isInteger(n) && n >= 1 && n <= PIX_MAX) || !Array.isArray(pal) || !pal.every(c => PIX_HEX.test(c))) return null;
-      const px = [];
-      for (const t of String(d.d).split('.')) {
-        const [k, n] = t.split('*'), ki = parseInt(k, 36), m = n ? parseInt(n, 36) : 1, c = ki ? pal[ki - 1] : '';
-        if (c === undefined || !(m > 0) || px.length + m > w * h) return null;
-        for (let i = 0; i < m; i++) px.push(c);
-      }
-      return px.length === w * h ? { w, h, px } : null;
-    }
-    if ((d.n === 16 || d.n === 32) && Array.isArray(d.px) && d.px.length === d.n * d.n) return { w: d.n, h: d.n, px: d.px.map(c => PIX_HEX.test(c) ? c : '') }; // старий формат
-  } catch {}
-  return null;
-}
-console.assert((() => { const px = ['', '#FF0000', '#FF0000', '', '#00FF00', '', '', '']; const o = pixDec(pixEnc(4, 2, px)), big = pixDec(pixEnc(1000, 1000, pixBlank(1000, 1000)));
-  return o && o.w === 4 && o.h === 2 && o.px.join() === px.join() && big && big.px.length === 1e6 && pixDec('{"v":2,"w":2,"h":1,"pal":[],"d":"0*3"}') === null && pixDec('{"n":16,"px":[]}') === null; })(), 'pixEnc/pixDec');
 // окреме маленьке полотно, де 1 клітинка = 1 піксель; на екран його розтягуємо без згладжування
 function pixImg(o) {
   const c = document.createElement('canvas'); c.width = o.w; c.height = o.h;
@@ -4873,24 +4846,90 @@ function pixImg(o) {
   g.putImageData(im, 0, 0);
   return c;
 }
-function pixSetAll(o) { if (o.w !== pix.w || o.h !== pix.h) pix.v = null; pix.w = o.w; pix.h = o.h; pix.px = o.px; pix.img = pixImg(pix); }
-function pixSetCell(i, c) {
-  pix.px[i] = c;
-  if (!pix.img) return;
-  const g = pix.img.getContext('2d'), x = i % pix.w, y = i / pix.w | 0;
+const pixLayer = (name, px, vis = true) => { const l = { name, vis, px: px || pixBlank(pix.w, pix.h) }; l.img = pixImg({ w: pix.w, h: pix.h, px: l.px }); return l; };
+const pixAL = () => pix.L[pix.a];
+// колір, який видно в клітинці: верхній видимий шар, що там намальований
+const pixAt = i => { for (let k = pix.L.length - 1; k >= 0; k--) { const l = pix.L[k]; if (l.vis && l.px[i]) return l.px[i]; } return ''; };
+const pixHas = () => pix.L.some(l => l.px.some(Boolean));
+function pixEnc() {
+  const pal = [], idx = new Map();
+  const rle = px => {
+    const out = []; let prev = -1, cnt = 0;
+    const flush = () => { if (cnt) out.push(prev.toString(36) + (cnt > 1 ? '*' + cnt.toString(36) : '')); };
+    for (const c of px) {
+      let k = 0;
+      if (c) { k = idx.get(c); if (k === undefined) { pal.push(c); k = pal.length; idx.set(c, k); } }
+      if (k === prev) cnt++; else { flush(); prev = k; cnt = 1; }
+    }
+    flush();
+    return out.join('.');
+  };
+  const L = pix.L.map(l => ({ n: l.name, v: l.vis ? 1 : 0, d: rle(l.px) }));
+  return JSON.stringify({ v: 3, w: pix.w, h: pix.h, a: pix.a, pal, L });
+}
+// → { w, h, a, L: [{ name, vis, px }] } або null, якщо дані зіпсовані
+function pixDec(s) {
+  try {
+    const d = JSON.parse(s);
+    const unrle = (str, pal, n) => {
+      const px = [];
+      for (const t of String(str).split('.')) {
+        const [k, m0] = t.split('*'), ki = parseInt(k, 36), m = m0 ? parseInt(m0, 36) : 1, c = ki ? pal[ki - 1] : '';
+        if (c === undefined || !(m > 0) || px.length + m > n) return null;
+        for (let i = 0; i < m; i++) px.push(c);
+      }
+      return px.length === n ? px : null;
+    };
+    if (d.v === 2 || d.v === 3) {
+      const { w, h, pal } = d;
+      if (![w, h].every(n => Number.isInteger(n) && n >= 1 && n <= PIX_MAX) || !Array.isArray(pal) || !pal.every(c => PIX_HEX.test(c))) return null;
+      const src = d.v === 2 ? [{ n: 'Шар 1', v: 1, d: d.d }] : d.L;
+      if (!Array.isArray(src) || !src.length || src.length > PIX_LMAX) return null;
+      const L = src.map(l => ({ name: String(l.n || 'Шар').slice(0, 30), vis: l.v !== 0, px: unrle(l.d, pal, w * h) }));
+      if (L.some(l => !l.px)) return null;
+      return { w, h, a: Number.isInteger(d.a) && d.a >= 0 && d.a < L.length ? d.a : L.length - 1, L };
+    }
+    if ((d.n === 16 || d.n === 32) && Array.isArray(d.px) && d.px.length === d.n * d.n) return { w: d.n, h: d.n, a: 0, L: [{ name: 'Шар 1', vis: true, px: d.px.map(c => PIX_HEX.test(c) ? c : '') }] }; // старий формат
+  } catch {}
+  return null;
+}
+function pixState(o) { // завантажити розшифрований малюнок у редактор
+  if (o.w !== pix.w || o.h !== pix.h) pix.v = null;
+  pix.w = o.w; pix.h = o.h; pix.L = o.L.map(l => pixLayer(l.name, l.px, l.vis)); pix.a = o.a; pix.ln = pix.L.length + 1; pix.lk++;
+}
+console.assert((() => {
+  const s = { w: pix.w, h: pix.h, L: pix.L, a: pix.a };
+  Object.assign(pix, { w: 4, h: 2, a: 1, L: [{ name: 'A', vis: true, px: ['', '#FF0000', '#FF0000', '', '#00FF00', '', '', ''] }, { name: 'B', vis: false, px: ['#00FF00', '', '', '', '', '', '', '#FF0000'] }] });
+  const o = pixDec(pixEnc()), ok = o && o.w === 4 && o.a === 1 && o.L[0].px.join() === pix.L[0].px.join() && o.L[1].px.join() === pix.L[1].px.join() && !o.L[1].vis
+    && pixDec('{"v":2,"w":2,"h":1,"pal":["#FF0000"],"d":"1.0"}').L[0].px.join() === '#FF0000,' && pixDec('{"v":3,"w":2,"h":1,"pal":[],"L":[{"d":"0*3"}]}') === null && pixDec('{"n":16,"px":[]}') === null;
+  Object.assign(pix, s); return ok;
+})(), 'pixEnc/pixDec');
+function pixSetCell(l, i, c) {
+  l.px[i] = c;
+  const g = l.img.getContext('2d'), x = i % pix.w, y = i / pix.w | 0;
   if (c) { g.fillStyle = c; g.fillRect(x, y, 1, 1); } else g.clearRect(x, y, 1, 1);
 }
 // у штриху запамʼятовуємо лише змінені клітинки — відміна не копіює весь мільйон клітинок
-function pixPaintCell(i, c) { if (pix.px[i] === c) return; if (pix.cur && !pix.cur.has(i)) pix.cur.set(i, pix.px[i]); pixSetCell(i, c); }
-const pixUndoPush = u => { pix.undo.push(u); if (pix.undo.length > 60) pix.undo.shift(); };
-function pixStrokeEnd() { const d = pix.cur; pix.cur = null; if (d && d.size) { pixUndoPush({ d }); pixSave(); } }
-function pixStrokeCancel() { if (pix.cur) pix.cur.forEach((c, i) => pixSetCell(i, c)); pix.cur = null; }
-function pixUndo() { const u = pix.undo.pop(); if (!u) return; if (u.full) pixSetAll(u.full); else u.d.forEach((c, i) => pixSetCell(i, c)); pixSave(); }
+function pixPaintCell(i, c) { const cur = pix.cur, l = cur ? cur.l : pixAL(); if (l.px[i] === c) return; if (cur && !cur.d.has(i)) cur.d.set(i, l.px[i]); pixSetCell(l, i, c); }
+const pixBegin = () => { pix.cur = { l: pixAL(), d: new Map() }; };
+function pixEnd() { const u = pix.cur; pix.cur = null; if (u && u.d.size) { pixUndoPush(u); pix.lk++; pixSave(); } }
+function pixCancel() { const u = pix.cur; if (u) u.d.forEach((c, i) => pixSetCell(u.l, i, c)); pix.cur = null; }
+// відміна: { l, d } — клітинки шару; { l, px } — весь шар; { all } — шари й розмір. Повертає зворотну дію (для «Вперед»)
+const pixSnap = () => ({ w: pix.w, h: pix.h, a: pix.a, L: pix.L.slice(), vis: pix.L.map(l => l.vis) });
+function pixApply(u) {
+  if (u.all) { const inv = { all: pixSnap() }, s = u.all; if (s.w !== pix.w || s.h !== pix.h) pix.v = null; Object.assign(pix, { w: s.w, h: s.h, a: s.a, L: s.L }); s.L.forEach((l, i) => { l.vis = s.vis[i]; }); return inv; }
+  if (u.px) { const inv = { l: u.l, px: u.l.px }; u.l.px = u.px; u.l.img = pixImg({ w: pix.w, h: pix.h, px: u.px }); return inv; }
+  const inv = { l: u.l, d: new Map() }; u.d.forEach((c, i) => { inv.d.set(i, u.l.px[i]); pixSetCell(u.l, i, c); }); return inv;
+}
+const pixUndoPush = u => { pix.undo.push(u); if (pix.undo.length > 60) pix.undo.shift(); pix.redo = []; };
+function pixUndo() { const u = pix.undo.pop(); if (!u) return; pix.redo.push(pixApply(u)); pix.lk++; pixSave(); }
+function pixRedo() { const u = pix.redo.pop(); if (!u) return; pix.undo.push(pixApply(u)); pix.lk++; pixSave(); }
 function pixLoad() {
   let o = pixDec(meApps.pix?.code || '');
   try { const l = JSON.parse(localStorage.getItem('rozklad-pix-' + token) || 'null'); if (l && (!o || l.t > (meApps.pix?.updated?.toMillis?.() || 0))) o = pixDec(l.s) || o; } catch {}
-  pixSetAll(o || { w: 16, h: 16, px: pixBlank(16, 16) });
-  pix.ref = null;
+  pix.w = o?.w || 16; pix.h = o?.h || 16;
+  pixState(o || { w: 16, h: 16, a: 0, L: [{ name: 'Шар 1', vis: true, px: pixBlank(16, 16) }] });
+  pix.undo = []; pix.redo = []; pix.ref = null;
   const rid = localStorage.getItem('rozklad-pixref'), art = typeof PIX_ART !== 'undefined' && PIX_ART.find(t => t.id === rid);
   if (art) pixRefSet(art);
 }
@@ -4899,7 +4938,7 @@ function pixSave() {
   if (!token || !F) return;
   $('#appSt').textContent = '✏️';
   pix.t = setTimeout(() => {
-    const s = pixEnc(pix.w, pix.h, pix.px), big = s.length > 900000, key = 'rozklad-pix-' + token;
+    const s = pixEnc(), big = s.length > 900000, key = 'rozklad-pix-' + token;
     // shortcut: дуже детальний малюнок (>900 КБ) не влазить у документ Firestore — тримаємо його лише на цьому пристрої
     try { if (big) localStorage.setItem(key, JSON.stringify({ t: Date.now(), s })); else localStorage.removeItem(key); }
     catch { if (big) { $('#appSt').textContent = ''; return toast('Малюнок завеликий, щоб його зберегти — зменш розмір полотна'); } }
@@ -4908,26 +4947,55 @@ function pixSave() {
       .then(() => { if (appOpen === 'pix') $('#appSt').textContent = '✓ збережено'; }, e => { $('#appSt').textContent = ''; toast(errText(e)); });
   }, 900);
 }
-// заливка: усі сусідні клітинки того самого кольору
-function pixFill(i, c) {
-  const w = pix.w, h = pix.h, from = pix.px[i];
+// заливка активного шару: сусідні клітинки того самого кольору, або (all) — усі такі клітинки шару
+function pixFill(i, c, all) {
+  const w = pix.w, h = pix.h, px = pixAL().px, from = px[i];
   if (from === c) return;
+  if (all) { for (let k = 0; k < px.length; k++) if (px[k] === from) pixPaintCell(k, c); return; }
   const st = [i];
   while (st.length) {
     const k = st.pop();
-    if (pix.px[k] !== from) continue;
+    if (px[k] !== from) continue;
     pixPaintCell(k, c);
     const x = k % w, y = k / w | 0;
     if (x > 0) st.push(k - 1); if (x < w - 1) st.push(k + 1); if (y > 0) st.push(k - w); if (y < h - 1) st.push(k + w);
   }
 }
-console.assert((() => { const s = { w: pix.w, h: pix.h, px: pix.px, img: pix.img }; Object.assign(pix, { w: 2, h: 2, px: ['#000000', '', '', '#000000'], img: null }); pixFill(1, '#FFFFFF'); const ok = pix.px.join() === '#000000,#FFFFFF,,#000000'; Object.assign(pix, s); return ok; })(), 'pixFill');
+function pixSeg(a, b, f) {
+  let { x: x0, y: y0 } = a; const dx = Math.abs(b.x - x0), dy = -Math.abs(b.y - y0), sx = x0 < b.x ? 1 : -1, sy = y0 < b.y ? 1 : -1; let e = dx + dy;
+  for (;;) { f(x0, y0); if (x0 === b.x && y0 === b.y) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+}
+// фігури: клітинки лінії, прямокутника чи еліпса між двома точками
+function pixShape(t, a, b, fill) {
+  const out = [];
+  if (t === 'line') { pixSeg(a, b, (x, y) => out.push([x, y])); return out; }
+  const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+  const rx = (x1 - x0 + 1) / 2, ry = (y1 - y0 + 1) / 2, cx = x0 + rx - .5, cy = y0 + ry - .5;
+  const inn = t === 'rect' ? (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1 : (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1.02;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inn(x, y) && (fill || !inn(x - 1, y) || !inn(x + 1, y) || !inn(x, y - 1) || !inn(x, y + 1))) out.push([x, y]);
+  return out;
+}
+console.assert(pixShape('rect', { x: 0, y: 0 }, { x: 2, y: 2 }).length === 8 && pixShape('rect', { x: 0, y: 0 }, { x: 2, y: 2 }, true).length === 9 && pixShape('line', { x: 0, y: 0 }, { x: 3, y: 1 }).length === 4 && pixShape('ellipse', { x: 0, y: 0 }, { x: 4, y: 4 }, true).length === 21, 'pixShape');
+// пензель потрібного розміру + дзеркало: одна клітинка → кілька
+function pixStamp(x, y, f) {
+  const s = pix.size, o = (s - 1) >> 1, w = pix.w, h = pix.h;
+  for (let dy = 0; dy < s; dy++) for (let dx = 0; dx < s; dx++) {
+    const X = x - o + dx, Y = y - o + dy;
+    if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+    f(X, Y); if (pix.mx) f(w - 1 - X, Y); if (pix.my) f(X, h - 1 - Y); if (pix.mx && pix.my) f(w - 1 - X, h - 1 - Y);
+  }
+}
+function pixShift(px, dx, dy) {
+  const w = pix.w, h = pix.h, out = pixBlank(w, h);
+  for (let y = 0; y < h; y++) { const sy = y - dy; if (sy < 0 || sy >= h) continue; for (let x = 0; x < w; x++) { const sx = x - dx; if (sx >= 0 && sx < w) out[y * w + x] = px[sy * w + sx]; } }
+  return out;
+}
 // PNG: кожна клітинка — квадрат, без сітки; bg — для ДЗ (білий фон), для завантаження — прозорий
 function pixPng(bg) {
   const s = Math.max(1, Math.floor(1024 / Math.max(pix.w, pix.h))), c = document.createElement('canvas'); c.width = pix.w * s; c.height = pix.h * s;
   const g = c.getContext('2d');
   if (bg) { g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); }
-  g.imageSmoothingEnabled = false; g.drawImage(pix.img, 0, 0, c.width, c.height);
+  g.imageSmoothingEnabled = false; pix.L.forEach(l => { if (l.vis) g.drawImage(l.img, 0, 0, c.width, c.height); });
   return c;
 }
 // ---- вигляд: z — розмір клітинки в px, ox/oy — де на полотні клітинка (0, 0) ----
@@ -4939,7 +5007,7 @@ function pixClamp(cv, v, o) {
   const iw = o.w * v.z, ih = o.h * v.z;
   v.ox = iw <= aw ? PIX_R + (aw - iw) / 2 : Math.min(PIX_R, Math.max(W - iw, v.ox));
   v.oy = ih <= ah ? PIX_R + (ah - ih) / 2 : Math.min(PIX_R, Math.max(H - ih, v.oy));
-  v.W = W; v.H = H;
+  v.W = W; v.H = H; v.fz = pixFitZ(cv, o);
   return v;
 }
 const pixFit = (cv, o) => pixClamp(cv, { z: 0, ox: 0, oy: 0 }, o);
@@ -4951,19 +5019,22 @@ function pixRefView(el) {
   if (!pix.rv || pix.rv.W !== rc.clientWidth || pix.rv.H !== rc.clientHeight || pix.rv.id !== o.id) { pix.rv = pixFit(rc, o); pix.rv.id = o.id; }
   return pix.rv;
 }
-const PIX_CHK = (() => { const c = document.createElement('canvas'); c.width = c.height = 2; const g = c.getContext('2d'); g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, 2, 2); g.fillStyle = '#EEF0F6'; g.fillRect(0, 0, 1, 1); g.fillRect(1, 1, 1, 1); return c; })();
-function pixPaint(cv, o, v, ghost, hv, th) {
-  const d = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight, R = PIX_R;
+// створюємо лише при першому малюванні: на ПК без 2D-полотна (getContext → null) сайт не має падати при завантаженні
+let PIX_CHK = null;
+const pixChk = () => PIX_CHK || (PIX_CHK = (() => { const c = document.createElement('canvas'); c.width = c.height = 2; const g = c.getContext('2d'); g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, 2, 2); g.fillStyle = '#EEF0F6'; g.fillRect(0, 0, 1, 1); g.fillRect(1, 1, 1, 1); return c; })());
+// o: { w, h, imgs } — шари знизу вгору
+function pixPaint(cv, o, v, ghost, hv, mirror) {
+  const d = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight, R = PIX_R, th = PIX_TH;
   if (!W || !H) return;
   if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
   const g = cv.getContext('2d'), { z, ox, oy } = v, iw = o.w * z, ih = o.h * z;
   g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H); g.imageSmoothingEnabled = false;
   const x0 = Math.max(0, Math.floor((R - ox) / z)), x1 = Math.min(o.w, Math.ceil((W - ox) / z)), y0 = Math.max(0, Math.floor((R - oy) / z)), y1 = Math.min(o.h, Math.ceil((H - oy) / z));
   g.save(); g.beginPath(); g.rect(R, R, W - R, H - R); g.clip();
-  if (z >= 3) { const p = g.createPattern(PIX_CHK, 'repeat'); p.setTransform(new DOMMatrix([z, 0, 0, z, ox, oy])); g.fillStyle = p; } else g.fillStyle = '#FFFFFF';
+  if (z >= 3) { const p = g.createPattern(pixChk(), 'repeat'); p.setTransform(new DOMMatrix([z, 0, 0, z, ox, oy])); g.fillStyle = p; } else g.fillStyle = '#FFFFFF';
   g.fillRect(ox, oy, iw, ih);
   if (ghost) { g.globalAlpha = .3; g.drawImage(ghost, ox, oy, iw, ih); g.globalAlpha = 1; }
-  g.drawImage(o.img, ox, oy, iw, ih);
+  o.imgs.forEach(im => g.drawImage(im, ox, oy, iw, ih));
   if (hv) { g.fillStyle = 'rgba(108, 92, 231, .13)'; g.fillRect(ox + hv.x * z, oy, z, ih); g.fillRect(ox, oy + hv.y * z, iw, z); }
   // сітка: тонка — кожна клітинка, темніша — кожні 5, фіолетова — кожні 10 (рахувати як у зошиті в клітинку)
   if (pix.grid) for (const [s, need, col, lw] of [[1, 5, 'rgba(60, 70, 100, .2)', 1], [5, 3, 'rgba(60, 70, 100, .5)', 1], [10, .8, z >= 5 ? 'rgba(108, 92, 231, .85)' : 'rgba(108, 92, 231, .5)', z >= 5 ? 1.5 : 1]]) {
@@ -4974,15 +5045,21 @@ function pixPaint(cv, o, v, ghost, hv, th) {
     for (let k = Math.ceil(y0 / s) * s; k <= y1; k += s) { const p = P(oy + k * z); g.moveTo(Math.max(R, ox), p); g.lineTo(Math.min(W, ox + iw), p); }
     g.stroke();
   }
-  g.strokeStyle = 'rgba(60, 70, 100, .6)'; g.lineWidth = 1; g.strokeRect(Math.round(ox) - .5, Math.round(oy) - .5, Math.round(iw) + 1, Math.round(ih) + 1);
-  if (hv && z >= 4) { g.strokeStyle = '#6C5CE7'; g.lineWidth = 2; g.strokeRect(ox + hv.x * z - 1, oy + hv.y * z - 1, z + 2, z + 2); }
+  if (mirror) { // лінії дзеркала по центру
+    g.setLineDash([6, 4]); g.strokeStyle = '#FF5B7F'; g.lineWidth = 2; g.beginPath();
+    if (mirror.x) { g.moveTo(ox + iw / 2, oy); g.lineTo(ox + iw / 2, oy + ih); }
+    if (mirror.y) { g.moveTo(ox, oy + ih / 2); g.lineTo(ox + iw, oy + ih / 2); }
+    g.stroke(); g.setLineDash([]);
+  }
+  g.strokeStyle = 'rgba(160, 170, 200, .6)'; g.lineWidth = 1; g.strokeRect(Math.round(ox) - .5, Math.round(oy) - .5, Math.round(iw) + 1, Math.round(ih) + 1);
+  if (hv && z >= 4) { g.strokeStyle = '#7C6CFF'; g.lineWidth = 2; g.strokeRect(ox + hv.x * z - 1, oy + hv.y * z - 1, z + 2, z + 2); }
   g.restore();
   // лінійки з номерами стовпчиків і рядків (з 1); номер під курсором — у фіолетовій плашці
   g.fillStyle = th.bar; g.fillRect(0, 0, W, R); g.fillRect(0, 0, R, H);
   g.font = '600 10px Onest, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   const st = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(s => s * z >= String(Math.max(o.w, o.h)).length * 6.5 + 5) || 1000;
   const lab = (n, x, y, on) => {
-    if (on) { const tw = g.measureText(n).width + 8; g.fillStyle = '#6C5CE7'; g.fillRect(x - tw / 2, y - 8, tw, 16); g.fillStyle = '#FFFFFF'; }
+    if (on) { const tw = g.measureText(n).width + 8; g.fillStyle = '#7C6CFF'; g.fillRect(x - tw / 2, y - 8, tw, 16); g.fillStyle = '#FFFFFF'; }
     else g.fillStyle = n % 10 === 0 ? th.ink : th.mute;
     g.fillText(n, x, y);
   };
@@ -4994,72 +5071,137 @@ function pixPaint(cv, o, v, ghost, hv, th) {
   g.strokeStyle = th.line; g.lineWidth = 1; g.beginPath(); g.moveTo(R - .5, 0); g.lineTo(R - .5, H); g.moveTo(0, R - .5); g.lineTo(W, R - .5); g.stroke();
 }
 const pixSame = () => pix.ref && pix.ref.w === pix.w && pix.ref.h === pix.h;
+// 🧭 навігація: весь малюнок зменшено, рамка — що зараз видно на полотні
+function pixNav(root) {
+  const m = root.querySelector('.pxe-mini'), cv = root.querySelector('.pix-cv');
+  if (!m || !m.clientWidth || !pix.v) return;
+  const d = window.devicePixelRatio || 1, W = m.clientWidth, H = m.clientHeight;
+  if (m.width !== Math.round(W * d) || m.height !== Math.round(H * d)) { m.width = Math.round(W * d); m.height = Math.round(H * d); }
+  const g = m.getContext('2d'), k = Math.min((W - 8) / pix.w, (H - 8) / pix.h), x0 = (W - pix.w * k) / 2, y0 = (H - pix.h * k) / 2, v = pix.v;
+  g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#1B1C22'; g.fillRect(0, 0, W, H); g.fillStyle = '#FFFFFF'; g.fillRect(x0, y0, pix.w * k, pix.h * k);
+  g.imageSmoothingEnabled = k < 1; pix.L.forEach(l => { if (l.vis) g.drawImage(l.img, x0, y0, pix.w * k, pix.h * k); });
+  const vx = Math.max(0, (PIX_R - v.ox) / v.z), vy = Math.max(0, (PIX_R - v.oy) / v.z), vw = Math.min(pix.w, (cv.clientWidth - v.ox) / v.z) - vx, vh = Math.min(pix.h, (cv.clientHeight - v.oy) / v.z) - vy;
+  g.strokeStyle = '#FF5B7F'; g.lineWidth = 2; g.strokeRect(x0 + vx * k, y0 + vy * k, vw * k, vh * k);
+  m._t = { k, x0, y0 };
+}
+function pixLayers(root) {
+  const box = root.querySelector('.pxe-ll');
+  if (box._k === pix.lk) return;
+  box._k = pix.lk;
+  box.innerHTML = pix.L.map((l, i) => [l, i]).reverse().map(([l, i]) => `<div class="pxe-li${i === pix.a ? ' on' : ''}" data-lsel="${i}"><button type="button" data-lvis="${i}" title="${l.vis ? 'Сховати' : 'Показати'} шар">${l.vis ? '👁' : '🚫'}</button><canvas width="32" height="32"></canvas><span>${esc(l.name)}</span></div>`).join('');
+  box.querySelectorAll('canvas').forEach((c, j) => {
+    const l = pix.L[pix.L.length - 1 - j], g = c.getContext('2d'), k = Math.min(32 / pix.w, 32 / pix.h);
+    g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, 32, 32); g.imageSmoothingEnabled = k < 1; g.drawImage(l.img, (32 - pix.w * k) / 2, (32 - pix.h * k) / 2, pix.w * k, pix.h * k);
+  });
+}
+function pixOpts(root) {
+  const t = pix.tool, box = root.querySelector('.pxe-ot');
+  if (box.dataset.t === t) return;
+  box.dataset.t = t;
+  const chk = (k, txt, title = '') => `<label class="pxe-ck" title="${title}"><input type="checkbox" data-opt="${k}"${pix[k] ? ' checked' : ''}> ${txt}</label>`;
+  const brush = ['pen', 'eraser', 'line', 'rect', 'ellipse'].includes(t), draw = ['pen', 'line', 'rect', 'ellipse', 'fill'].includes(t);
+  box.innerHTML = `<b class="pxe-tn">${PIX_TOOLS.find(x => x[0] === t)[2].split(' —')[0]}:</b>`
+    + (brush ? `<label class="pxe-sl">Розмір <input type="range" data-opt="size" min="1" max="10" value="${pix.size}"><b>${pix.size}</b></label>${chk('mx', '↔ Дзеркало', 'Малює одразу й навпроти — зліва-справа')}${chk('my', '↕ Дзеркало', 'Малює одразу й навпроти — згори-знизу')}` : '')
+    + (t === 'rect' || t === 'ellipse' ? chk('sfill', 'Заливка', 'Зафарбувати фігуру всередині') : '')
+    + (t === 'fill' ? chk('fall', 'Замінити цей колір усюди', 'Перефарбувати всі клітинки цього кольору на шарі, навіть не поруч') : '')
+    + (draw ? chk('rce', 'Права кнопка стирає', 'Інакше права кнопка малює другим кольором') : '')
+    + ({ pick: '<span class="pxe-hint">Клікни на колір у малюнку · права кнопка — другий колір</span>', move: '<span class="pxe-hint">Тягни, щоб зсунути весь активний шар</span>', hand: '<span class="pxe-hint">Тягни, щоб рухати полотно · коліщатко — масштаб</span>' }[t] || '');
+}
 function pixDraw(root = $('#meApps .apps-body > [data-app="pix"]')) {
   if (!root) return;
   const cv = root.querySelector('.pix-cv');
   if (!cv || !cv.clientWidth) return;
-  if (!pix.v || pix.v.W !== cv.clientWidth || pix.v.H !== cv.clientHeight) pix.v = pix.v ? pixClamp(cv, pix.v, pix) : pixFit(cv, pix);
-  const cs = getComputedStyle(root), th = { bar: cs.getPropertyValue('--surf2').trim() || '#F8F9FF', ink: cs.getPropertyValue('--ink').trim() || '#111', mute: cs.getPropertyValue('--mute').trim() || '#667', line: cs.getPropertyValue('--line').trim() || '#DDE' };
-  const same = pixSame(), rp = root.querySelector('.pix-ref');
-  root.querySelector('.pix-work').classList.toggle('two', !!pix.ref);
-  rp.hidden = !pix.ref;
-  pixPaint(cv, pix, pix.v, same && pix.ghost ? pix.ref.img : null, pix.hov, th);
+  // полотно змінило розмір (зʼявився зразок, повернули телефон): якщо був «весь малюнок» — показуємо весь знову
+  if (!pix.v || pix.v.W !== cv.clientWidth || pix.v.H !== cv.clientHeight) pix.v = pix.v && pix.v.z > pix.v.fz * 1.01 ? pixClamp(cv, pix.v, pix) : pixFit(cv, pix);
+  const same = pixSame(), rp = root.querySelector('.pix-ref'), rcw = root.querySelector('.pxe-refc');
+  root.querySelector('.pxe-stage').classList.toggle('two', !!pix.ref);
+  rp.hidden = rcw.hidden = !pix.ref;
+  const imgs = pix.L.filter(l => l.vis).map(l => l.img);
+  if (pix.prev) imgs.push(pix.pimg);
+  pixPaint(cv, { w: pix.w, h: pix.h, imgs }, pix.v, same && pix.ghost ? pix.ref.img : null, pix.hov, (pix.mx || pix.my) && ['pen', 'eraser', 'line', 'rect', 'ellipse'].includes(pix.tool) ? { x: pix.mx, y: pix.my } : null);
   if (pix.ref) {
-    const rc = rp.querySelector('.pix-cv2');
+    const rc = rcw.querySelector('.pix-cv2');
     if (rp.dataset.id !== pix.ref.id) {
       rp.dataset.id = pix.ref.id;
       rp.querySelector('.pix-ref-t').textContent = `🖼 ${pix.ref.name} · ${pix.ref.w}×${pix.ref.h}`;
       rp.querySelector('.pix-ref-cols').innerHTML = [...new Set(pix.ref.px.filter(Boolean))].slice(0, 48).map(c => `<button type="button" data-pixc="${c}" style="--c:${c}" title="Колір зразка ${c}"></button>`).join('');
     }
-    if (rc.clientWidth) pixPaint(rc, pix.ref, pixRefView(root), null, same ? pix.hov : pix.rhov, th);
+    if (rc.clientWidth) pixPaint(rc, { w: pix.ref.w, h: pix.ref.h, imgs: [pix.ref.img] }, pixRefView(root), null, same ? pix.hov : pix.rhov);
     rp.querySelector('[data-pixghost]').checked = pix.ghost;
     rp.querySelector('[data-pixghost]').disabled = !same;
     let ok = 0, need = 0, extra = 0;
-    if (same) pix.ref.px.forEach((r, i) => { const m = pix.px[i]; if (r) { need++; if (m === r) ok++; } else if (m) extra++; });
+    if (same) pix.ref.px.forEach((r, i) => { const m = pixAt(i); if (r) { need++; if (m === r) ok++; } else if (m) extra++; });
     rp.querySelector('.pix-ref-m').innerHTML = !same ? `⚠️ Розмір полотна інший — зроби ${pix.ref.w}×${pix.ref.h}, щоб звіряти`
       : ok === need && !extra ? '🎉 <b>Готово!</b> Точнісінько як зразок'
       : `✅ <b>${ok}</b> з ${need} клітинок${extra ? ` · ❌ зайвих: ${extra}` : ''}`;
   }
-  const h = pix.hov || (!same && pix.rhov), src = pix.hov ? pix : pix.ref, col = h && src.px[h.y * src.w + h.x];
-  root.querySelector('.pix-pos').innerHTML = h ? `📍 Стовпчик <b>${h.x + 1}</b> · Рядок <b>${h.y + 1}</b>${col ? ` <i style="--c:${col}"></i>` : ''}`
-    : matchMedia('(pointer: coarse)').matches ? '☝️ Палець — малювати · два пальці — рухати й збільшувати' : '🖱 Ліва — малювати · права — стерти · коліщатко — масштаб · пробіл + тягнути — рухати';
-  root.querySelector('.pix-zm b').textContent = Math.round(pix.v.z / pixFitZ(cv, pix) * 100) + '%';
-  cv.style.cursor = pix.tool === 'hand' || pix.space ? 'grab' : 'crosshair';
+  const h = pix.hov || (!same && pix.rhov), col = h && (pix.hov ? pixAt(h.y * pix.w + h.x) : pix.ref.px[h.y * pix.ref.w + h.x]);
+  root.querySelector('.pxe-xy').innerHTML = h ? `X: <b>${h.x + 1}</b> Y: <b>${h.y + 1}</b>${col ? ` <i style="--c:${col}"></i>` : ''}` : 'X: – Y: –';
+  root.querySelector('.pxe-wh').textContent = `Ширина: ${pix.w} · Висота: ${pix.h}`;
+  root.querySelector('.pxe-tip').textContent = matchMedia('(pointer: coarse)').matches ? '☝️ Палець — малювати · два пальці — рухати й збільшувати' : '🖱 Ліва — малювати · права — стерти · коліщатко — масштаб · пробіл — рухати';
+  const fit = pixFitZ(cv, pix), mz = Math.max(fit, 64);
+  root.querySelector('.pxe-zm b').textContent = Math.round(pix.v.z / fit * 100) + '%';
+  const zr = root.querySelector('[data-pixzr]'); if (document.activeElement !== zr) zr.value = mz > fit ? Math.round(Math.log(pix.v.z / fit) / Math.log(mz / fit) * 100) : 0;
+  cv.style.cursor = pix.tool === 'hand' || pix.space ? 'grab' : pix.tool === 'move' ? 'move' : 'crosshair';
   root.querySelectorAll('[data-pixtool]').forEach(b => b.classList.toggle('on', b.dataset.pixtool === pix.tool));
-  root.querySelectorAll('[data-pixc]').forEach(b => b.classList.toggle('on', b.dataset.pixc === pix.c && pix.tool !== 'erase'));
-  root.querySelectorAll('[data-pixn]').forEach(b => b.classList.toggle('on', +b.dataset.pixn === pix.w && pix.w === pix.h));
+  root.querySelectorAll('[data-pixc]').forEach(b => b.classList.toggle('on', b.dataset.pixc === pix.c));
   root.querySelector('.pix-sz').textContent = `${pix.w}×${pix.h}`;
   root.querySelector('[data-pixgrid]').classList.toggle('on', pix.grid);
-  root.querySelector('.pix-own').style.setProperty('--c', pix.c);
+  root.querySelector('[data-pixundo]').disabled = !pix.undo.length;
+  root.querySelector('[data-pixredo]').disabled = !pix.redo.length;
+  root.querySelector('.pxe-c1').style.setProperty('--c', pix.c); root.querySelector('.pxe-c2').style.setProperty('--c', pix.c2);
+  root.querySelector('[data-pixown]').value = pix.c.toLowerCase(); root.querySelector('[data-pixown2]').value = pix.c2.toLowerCase();
+  pixOpts(root); pixLayers(root); pixNav(root);
 }
-const pixHtml = () => `<div class="pix">
-  <div class="pix-bar">
-    <span class="pix-grp">${[['pen', '✏️', 'Олівець (ліва кнопка миші)'], ['erase', '🧽', 'Гумка (або права кнопка миші)'], ['fill', '🪣', 'Заливка'], ['pick', '💧', 'Піпетка — взяти колір з малюнка'], ['hand', '✋', 'Рука — рухати полотно (або пробіл + тягнути)']].map(([k, i, t]) => `<button type="button" data-pixtool="${k}" title="${t}">${i}</button>`).join('')}</span>
-    <span class="pix-grp"><button type="button" data-pixundo title="Відмінити (Ctrl+Z)">↶</button><button type="button" data-pixgrid title="Сітка">#</button><button type="button" data-pixclear title="Очистити">🗑</button></span>
-    <span class="pix-grp pix-n">${[16, 32, 64, 100].map(n => `<button type="button" data-pixn="${n}" title="Полотно ${n}×${n}">${n}</button>`).join('')}<button type="button" data-pixsize title="Свій розмір — до 1000×1000">📐 <span class="pix-sz"></span></button></span>
-    ${typeof PIX_ART !== 'undefined' ? '<button type="button" class="pix-ex" data-pixart>🖼 Приклади</button>' : ''}
+const pixHtml = () => `<div class="pix pxe">
+  <div class="pxe-menu">
+    <button type="button" data-pixsize title="Розмір полотна — до 1000×1000">📐 <span>Розмір</span> <b class="pix-sz"></b></button>
+    ${typeof PIX_ART !== 'undefined' ? '<button type="button" class="pxe-hot" data-pixart>🖼 <span>Приклади</span></button>' : ''}
+    <button type="button" data-pixundo title="Назад (Ctrl+Z)">↶ <span>Назад</span></button><button type="button" data-pixredo title="Вперед (Ctrl+Y)">↷ <span>Вперед</span></button>
+    <button type="button" data-pixgrid title="Сітка">▦ <span>Сітка</span></button><button type="button" data-pixclear title="Очистити активний шар">🗑 <span>Очистити</span></button>
+    <span class="pxe-sp"></span>
+    <button type="button" data-pixpng title="Завантажити PNG">💾 <span>PNG</span></button><button type="button" class="pxe-sub" data-pixsub>📤 Здати як ДЗ</button>
   </div>
-  <div class="pix-cols">${PIX_COLORS.map(c => `<button type="button" data-pixc="${c}" style="--c:${c}" aria-label="Колір ${c}"></button>`).join('')}<label class="pix-own" title="Свій колір"><input type="color" data-pixown value="#E53935"><span>🎨</span></label></div>
-  <div class="pix-work">
-    <div class="pix-main"><canvas class="pix-cv" aria-label="Полотно для піксель-арту"></canvas>
-      <div class="pix-st"><span class="pix-pos"></span><span class="pix-zm"><button type="button" data-pixz="-1" title="Зменшити">−</button><b></b><button type="button" data-pixz="1" title="Збільшити">+</button><button type="button" data-pixz="0" title="Показати весь малюнок">⊡</button></span></div></div>
-    <div class="pix-ref" hidden>
-      <div class="pix-ref-h"><b class="pix-ref-t"></b><button type="button" class="pix-ref-x" data-pixrefx title="Сховати зразок">✕</button></div>
-      <canvas class="pix-cv pix-cv2" aria-label="Зразок — торкнись клітинки, щоб узяти її колір"></canvas>
+  <div class="pxe-opts"><div class="pxe-ot"></div><span class="pxe-xy"></span></div>
+  <div class="pxe-tools">
+    <div class="pxe-tg">${PIX_TOOLS.map(([k, i, t, key]) => `<button type="button" data-pixtool="${k}" title="${t} (${key})">${i}</button>`).join('')}</div>
+    <div class="pxe-cc"><label class="pxe-c2" title="Другий колір (права кнопка, якщо вона не стирає)"><input type="color" data-pixown2></label><label class="pxe-c1" title="Основний колір"><input type="color" data-pixown></label><button type="button" data-pixswap title="Поміняти кольори (X)">⇄</button></div>
+  </div>
+  <div class="pxe-stage">
+    <div class="pix-main"><canvas class="pix-cv" aria-label="Полотно для піксель-арту"></canvas><span class="pxe-wh"></span></div>
+    <div class="pxe-refc" hidden><canvas class="pix-cv pix-cv2" aria-label="Зразок — торкнись клітинки, щоб узяти її колір"></canvas><span class="pxe-wh2">🖼 Зразок — клікни клітинку, щоб узяти колір</span></div>
+    <p class="pxe-tip"></p>
+  </div>
+  <div class="pxe-side">
+    <section class="pxe-nav"><h5>🧭 Навігація</h5><canvas class="pxe-mini"></canvas>
+      <div class="pxe-zm"><button type="button" data-pixz="-1" title="Зменшити">−</button><input type="range" data-pixzr min="0" max="100" aria-label="Масштаб"><button type="button" data-pixz="1" title="Збільшити">+</button><button type="button" data-pixz="0" title="Показати весь малюнок">⊡</button><b></b></div></section>
+    <section class="pix-ref" hidden>
+      <h5><span class="pix-ref-t"></span><button type="button" class="pix-ref-x" data-pixrefx title="Сховати зразок">✕</button></h5>
       <div class="pix-ref-m"></div>
-      <div class="pix-ref-f"><label class="pix-gh"><input type="checkbox" data-pixghost> 👻 Підказка під моїм малюнком</label><span class="pix-ref-cols"></span></div>
-    </div>
+      <label class="pxe-ck"><input type="checkbox" data-pixghost> 👻 Підказка під моїм малюнком</label>
+      <div class="pix-ref-cols"></div>
+    </section>
+    <section class="pxe-lay"><h5>🗂 Шари <span><button type="button" data-lop="add" title="Новий шар">＋</button><button type="button" data-lop="dup" title="Копія шару">⧉</button><button type="button" data-lop="up" title="Вище">▲</button><button type="button" data-lop="dn" title="Нижче">▼</button><button type="button" data-lop="del" title="Видалити шар">🗑</button></span></h5><div class="pxe-ll"></div></section>
+    <section class="pxe-pal"><h5>🎨 Палітра <small>ліва — основний, права — другий</small></h5><div class="pxe-pc">${PIX_COLORS.map(c => `<button type="button" data-pixc="${c}" style="--c:${c}" aria-label="Колір ${c}"></button>`).join('')}</div></section>
   </div>
-  <div class="pix-act"><button type="button" class="btn" data-pixsub>📤 Здати як ДЗ</button><button type="button" class="ghost link-btn" data-pixpng>💾 Завантажити PNG</button></div>
 </div>`;
 async function pixResize(w, h) {
   if (w === pix.w && h === pix.h) return;
   let lost = false;
-  for (let i = 0; i < pix.px.length && !lost; i++) lost = !!pix.px[i] && (i % pix.w >= w || (i / pix.w | 0) >= h);
+  for (const l of pix.L) for (let i = 0; i < l.px.length && !lost; i++) lost = !!l.px[i] && (i % pix.w >= w || (i / pix.w | 0) >= h);
   if (lost && !await ask(`Зменшити до ${w}×${h}?`, 'Частина малюнка за межами нового розміру зникне. Повернути можна кнопкою ↶.', 'Зменшити')) return;
-  const px = pixBlank(w, h);
-  for (let y = 0; y < Math.min(h, pix.h); y++) for (let x = 0; x < Math.min(w, pix.w); x++) px[y * w + x] = pix.px[y * pix.w + x];
-  pixUndoPush({ full: { w: pix.w, h: pix.h, px: pix.px } }); pixSetAll({ w, h, px }); pixSave();
+  const snap = pixSnap(), ow = pix.w, oh = pix.h;
+  const L = pix.L.map(l => { const px = pixBlank(w, h); for (let y = 0; y < Math.min(h, oh); y++) for (let x = 0; x < Math.min(w, ow); x++) px[y * w + x] = l.px[y * ow + x]; return { name: l.name, vis: l.vis, px }; });
+  pixState({ w, h, a: pix.a, L }); pixUndoPush({ all: snap }); pixSave();
+}
+function pixLayerOp(op) {
+  const snap = pixSnap(), L = pix.L.slice(), a = pix.a;
+  if (op === 'add' || op === 'dup') { if (L.length >= PIX_LMAX) return toast(`Максимум ${PIX_LMAX} шарів`); L.splice(a + 1, 0, pixLayer(op === 'dup' ? L[a].name + ' копія' : 'Шар ' + ++pix.ln, op === 'dup' ? L[a].px.slice() : null)); pix.a = a + 1; }
+  else if (op === 'del') { if (L.length < 2) return toast('Має лишитись хоча б один шар'); L.splice(a, 1); pix.a = Math.max(0, a - 1); }
+  else if (op === 'up' && a < L.length - 1) { [L[a], L[a + 1]] = [L[a + 1], L[a]]; pix.a = a + 1; }
+  else if (op === 'dn' && a > 0) { [L[a], L[a - 1]] = [L[a - 1], L[a]]; pix.a = a - 1; }
+  else return;
+  pix.L = L; pixUndoPush({ all: snap }); pix.lk++; pixSave();
 }
 const pixArtCache = {};
 const pixArtGet = t => pixArtCache[t.id] || (pixArtCache[t.id] = t.make());
@@ -5100,8 +5242,8 @@ function pixGallery(el) {
       const id = b.dataset.pgref || b.dataset.pgopen, art = id && PIX_ART.find(a => a.id === id);
       if (!art) return;
       const o = pixArtGet(art), root = d._el, keep = b.dataset.pgref && o.w === pix.w && o.h === pix.h;
-      if (!keep && pix.px.some(Boolean) && !await ask(b.dataset.pgref ? `Нове полотно ${o.w}×${o.h}?` : `Відкрити «${art.name}»?`, 'Твій теперішній малюнок зникне з полотна. Повернути можна кнопкою ↶.', b.dataset.pgref ? 'Почати' : 'Відкрити', false)) return;
-      if (!keep) { pixUndoPush({ full: { w: pix.w, h: pix.h, px: pix.px } }); pixSetAll({ w: o.w, h: o.h, px: b.dataset.pgref ? pixBlank(o.w, o.h) : o.px.slice() }); pixSave(); }
+      if (!keep && pixHas() && !await ask(b.dataset.pgref ? `Нове полотно ${o.w}×${o.h}?` : `Відкрити «${art.name}»?`, 'Твій теперішній малюнок зникне з полотна. Повернути можна кнопкою ↶.', b.dataset.pgref ? 'Почати' : 'Відкрити', false)) return;
+      if (!keep) { const snap = pixSnap(); pixState({ w: o.w, h: o.h, a: 0, L: [{ name: b.dataset.pgref ? 'Шар 1' : art.name, vis: true, px: b.dataset.pgref ? pixBlank(o.w, o.h) : o.px.slice() }] }); pixUndoPush({ all: snap }); pixSave(); }
       if (b.dataset.pgref) pixRefSet(art); else { pix.ref = null; localStorage.removeItem('rozklad-pixref'); }
       d.close(); pixDraw(root);
       requestAnimationFrame(() => pixDraw(root)); // друга колонка зʼявилась — перерахувати розміри
@@ -5115,10 +5257,10 @@ function pixSizeDlg(el) {
   let d = $('#pixSizeDlg');
   if (!d) {
     d = document.createElement('dialog'); d.id = 'pixSizeDlg';
-    d.innerHTML = `<form method="dialog"><button type="button" class="x" aria-label="Закрити">✕</button><h3>📐 Свій розмір полотна</h3>
+    d.innerHTML = `<form method="dialog"><button type="button" class="x" aria-label="Закрити">✕</button><h3>📐 Розмір полотна</h3>
       <div class="pix-szf"><label>Ширина<input type="number" name="w" min="1" max="${PIX_MAX}" required></label><span>×</span><label>Висота<input type="number" name="h" min="1" max="${PIX_MAX}" required></label></div>
       <p class="muted small">Від 1 до ${PIX_MAX} клітинок. Намальоване залишиться у верхньому лівому куті.</p>
-      <div class="pix-szp">${[[8, 8], [24, 24], [48, 48], [64, 32], [128, 128], [200, 150], [500, 500], [1000, 1000]].map(([w, h]) => `<button type="button" data-sz="${w}x${h}">${w}×${h}</button>`).join('')}</div>
+      <div class="pix-szp">${[[16, 16], [32, 32], [64, 64], [100, 100], [8, 8], [24, 24], [48, 48], [64, 32], [128, 128], [200, 150], [500, 500], [1000, 1000]].map(([w, h]) => `<button type="button" data-sz="${w}x${h}">${w}×${h}</button>`).join('')}</div>
       <button class="btn" value="ok">Готово</button></form>`;
     document.body.append(d);
     d.querySelector('.x').onclick = () => d.close();
@@ -5134,48 +5276,51 @@ function pixSizeDlg(el) {
 }
 function pixMount(el) {
   pixLoad(); el.innerHTML = pixHtml();
-  const cv = el.querySelector('.pix-cv'), rc = el.querySelector('.pix-cv2');
-  let raf = 0, mode = null, last = null, pan = null, pinch = null;
+  const cv = el.querySelector('.pix-cv'), rc = el.querySelector('.pix-cv2'), mini = el.querySelector('.pxe-mini');
+  let raf = 0, mode = null, last = null, pan = null, pinch = null, col = '', sh = null, mv = null;
   const redraw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; pixDraw(el); }); };
   const pts = new Map();
   // html{zoom} на великих моніторах: екранні px миші ≠ CSS px полотна — ділимо на справжній масштаб
   const pos = (c, e) => { const r = c.getBoundingClientRect(), k = r.width / c.clientWidth || 1; return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k }; };
   const objOf = c => c === cv ? pix : pix.ref, viewOf = c => c === cv ? pix.v : pixRefView(el);
-  const cellOf = (c, p) => { const o = objOf(c), v = viewOf(c), x = Math.floor((p.x - v.ox) / v.z), y = Math.floor((p.y - v.oy) / v.z); return p.x < PIX_R || p.y < PIX_R || x < 0 || y < 0 || x >= o.w || y >= o.h ? null : { x, y }; };
-  // між двома точками малюємо лінію клітинок — швидкий рух мишею не лишає дірок
-  const seg = (a, b, f) => { let { x: x0, y: y0 } = a; const dx = Math.abs(b.x - x0), dy = -Math.abs(b.y - y0), sx = x0 < b.x ? 1 : -1, sy = y0 < b.y ? 1 : -1; let e = dx + dy;
-    for (;;) { f(x0, y0); if (x0 === b.x && y0 === b.y) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } };
-  const apply = (p, kind) => {
-    const q = cellOf(cv, p);
-    if (!q) { last = null; return; }
-    const i = q.y * pix.w + q.x;
-    if (kind === 'pick') { if (pix.px[i]) { pix.c = pix.px[i]; pix.tool = 'pen'; } return; }
-    if (kind === 'fill') return pixFill(i, pix.c);
-    const col = kind === 'erase' ? '' : pix.c;
-    seg(last || q, q, (x, y) => pixPaintCell(y * pix.w + x, col)); last = q;
+  const rawCell = (c, p) => { const v = viewOf(c); return { x: Math.floor((p.x - v.ox) / v.z), y: Math.floor((p.y - v.oy) / v.z) }; };
+  const cellOf = (c, p) => { const o = objOf(c), q = rawCell(c, p); return p.x < PIX_R || p.y < PIX_R || q.x < 0 || q.y < 0 || q.x >= o.w || q.y >= o.h ? null : q; };
+  const put = q => pixStamp(q.x, q.y, (x, y) => pixPaintCell(y * pix.w + x, col));
+  // попередній вигляд фігури: окреме прозоре полотно поверх шарів, поки кнопку не відпустили
+  const preview = () => {
+    if (!pix.pimg || pix.pimg.width !== pix.w || pix.pimg.height !== pix.h) { pix.pimg = document.createElement('canvas'); pix.pimg.width = pix.w; pix.pimg.height = pix.h; }
+    const g = pix.pimg.getContext('2d'); g.clearRect(0, 0, pix.w, pix.h); g.fillStyle = col || 'rgba(255, 255, 255, .85)';
+    pixShape(sh.t, sh.a, sh.b, pix.sfill).forEach(([x, y]) => pixStamp(x, y, (X, Y) => g.fillRect(X, Y, 1, 1)));
+    pix.prev = true;
   };
+  const hiddenLayer = () => { if (pixAL().vis) return false; toast('Цей шар прихований — увімкни 👁, щоб малювати на ньому'); return true; };
   const down = (c, e) => {
     if (c === rc && !pix.ref) return;
     e.preventDefault(); c.setPointerCapture?.(e.pointerId);
     const p = pos(c, e); pts.set(e.pointerId, p);
     if (pts.size === 2) {
-      if (mode === 'pen' || mode === 'erase') pixStrokeCancel();
+      if (mode === 'draw') pixCancel();
+      if (mode === 'shape') pix.prev = false;
+      if (mode === 'move' && mv) { mv.l.px = mv.px0; mv.l.img = pixImg({ w: pix.w, h: pix.h, px: mv.px0 }); }
       const [a, b] = [...pts.values()];
       pinch = { c, d: Math.hypot(a.x - b.x, a.y - b.y) || 1, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, v: { ...viewOf(c) } }; mode = 'pinch'; return redraw();
     }
     if (pts.size > 2) return;
     if (c === rc) { // зразок лише для перегляду: клік бере колір, перетягування рухає
-      const q = cellOf(rc, p), col = q && pix.ref.px[q.y * pix.ref.w + q.x];
-      if (e.button === 0 && col) { pix.c = col; if (pix.tool !== 'fill') pix.tool = 'pen'; }
+      const q = cellOf(rc, p), rcol = q && pix.ref.px[q.y * pix.ref.w + q.x];
+      if (rcol) { if (e.button === 2) pix.c2 = rcol; else { pix.c = rcol; if (!['pen', 'fill', 'line', 'rect', 'ellipse'].includes(pix.tool)) pix.tool = 'pen'; } }
       mode = 'pan'; pan = { p, v: { ...viewOf(c) } }; return redraw();
     }
     if (e.button === 1 || pix.space || pix.tool === 'hand') { mode = 'pan'; pan = { p, v: { ...pix.v } }; return; }
-    mode = e.button === 2 ? 'erase' : e.button === 0 ? pix.tool : null;
-    if (!mode || mode === 'hand') return void (mode = null);
-    if (mode === 'pick') { apply(p, 'pick'); mode = null; return redraw(); }
-    pix.cur = new Map(); last = null; apply(p, mode);
-    if (mode === 'fill') { pixStrokeEnd(); mode = null; }
-    redraw();
+    if (e.button !== 0 && e.button !== 2) return;
+    const t = pix.tool, q = cellOf(cv, p);
+    col = t === 'eraser' ? '' : e.button === 2 ? (pix.rce ? '' : pix.c2) : pix.c;
+    if (t === 'pick') { const c2 = q && pixAt(q.y * pix.w + q.x); if (c2) { if (e.button === 2) pix.c2 = c2; else { pix.c = c2; pix.tool = 'pen'; } } return redraw(); }
+    if (t === 'move') { if (hiddenLayer()) return; mode = 'move'; mv = { l: pixAL(), px0: pixAL().px, a: rawCell(cv, p), dx: 0, dy: 0 }; return; }
+    if (!q || hiddenLayer()) return;
+    if (t === 'fill') { pixBegin(); pixFill(q.y * pix.w + q.x, col, pix.fall); pixEnd(); return redraw(); }
+    if (t === 'line' || t === 'rect' || t === 'ellipse') { mode = 'shape'; sh = { t, a: q, b: q }; preview(); return redraw(); }
+    mode = 'draw'; pixBegin(); last = q; put(q); redraw();
   };
   const move = (c, e) => {
     if (c === rc && !pix.ref) return;
@@ -5188,16 +5333,27 @@ function pixMount(el) {
       return redraw();
     }
     if (mode === 'pan') { const v = viewOf(c); v.ox = pan.v.ox + p.x - pan.p.x; v.oy = pan.v.oy + p.y - pan.p.y; pixClamp(c, v, objOf(c)); return redraw(); }
-    if (mode === 'pen' || mode === 'erase') apply(p, mode);
+    if (mode === 'move') {
+      const q = rawCell(cv, p), dx = q.x - mv.a.x, dy = q.y - mv.a.y;
+      if (dx !== mv.dx || dy !== mv.dy) { mv.dx = dx; mv.dy = dy; mv.l.px = pixShift(mv.px0, dx, dy); mv.l.img = pixImg({ w: pix.w, h: pix.h, px: mv.l.px }); }
+    }
     const q = cellOf(c, p);
+    if (mode === 'draw' && q) { pixSeg(last || q, q, (x, y) => put({ x, y })); last = q; } else if (mode === 'draw') last = null;
+    if (mode === 'shape' && c === cv) {
+      const r = rawCell(cv, p), b = { x: Math.max(0, Math.min(pix.w - 1, r.x)), y: Math.max(0, Math.min(pix.h - 1, r.y)) };
+      if (b.x !== sh.b.x || b.y !== sh.b.y) { sh.b = b; preview(); }
+    }
     if (c === cv || pixSame()) { pix.hov = q; pix.rhov = null; } else { pix.rhov = q; pix.hov = null; }
     redraw();
   };
   const up = (c, e) => {
     if (!pts.has(e.pointerId)) return;
     pts.delete(e.pointerId);
-    if (mode === 'pen' || mode === 'erase') pixStrokeEnd();
+    if (mode === 'draw') pixEnd();
+    if (mode === 'shape') { pix.prev = false; pixBegin(); pixShape(sh.t, sh.a, sh.b, pix.sfill).forEach(([x, y]) => put({ x, y })); pixEnd(); }
+    if (mode === 'move' && (mv.dx || mv.dy)) { pixUndoPush({ l: mv.l, px: mv.px0 }); pix.lk++; pixSave(); }
     if (!pts.size) { mode = null; last = null; } else if (mode === 'pinch') mode = 'hold'; // другий палець ще на екрані — нічого не малюємо
+    else mode = 'hold';
     redraw();
   };
   [cv, rc].forEach(c => {
@@ -5208,23 +5364,41 @@ function pixMount(el) {
     c.oncontextmenu = e => e.preventDefault(); // права кнопка — гумка, без меню браузера
     c.addEventListener('wheel', e => { if (c === rc && !pix.ref) return; e.preventDefault(); const p = pos(c, e); pixZoom(c, viewOf(c), objOf(c), e.deltaY < 0 ? 1.25 : .8, p.x, p.y); redraw(); }, { passive: false });
   });
+  // навігація: клік чи перетягування по мінікарті переносить туди полотно
+  const navGo = e => { const t = mini._t; if (!t) return; const p = pos(mini, e), x = (p.x - t.x0) / t.k, y = (p.y - t.y0) / t.k, v = pix.v;
+    v.ox = PIX_R + (cv.clientWidth - PIX_R) / 2 - x * v.z; v.oy = PIX_R + (cv.clientHeight - PIX_R) / 2 - y * v.z; pixClamp(cv, v, pix); redraw(); };
+  mini.onpointerdown = e => { e.preventDefault(); mini.setPointerCapture?.(e.pointerId); mini._d = true; navGo(e); };
+  mini.onpointermove = e => { if (mini._d) navGo(e); };
+  mini.onpointerup = mini.onpointercancel = () => { mini._d = false; };
   new ResizeObserver(redraw).observe(cv);
-  const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+  const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox' || e.target.isContentEditable;
+  const KEYS = Object.fromEntries(PIX_TOOLS.map(t => ['Key' + t[3], t[0]]));
   document.addEventListener('keydown', e => {
-    if (appOpen !== 'pix' || typing(e) || document.querySelector('dialog[open]')) return;
-    if (e.code === 'Space') { e.preventDefault(); if (!pix.space) { pix.space = true; redraw(); } }
-    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); pixUndo(); redraw(); }
+    if (appOpen !== 'pix' || typing(e) || document.querySelector('dialog[open]') || !el.isConnected) return;
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (e.code === 'Space') { e.preventDefault(); if (!pix.space) { pix.space = true; redraw(); } return; }
+    if (ctrl && (e.code === 'KeyY' || (e.code === 'KeyZ' && e.shiftKey))) { e.preventDefault(); pixRedo(); return redraw(); }
+    if (ctrl && e.code === 'KeyZ') { e.preventDefault(); pixUndo(); return redraw(); }
+    if (ctrl || e.altKey) return;
+    if (KEYS[e.code]) { pix.tool = KEYS[e.code]; return redraw(); }
+    if (e.code === 'KeyX') { [pix.c, pix.c2] = [pix.c2, pix.c]; return redraw(); }
+    if (e.code === 'BracketLeft' || e.code === 'BracketRight') { pix.size = Math.max(1, Math.min(10, pix.size + (e.code === 'BracketRight' ? 1 : -1))); el.querySelector('.pxe-ot').dataset.t = ''; return redraw(); }
   });
   document.addEventListener('keyup', e => { if (e.code === 'Space' && pix.space) { pix.space = false; redraw(); } });
+  el.addEventListener('contextmenu', e => { const b = e.target.closest('[data-pixc]'); if (!b) return; e.preventDefault(); pix.c2 = b.dataset.pixc; pixDraw(el); });
   el.onclick = async e => {
-    const b = e.target.closest('button');
+    const b = e.target.closest('button, [data-lsel]');
     if (!b) return;
     if (b.dataset.pixtool) pix.tool = b.dataset.pixtool;
-    if (b.dataset.pixc) { pix.c = b.dataset.pixc; if (pix.tool === 'erase' || pix.tool === 'pick' || pix.tool === 'hand') pix.tool = 'pen'; }
+    if (b.dataset.pixc) { pix.c = b.dataset.pixc; if (['eraser', 'pick', 'hand', 'move'].includes(pix.tool)) pix.tool = 'pen'; }
+    if (b.matches('[data-pixswap]')) [pix.c, pix.c2] = [pix.c2, pix.c];
     if (b.matches('[data-pixgrid]')) pix.grid = !pix.grid;
     if (b.matches('[data-pixundo]')) pixUndo();
-    if (b.matches('[data-pixclear]') && pix.px.some(Boolean) && await ask('Очистити малюнок?', 'Зникне все намальоване. Повернути можна кнопкою ↶.', 'Очистити')) { pixUndoPush({ full: { w: pix.w, h: pix.h, px: pix.px } }); pixSetAll({ w: pix.w, h: pix.h, px: pixBlank(pix.w, pix.h) }); pixSave(); }
-    if (b.dataset.pixn) await pixResize(+b.dataset.pixn, +b.dataset.pixn);
+    if (b.matches('[data-pixredo]')) pixRedo();
+    if (b.matches('[data-pixclear]') && pixAL().px.some(Boolean) && await ask('Очистити шар?', `Зникне все намальоване на шарі «${pixAL().name}». Повернути можна кнопкою ↶.`, 'Очистити')) { const l = pixAL(); pixUndoPush({ l, px: l.px }); l.px = pixBlank(pix.w, pix.h); l.img = pixImg({ w: pix.w, h: pix.h, px: l.px }); pix.lk++; pixSave(); }
+    if (b.dataset.lop) pixLayerOp(b.dataset.lop);
+    if (b.dataset.lvis) { const l = pix.L[+b.dataset.lvis]; l.vis = !l.vis; pix.lk++; pixSave(); }
+    else if (b.dataset.lsel) { pix.a = +b.dataset.lsel; pix.lk++; }
     if (b.matches('[data-pixsize]')) return pixSizeDlg(el);
     if (b.matches('[data-pixart]')) return pixGallery(el);
     if (b.matches('[data-pixrefx]')) { pix.ref = null; localStorage.removeItem('rozklad-pixref'); requestAnimationFrame(() => pixDraw(el)); }
@@ -5233,13 +5407,23 @@ function pixMount(el) {
     if (b.matches('[data-pixsub]')) return pixSubmit();
     pixDraw(el);
   };
-  el.querySelector('[data-pixghost]').onchange = e => { pix.ghost = e.target.checked; pixDraw(el); };
-  el.querySelector('[data-pixown]').oninput = e => { pix.c = e.target.value.toUpperCase(); if (pix.tool === 'erase' || pix.tool === 'pick' || pix.tool === 'hand') pix.tool = 'pen'; pixDraw(el); };
+  el.addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset.opt === 'size') { pix.size = +t.value; t.nextElementSibling.textContent = t.value; return redraw(); }
+    if (t.matches('[data-pixzr]')) { const fit = pixFitZ(cv, pix), mz = Math.max(fit, 64), z = fit * (mz / fit) ** (t.value / 100); pixZoom(cv, pix.v, pix, z / pix.v.z, cv.clientWidth / 2 + PIX_R / 2, cv.clientHeight / 2 + PIX_R / 2); return redraw(); }
+    if (t.matches('[data-pixown]')) { pix.c = t.value.toUpperCase(); if (['eraser', 'pick', 'hand', 'move'].includes(pix.tool)) pix.tool = 'pen'; return redraw(); }
+    if (t.matches('[data-pixown2]')) { pix.c2 = t.value.toUpperCase(); return redraw(); }
+  });
+  el.addEventListener('change', e => {
+    const t = e.target;
+    if (t.type === 'checkbox' && t.dataset.opt) { pix[t.dataset.opt] = t.checked; return redraw(); }
+    if (t.matches('[data-pixghost]')) { pix.ghost = t.checked; redraw(); }
+  });
   pixDraw(el);
 }
 // «Здати як ДЗ»: малюнок кладемо файлом у звичайну форму здачі останнього ДЗ — учень може дописати коментар
 function pixSubmit() {
-  if (!pix.px.some(Boolean)) return toast('Спершу намалюй щось 🎨');
+  if (!pixHas()) return toast('Спершу намалюй щось 🎨');
   const note = (me.notes || []).find(x => x.homework);
   if (!note) return toast('Зараз немає ДЗ, яке можна здати. Можеш завантажити малюнок кнопкою «💾 PNG»');
   pixPng('#FFFFFF').toBlob(blob => {
