@@ -57,8 +57,9 @@ function lxExec(lang, code, input) {
     lxW.postMessage({ lang: 'py', code: pre + code, input: '', answers: [], seed: 1 });
   });
 }
-let lx = null; // { lang, id }
-function lxTaskOpen(lang) {
+let lx = null; // { lang, id, wk? — тиждень задачі тижня }
+const lxT = () => lx.wk ? wkTask(lx.wk) : LX_TASKS.find(t => t.id === lx.id);
+function lxTaskOpen(lang, wk) {
   if (!LX_LANGS[lang]) return;
   let dlg = $('#lxTaskDlg');
   if (!dlg) {
@@ -74,16 +75,23 @@ function lxTaskOpen(lang) {
       if (a === 'close') return dlg.close();
       if (a === 'pick') { lx.id = b.dataset.id; return lxTaskDraw(); }
       if (a === 'check') return lxCheck();
-      if (a === 'hint') { b.outerHTML = `<p class="lx-hint">💡 ${esc(LX_TASKS.find(t => t.id === lx.id).hint)}</p>`; }
+      if (a === 'hint') { b.outerHTML = `<p class="lx-hint">💡 ${esc(lxT().hint)}</p>`; }
+      if (a === 'lang') { lx.lang = b.dataset.l; try { localStorage.setItem('rozklad-wk-lang', lx.lang); } catch {} return lxTaskDraw(); }
       if (a === 'reset') { const c = lxGet('code', {}); delete c[lx.id + '_' + lx.lang]; lxPut('code', c); lxTaskDraw(); }
     });
   }
   const solved = lxGet('solved', {});
-  lx = { lang, id: (LX_TASKS.find(t => !solved[t.id]?.[lang]) || LX_TASKS[0]).id };
+  lx = wk ? { lang, id: wkTask(wk).id, wk } : { lang, id: (LX_TASKS.find(t => !solved[t.id]?.[lang]) || LX_TASKS[0]).id };
+  dlg.classList.toggle('wk-mode', !!wk);
   lxTaskDraw();
   if (!dlg.open) dlg.showModal();
 }
 function lxTaskList() {
+  if (lx.wk) { const d = $('#lxTaskDlg'), m = meWeekly[lx.wk];
+    d.querySelector('h3').textContent = '⚡ Задача тижня';
+    d.querySelector('.lx-prog').innerHTML = `<b>${m?.ok ? '✅ розвʼязано' : `приз +${WK_PRIZE} 🪙`}</b> · ${wkLeft(lx.wk)}`;
+    d.querySelector('.lx-list').innerHTML = wkBoardHtml(lx.wk);
+    return; }
   const dlg = $('#lxTaskDlg'), solved = lxGet('solved', {}), n = LX_TASKS.filter(t => solved[t.id]?.[lx.lang]).length;
   dlg.querySelector('h3').textContent = `🏆 Задачі · ${LX_LANGS[lx.lang]}`;
   dlg.querySelector('.lx-prog').innerHTML = `<b>${n}</b> / ${LX_TASKS.length} розвʼязано<i style="width:${Math.round(n / LX_TASKS.length * 100)}%"></i>`;
@@ -91,10 +99,10 @@ function lxTaskList() {
 }
 function lxTaskDraw() {
   lxTaskList();
-  const dlg = $('#lxTaskDlg'), solved = lxGet('solved', {}), T = LX_TASKS.find(t => t.id === lx.id);
+  const dlg = $('#lxTaskDlg'), solved = lxGet('solved', {}), T = lxT();
   const code = lxGet('code', {})[T.id + '_' + lx.lang] ?? LX_START[lx.lang];
   const main = dlg.querySelector('.lx-main');
-  main.innerHTML = `<div class="lx-task"><h4>${esc(T.t)} <small>${'★'.repeat(T.lv)}${'☆'.repeat(3 - T.lv)}</small>${solved[T.id]?.[lx.lang] ? ' <em class="lx-done">✅ розвʼязано</em>' : ''}</h4><p>${T.d}</p>
+  main.innerHTML = `${lx.wk ? `<div class="wk-langs" role="group" aria-label="Мова програмування">${Object.entries(LX_LANGS).map(([k, t]) => `<button type="button" data-lxt="lang" data-l="${k}" class="${k === lx.lang ? 'on' : ''}">${t}</button>`).join('')}</div>` : ''}<div class="lx-task"><h4>${esc(T.t)} <small>${'★'.repeat(T.lv)}${'☆'.repeat(3 - T.lv)}</small>${(lx.wk ? meWeekly[lx.wk]?.ok : solved[T.id]?.[lx.lang]) ? ' <em class="lx-done">✅ розвʼязано</em>' : ''}</h4><p>${T.d}</p>
     <div class="lx-ex">${T.tests.slice(0, 2).map(([i, o]) => `<div><span>Ввід</span><pre>${esc(i)}</pre><span>Вивід</span><pre>${esc(o)}</pre></div>`).join('')}</div>
     <p class="muted small">Кожне значення вводу — з нового рядка. Підказки на кшталт «Введи число:» писати можна: перевіряємо лише останні рядки відповіді.</p></div>
     <div class="lx-ed"></div>
@@ -105,7 +113,7 @@ function lxTaskDraw() {
   dlg.querySelector('.lx-list .on')?.scrollIntoView({ block: 'nearest' });
 }
 async function lxCheck() {
-  const dlg = $('#lxTaskDlg'), T = LX_TASKS.find(t => t.id === lx.id), me0 = lx.id + lx.lang, lang = lx.lang;
+  const dlg = $('#lxTaskDlg'), T = lxT(), me0 = lx.id + lx.lang, lang = lx.lang, wk = lx.wk;
   const code = dlg.querySelector('.lx-ed textarea').value, res = dlg.querySelector('.lx-res'), btn = dlg.querySelector('[data-lxt="check"]');
   if (!code.trim() || code.trim() === LX_START[lang].trim()) return toast('Спершу напиши розвʼязок 🙂');
   btn.disabled = true;
@@ -126,6 +134,7 @@ async function lxCheck() {
     li.innerHTML = `${ok ? '✅' : '❌'} Тест ${i + 1}${ok ? '' : `<div class="lx-diff"><span>Ввід</span><pre>${esc(inp)}</pre><span>Очікували</span><pre>${esc(exp)}</pre><span>Отримали</span><pre>${esc((r.out || '').trim().slice(-600) || '(нічого)')}${r.err ? `\n⚠️ ${esc(r.err)}` : ''}</pre></div>`}`;
   }
   btn.disabled = false;
+  if (wk) return wkTry(wk, pass === T.tests.length, code, lang, res), lxTaskList();
   if (pass !== T.tests.length) return;
   const solved = lxGet('solved', {}), first = !solved[T.id]?.[lang];
   solved[T.id] = { ...solved[T.id], [lang]: Date.now() }; lxPut('solved', solved);
@@ -138,6 +147,93 @@ async function lxCheck() {
   lxTaskList();
   if (first) dlg.querySelector('.lx-task h4').insertAdjacentHTML('beforeend', ' <em class="lx-done">✅ розвʼязано</em>');
 }
+
+// ---------- ⚡ Задача тижня: одна на всіх, тиждень = понеділок (weekKey). Рахуємо «розвʼязано / ще ні» і спроби — не швидкість ----------
+// Доказ — public/{token}/weekly/{тиждень}; приз wk:{тиждень} правила видають лише за ok == true. Таблицю збирає кабінет викладача в board/main (лише refCode та ім'я).
+const WK_TASKS = [
+  ['wk-vowels', 2, 'Голосні літери', 'Рядок латинськими літерами (можуть бути пробіли). Виведи, скільки в ньому голосних: <code>a e i o u</code> — великих і малих.', [['Hello World', '3'], ['rhythm', '0'], ['AEIOU aeiou', '10'], ['Programming is fun', '5']], 'Python: input() читає весь рядок. C: fgets, C++: getline(cin, s)'],
+  ['wk-stairs', 2, 'Числові сходинки', 'Число <code>n</code>. Виведи n рядків: у першому <code>1</code>, у другому <code>1 2</code>, у третьому <code>1 2 3</code> і так далі.', [['3', '1\n1 2\n1 2 3'], ['1', '1'], ['5', '1\n1 2\n1 2 3\n1 2 3 4\n1 2 3 4 5']], 'Два цикли: зовнішній — рядки, внутрішній — числа від 1 до номера рядка'],
+  ['wk-second', 3, 'Срібний призер', 'Спершу <code>n</code>, далі n цілих чисел (серед них є хоча б два різні). Виведи друге за величиною <b>різне</b> число.', [['5\n3\n9\n2\n9\n7', '7'], ['2\n1\n2', '1'], ['4\n-1\n-5\n-3\n-1', '-3'], ['6\n4\n4\n4\n8\n8\n1', '4']], 'Тримай два числа: найбільше і друге. Однакове з найбільшим — не друге!'],
+  ['wk-collatz', 2, 'Гра Коллатца', 'Число <code>n</code> ≥ 1. Поки воно не 1: парне — ділимо на 2, непарне — множимо на 3 і додаємо 1. Виведи, скільки кроків знадобилось.', [['6', '8'], ['1', '0'], ['27', '111'], ['16', '4']], 'Цикл while n != 1 і лічильник кроків'],
+  ['wk-perfect', 3, 'Досконале число', 'Число <code>n</code>. Виведи <code>так</code>, якщо сума його дільників (без самого n) дорівнює n, інакше <code>ні</code>. Приклад: 6 = 1 + 2 + 3.', [['6', 'так'], ['28', 'так'], ['12', 'ні'], ['1', 'ні'], ['496', 'так']], 'Перебери d від 1 до n − 1 і додавай ті, де n % d == 0'],
+  ['wk-caesar', 3, 'Шифр Цезаря', 'Спершу зсув <code>k</code> (0…25), далі слово з малих латинських літер. Зсунь кожну літеру на k вперед по алфавіту (після z знову a) і виведи шифр.', [['3\nabc', 'def'], ['1\nzoo', 'app'], ['13\nhello', 'uryyb'], ['0\ncode', 'code']], 'Номер літери: ord(c) − ord("a"); новий = (номер + k) % 26'],
+  ['wk-revnum', 2, 'Число навпаки', 'Невідʼємне ціле число. Виведи його цифри у зворотному порядку без нулів попереду.', [['1230', '321'], ['5', '5'], ['1000', '1'], ['0', '0'], ['907', '709']], 'Збирай нове число: r = r * 10 + n % 10, а n відкидає останню цифру'],
+  ['wk-coins', 2, 'Решта монетками', 'Сума в гривнях. Монети бувають по 10, 5, 2 і 1. Виведи найменшу кількість монет, якими можна видати цю суму.', [['18', '4'], ['0', '0'], ['7', '2'], ['99', '12']], 'Спершу бери найбільші монети, скільки влізе, потім менші'],
+].map(([id, lv, t, d, tests, hint]) => ({ id, lv, t, d, tests, hint }));
+const WK_PRIZE = 30, WK_EPOCH = '2026-12-21'; // понеділок першого тижня; далі задачі йдуть по колу
+const wkTask = (w = weekKey()) => { const i = Math.round((parseIso(w) - parseIso(WK_EPOCH)) / 6048e5), n = WK_TASKS.length; return WK_TASKS[(i % n + n) % n]; };
+console.assert(wkTask('2026-12-21') === WK_TASKS[0] && wkTask('2026-12-28') === WK_TASKS[1] && wkTask('2026-12-14') === WK_TASKS[7], 'wkTask');
+const wkLeft = w => { const d = Math.max(0, Math.ceil((instant(addDays(w, 7), 0, BASE_TZ) - Date.now()) / 864e5)); return d <= 1 ? 'останній день' : `ще ${d} ${plural(d, 'день', 'дні', 'днів')}`; };
+// рядки таблиці: з board (синхронізує викладач) + мій результат одразу з мого документа
+function wkRows(w = weekKey()) {
+  const myId = token ? refCode(token) : '', mine = meWeekly[w];
+  const rows = (board?.wkw === w ? board.list || [] : []).filter(x => x.wk && x.id !== myId).map(x => ({ n: x.n, av: x.av, lvl: x.lvl, ok: x.wk.o, t: x.wk.t }));
+  if (mine) rows.push({ n: 'Ти', av: meAv(), lvl: myGrowth().lvl, ok: mine.ok ? 1 : 0, t: mine.tries, me: 1 });
+  return rows.sort((a, b) => b.ok - a.ok || (b.me || 0) - (a.me || 0) || a.n.localeCompare(b.n, 'uk')); // без сортування за спробами — це не гонка
+}
+const wkTries = t => `${t} ${plural(t, 'спроба', 'спроби', 'спроб')}`;
+function wkBoardHtml(w = weekKey()) {
+  const rows = wkRows(w), ok = rows.filter(r => r.ok).length;
+  return `<div class="wk-bd"><h4>📋 Таблиця тижня</h4><p class="wk-sum"><b>✅ ${ok}</b> ${plural(ok, 'розвʼязав', 'розвʼязали', 'розвʼязали')} · <b>💪 ${rows.length - ok}</b> ще в процесі</p>
+    ${rows.length ? `<ul>${rows.map(r => `<li class="${r.ok ? 'ok' : ''}${r.me ? ' me' : ''}"><span class="wk-av">${avatarSvg(r.av || AV_DEFAULT, r.lvl, 30)}</span><b>${esc(r.n)}</b><em>${r.ok ? '✅' : '⏳'}</em><small>${wkTries(r.t)}</small></li>`).join('')}</ul>` : '<p class="muted small">Поки ніхто не пробував — будь першим 🚀</p>'}
+    <p class="muted small">Рахуємо лише «розвʼязано / ще ні», а не швидкість. Спроб може бути скільки завгодно.</p></div>`;
+}
+// картка-запрошення (рейтинг і бокове меню розширеного вигляду)
+function wkCard(mini) {
+  const w = weekKey(), T = wkTask(w), m = meWeekly[w], ok = wkRows(w).filter(r => r.ok).length;
+  return `<button type="button" class="wk-card${mini ? ' mini' : ''}${m?.ok ? ' done' : ''}" data-wkopen><span class="wk-ic" aria-hidden="true">⚡</span>
+    <span class="wk-tx"><small>Задача тижня · ${wkLeft(w)}</small><b>${esc(T.t)}</b><em>${m?.ok ? `✅ Розвʼязано · ${wkTries(m.tries)}` : m ? `💪 ${wkTries(m.tries)} — ти близько!` : `Приз +${WK_PRIZE} 🪙`}${mini ? '' : ` · ✅ ${ok} ${plural(ok, 'учень', 'учні', 'учнів')}`}</em></span>
+    ${mini ? '' : `<span class="wk-go">${m?.ok ? 'Таблиця' : 'Розвʼязати'} →</span>`}</button>`;
+}
+function wkOpen() {
+  let l = 'py'; try { l = localStorage.getItem('rozklad-wk-lang') || 'py'; } catch {}
+  lxTaskOpen(LX_LANGS[l] ? l : 'py', weekKey());
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-wkopen]')) wkOpen(); });
+// спроба: записуємо кожну перевірку; після «розвʼязано» документ заморожено (правила), приз — один раз
+function wkTry(w, ok, code, lang, res) {
+  const cur = meWeekly[w];
+  if (cur?.ok) { if (ok) res.insertAdjacentHTML('beforeend', '<li class="win">✅ Задачу тижня вже зараховано — молодець!</li>'); return; }
+  const tries = (cur?.tries || 0) + 1;
+  res.insertAdjacentHTML('beforeend', ok ? `<li class="win">🎉 Задачу тижня розвʼязано${tries > 1 ? ` з ${tries}-ї спроби` : ' з першої спроби'}! +${WK_PRIZE} 🪙</li>`
+    : `<li class="muted">Спроба ${tries}. Помилки — це нормально: у таблиці лише «розвʼязано / ще ні».</li>`);
+  if (!token || !F) return;
+  F.setDoc(F.doc(db, 'public', token, 'weekly', w), { ok, tries, lang, code: code.slice(0, 20000), task: wkTask(w).id, at: F.serverTimestamp() })
+    .then(() => { if (ok && typeof kClaim === 'function') kClaim('wk:' + w, WK_PRIZE); })
+    .catch(() => toast('Спробу не збережено — перевір інтернет'));
+}
+// 👩‍🏫 Вкладка викладача: хто розвʼязав, скільки спроб, код
+let wkTW = '';
+function wkTeacher() {
+  const box = $('#tWeekly');
+  if (!box || $('#tab-weekly')?.hidden) return;
+  const w = wkTW || weekKey(), T = wkTask(w), now = weekKey();
+  const rows = Object.entries(students).filter(([, st]) => st.token && !st.test && !st.archived).map(([n, st]) => ({ n, d: wklys[w + '@' + st.token] }))
+    .sort((a, b) => (b.d ? b.d.ok ? 2 : 1 : 0) - (a.d ? a.d.ok ? 2 : 1 : 0) || a.n.localeCompare(b.n, 'uk'));
+  const ok = rows.filter(r => r.d?.ok).length, tried = rows.filter(r => r.d && !r.d.ok).length;
+  const h = `<div class="wk-t">
+    <header class="wk-th"><button type="button" class="round" data-wkw="-7" aria-label="Попередній тиждень">‹</button>
+      <div><small>Тиждень з ${longDate(w)}${w === now ? ' · поточний' : ''}</small><h3>⚡ ${esc(T.t)} <span>${'★'.repeat(T.lv)}${'☆'.repeat(3 - T.lv)}</span></h3></div>
+      <button type="button" class="round" data-wkw="7" aria-label="Наступний тиждень"${w >= now ? ' disabled' : ''}>›</button></header>
+    <p class="wk-td">${T.d}</p>
+    <div class="wk-kpi"><div class="ok"><b>${ok}</b><span>розвʼязали</span></div><div class="try"><b>${tried}</b><span>ще пробують</span></div><div><b>${rows.length - ok - tried}</b><span>не пробували</span></div><div><b>+${WK_PRIZE} 🪙</b><span>приз</span></div></div>
+    <table class="wk-tbl"><thead><tr><th>Учень</th><th>Статус</th><th>Спроб</th><th>Мова</th><th>Остання спроба</th><th></th></tr></thead><tbody>
+    ${rows.map(({ n, d }) => `<tr class="${d?.ok ? 'ok' : d ? 'try' : 'no'}"><td><b>${esc(n)}</b></td><td>${d?.ok ? '✅ розвʼязано' : d ? '⏳ пробує' : '—'}</td><td>${d ? d.tries : ''}</td><td>${d ? LX_LANGS[d.lang] || '' : ''}</td>
+      <td>${d && ms(d.at) ? lxAgo(ms(d.at)) : ''}</td><td>${d?.code ? `<button type="button" class="btn ghost sm" data-wkcode="${esc(w + '@' + students[n].token)}">👁 Код</button>` : ''}</td></tr>`).join('')}</tbody></table>
+    <p class="muted small">Учні бачать лише імена й «розвʼязано / ще ні» зі спробами. Таблиця для учнів оновлюється, коли відкрито цей кабінет. Код бачиш тільки ти.</p></div>`;
+  if (box._html !== h) box.innerHTML = box._html = h;
+}
+$('#tWeekly')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-wkw]');
+  if (b) { wkTW = addDays(wkTW || weekKey(), +b.dataset.wkw); if (wkTW >= weekKey()) wkTW = ''; return wkTeacher(); }
+  const c = e.target.closest('[data-wkcode]'), d = c && wklys[c.dataset.wkcode];
+  if (!d) return;
+  let dlg = $('#wkCodeDlg');
+  if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'wkCodeDlg'; dlg.className = 'lx-dlg wk-code'; document.body.append(dlg); dlg.addEventListener('click', e => (e.target === dlg || e.target.closest('[data-wkx]')) && dlg.close()); }
+  const n = Object.keys(students).find(k => students[k].token === c.dataset.wkcode.split('@')[1]) || '';
+  dlg.innerHTML = `<div class="lx-hd"><h3>${esc(n)} · ${esc(LX_LANGS[d.lang] || '')}</h3><span class="lx-prog">${d.ok ? '✅ розвʼязано' : '⏳ ще ні'} · ${wkTries(d.tries)}</span><button type="button" class="x" data-wkx aria-label="Закрити">✕</button></div><pre class="wk-pre">${esc(d.code || '')}</pre>`;
+  dlg.showModal();
+});
 
 // ---------- 🕰️ Машина часу: знімок коду після кожного збереження; за 2 хв редагування — один знімок ----------
 function lxSnap(id, code, force) {

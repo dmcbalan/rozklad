@@ -20,6 +20,7 @@ const monday = (() => { const d = new Date(); const k = (d.getUTCDay() + 6) % 7;
     await setDoc(doc(db, 'public', T2), { name: 'Тест', present: 0, xpc: 100000, test: true });
     await setDoc(doc(db, 'public', T3), { name: 'Оля', present: 9, streak: 7, xpc: 0 });
     await setDoc(doc(db, 'public', T4), { name: 'Ліна', present: 1, xpc: 0 });
+    await setDoc(doc(db, 'public', 'tokWk'), { name: 'Макс', present: 1, xpc: 0 });
     await setDoc(doc(db, 'public', T3, 'wallet', 'me'), { earned: 0, spent: 60, bought: ['frz1'], last: 'frz1' });
     await setDoc(doc(db, 'public', T3, 'spins', monday), { prize: 11, created: new Date() });
     await setDoc(doc(db, 'public', T3, 'spins', '2026-01-05'), { prize: 2, created: new Date() });
@@ -177,6 +178,20 @@ const monday = (() => { const d = new Date(); const k = (d.getUTCDay() + 6) % 7;
   await res('монети «тренажер дня» з k=mem (не проходив)', false, claimK('tr:' + today, 'mem'));
   await res('k у чужій нагороді', false, claimK('q:' + today, 'bin'));
   await res('монети «тренажер дня» лише за новим тренажером (k=bin)', true, claimK('tr:' + today, 'bin'));
+
+  console.log('Задача тижня:');
+  const W = 'tokWk', wk = (d, w = monday) => setDoc(doc(db, 'public', W, 'weekly', w), { ok: false, tries: 1, lang: 'py', code: 'print(1)', task: 'wk-vowels', at: serverTimestamp(), ...d });
+  const wkClaim = n => claim(W, 'wk:' + monday, n, { earned: 0, spent: 0, bought: [] });
+  await res('приз тижня без жодної спроби', false, wkClaim(30));
+  await res('спроба 1 (не розвʼязано)', true, wk({}));
+  await res('приз тижня, поки не розвʼязано', false, wkClaim(30));
+  await res('спроба з тим самим лічильником', false, wk({ tries: 1 }));
+  await res('спроба з чужим полем', false, wk({ tries: 2, xp: 5 }));
+  await res('спроба за давній тиждень', false, wk({}, old));
+  await res('спроба 2 — розвʼязано', true, wk({ ok: true, tries: 2 }));
+  await res('приз тижня 100 замість 30', false, wkClaim(100));
+  await res('приз тижня +30', true, wkClaim(30));
+  await res('після «розвʼязано» змінити не можна', false, wk({ ok: true, tries: 3 }));
 
   console.log('Читання:');
   await res('учень читає свій гаманець', true, getDoc(doc(db, 'public', T, 'wallet', 'me')));

@@ -369,10 +369,22 @@ service cloud.firestore {
           || (k[0] == 'map' && k[1].matches('[0-6]') && n == 20 && mapLessons() >= (int(k[1]) + 1) * 6)
           || (k[0] == 'bp' && bpOk(k[1], n))
           || (k[0] == 'lotc' && n == 100 && lotPrize(k[1]) == 3)
-          || (k[0] == 'lotl' && n == 0 && lotPrize(k[1]) == 4));
+          || (k[0] == 'lotl' && n == 0 && lotPrize(k[1]) == 4)
+          || (k[0] == 'wk' && n == 30 && weekOk(k[1]) && has('weekly', k[1]) && get(/databases/$(db)/documents/public/$(token)/weekly/$(k[1])).data.ok == true));
       }
       // приз місячної лотереї (LOT у app.js): 3 — монети, 4 — легендарна картка
       function lotPrize(m) { return has('gifts', 'lot-' + m) ? get(/databases/$(db)/documents/public/$(token)/gifts/$('lot-' + m)).data.prize : -1; }
+      // ⚡ Задача тижня (lab.js): id = понеділок тижня; кожна перевірка — +1 спроба; після ok == true документ не змінюється
+      match /weekly/{w} {
+        allow read: if true;
+        allow create, update: if exists(/databases/$(db)/documents/public/$(token)) && weekOk(w)
+          && request.resource.data.keys().hasOnly(['ok', 'tries', 'lang', 'code', 'task', 'at'])
+          && request.resource.data.ok is bool && request.resource.data.tries is int && request.resource.data.tries >= 1 && request.resource.data.tries <= 999
+          && request.resource.data.lang in ['py', 'c', 'cpp'] && request.resource.data.code is string && request.resource.data.code.size() <= 20000
+          && request.resource.data.task is string && request.resource.data.task.size() <= 20 && request.resource.data.at == request.time
+          && (resource == null || (resource.data.ok == false && request.resource.data.tries > resource.data.tries));
+        allow delete: if isTeacher();
+      }
       // 😄 Настрій дня: один документ me, учень міняє його сам; викладач бачить біля імені
       match /mood/{id} {
         allow read: if true;
@@ -545,6 +557,7 @@ service cloud.firestore {
     match /{path=**}/claims/{id} { allow read: if isTeacher(); }
     match /{path=**}/mood/{id} { allow read: if isTeacher(); }
     match /{path=**}/frz/{id} { allow read: if isTeacher(); }
+    match /{path=**}/weekly/{id} { allow read: if isTeacher(); }
     // Портфоліо: відкривається за власним кодом (не кодом кабінету), пише лише викладач
     match /portfolio/{pid} {
       allow get: if true;

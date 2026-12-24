@@ -96,6 +96,7 @@ const rank = lvl => RANKS[Math.min(RANKS.length - 1, Math.floor((lvl - 1) / 2))]
 // typ/ і mouse/ — перші версії призів (друк і сніжки), кожен такий приз рахуємо як TR_OLD_XP
 const TR_KINDS = ['typ', 'keys', 'click', 'drag', 'bug', 'mem', 'math', 'clr', 'bot', 'out', 'bin'], TR_OLD_XP = 10;
 let meTrain = {}, meTrainReady = false, trains = {};
+let meWeekly = {}, wklys = {}; // ⚡ задача тижня (lab.js): мої спроби / усі спроби (у викладача)
 let meTyp = {}, typs = {}, meMs = {}, mss = {};
 const XP = { lesson: 10, hw: 15, medal: 5, review: 50, reviewNext: 15, prac: 30, exam: 60 }; // review — за перший текстовий відгук, reviewNext — за кожен наступний
 const REVIEW_CUT = '2026-12-05'; // відгуки до цієї дати лишаються по +50 (вже нараховані), з неї — +50 лише за перший
@@ -605,6 +606,7 @@ function openTSet() {
     <section><h4>Тема</h4>${seg('theme', [['light', 'Світла'], ['dark', 'Темна']])}</section>
     <section><h4>Акцентний колір</h4><div class="ts-acc">${TS_ACC.map(([c, t]) => `<label title="${t}"><input type="radio" name="acc" value="${c}"${(p.acc || '') === c ? ' checked' : ''}><i style="${c ? `background:${c}` : ''}" class="${c ? '' : 'ts-def'}"></i><span class="sr">${t}</span></label>`).join('')}</div></section>
     <section><h4>Фон</h4>${seg('bg', TS_BG)}</section>
+    <section><h4>Вигляд кабінету</h4>${seg('pro', [['', 'Звичайний'], ['1', 'Розширений (бокове меню)']])}</section>
     <section><h4>Розклад</h4>${seg('compact', [['', 'Просторий'], ['1', 'Компактний']])}</section>
     <section><h4>Робочі години (для вільних вікон у «Робочому дні»)</h4><div class="ts-hrs"><select name="from" aria-label="З">${HOURS.map(h => `<option value="${h}"${+(p.from || 9) === h ? ' selected' : ''}>з ${pad(h)}:00</option>`).join('')}</select><select name="to" aria-label="До">${[...HOURS.slice(1), 24].map(h => `<option value="${h}"${+(p.to || 21) === h ? ' selected' : ''}>до ${pad(h)}:00</option>`).join('')}</select></div></section>
     <section><h4>Звук нагадувань</h4>${seg('sound', TS_SND.map(([v, t]) => [v === 'bell' ? '' : v, t]))}<p class="ts-hint">Звучить за 5 хвилин до заняття</p></section>
@@ -1028,7 +1030,7 @@ function forget() {
 
 // ---------- Нижнє меню на телефоні: екрани Розклад / Чат / Профіль / Налаштування ----------
 // Екран у викладача: 'tab:marks' — його кабінет з однією вкладкою на весь екран
-const VIEWS = ['schedule', 'chat', 'profile', 'settings', 'tab:marks', 'tab:students', 'tab:chats', 'tab:hw', 'tab:stats', 'tab:requests', 'tab:trials', 'tab:contest'];
+const VIEWS = ['schedule', 'chat', 'profile', 'settings', 'tab:marks', 'tab:students', 'tab:chats', 'tab:hw', 'tab:stats', 'tab:requests', 'tab:trials', 'tab:contest', 'tab:weekly'];
 let meMissing = false, curView = 'schedule';
 function setView(v) {
   curView = v;
@@ -1061,7 +1063,7 @@ function renderNav() {
     ? [['schedule', 'cal', 'Розклад'], ['tab:marks', 'check', 'Відмітки'], ['tab:students', 'users', 'Учні'], ['tab:chats', 'chat', 'Чати', cnt('#chatCount')],
        ['settings', 'more', 'Ще', cnt('#hwCount') + cnt('#reqCount') + cnt('#trialCount')]]
     : [['schedule', 'cal', 'Розклад'], ['chat', 'chat', 'Чат', cnt('#meUnread')], ['profile', 'user', 'Профіль'], ['settings', 'gear', 'Налаштування']];
-  const active = ['tab:hw', 'tab:stats', 'tab:requests', 'tab:trials', 'tab:contest'].includes(curView) ? 'settings' : curView;
+  const active = ['tab:hw', 'tab:stats', 'tab:requests', 'tab:trials', 'tab:contest', 'tab:weekly'].includes(curView) ? 'settings' : curView;
   $('.bnav').innerHTML = items.map(([v, i, t, n]) => `<button data-view="${v}"${v === active ? ' class="on"' : ''}><svg viewBox="0 0 24 24">${NAV_ICON[i]}</svg>${t}${n ? `<b>${n}</b>` : ''}</button>`).join('');
   $('#signin').hidden = !!me || teacherNav;
   $('#signinErr').hidden = !(token && meMissing);
@@ -1072,6 +1074,7 @@ function renderNav() {
     teacherNav && ['go:tab:requests', '📝', 'Заявки', cnt('#reqCount') ? `нових ${cnt('#reqCount')}` : ''],
     teacherNav && ['go:tab:trials', '🎁', 'Пробні уроки', cnt('#trialCount') ? `заплановано ${cnt('#trialCount')}` : ''],
     teacherNav && ['go:tab:contest', '🏆', 'Челендж місяця', contest[monthKey()] ? contest[monthKey()].title : 'не оголошено'],
+    teacherNav && $('#tab-weekly') && ['go:tab:weekly', '⚡', 'Задача тижня', ''],
     teacherNav && ['go:tab:stats', '📊', 'Статистика', ''],
     teacherNav && ['tset', '⚙️', 'Налаштування кабінету', 'тема, колір, звук, фінанси'],
     teacherNav && ['backup', '⬇️', 'Завантажити копію даних', lastBackupText()],
@@ -1301,14 +1304,45 @@ function renderTeacher() {
   renderStats(rem);
   renderRequests();
   renderContestAdmin();
+  if (typeof wkTeacher === 'function') wkTeacher();
   renderChats();
   renderSubs();
   renderVids();
   renderNewRevs();
   syncReviews();
+  tProLayout();
   if ($('#awardDlg').open) openAwards($('#awardDlg').dataset.name);
   syncPublic(recs, rem);
 }
+
+// 🖥 Розширений вигляд кабінету викладача: вкладки — бокове меню, зверху панель показників (≥1100px, CSS)
+function tProLayout() {
+  const on = isTeacher && !!tPrefs().pro, tabs = $('#panel .tabs'), head = $('#panel .panel-head');
+  document.body.classList.toggle('t-pro', on);
+  if (!tabs || !head) return;
+  if (on && tabs.parentElement === head) $('#panel').prepend(tabs);
+  if (!on && tabs.parentElement !== head) head.insertBefore(tabs, $('#seed'));
+  let d = $('#tDash');
+  if (!on) { if (d) d.hidden = true; return; }
+  if (!d) { head.insertAdjacentHTML('afterend', '<div id="tDash" class="td-dash"></div>'); d = $('#tDash'); }
+  d.hidden = false;
+  const now = Date.now(), today = tzParts(BASE_TZ, now).date, sl = slotsOn(today);
+  const les = Object.keys(sl).map(Number).sort((a, b) => a - b).filter(h => sl[h].student && !sl[h].cancelled && !sl[h].frozen && sl[h].kind !== 'busy');
+  const nowMin = (now - instant(today, 0, BASE_TZ)) / 6e4, next = les.find(h => h * 60 + 60 > nowMin);
+  const act = Object.values(students).filter(s => s.token && !s.archived && !s.test), online = act.filter(s => now - (presence[s.token] || 0) < ONLINE_MS).length;
+  const w = weekKey(), wk = act.filter(s => wklys[w + '@' + s.token]), wok = wk.filter(s => wklys[w + '@' + s.token].ok).length;
+  const tile = (tab, ic, v, t, sub, hot) => `<button type="button" class="td-t${hot ? ' hot' : ''}" data-tdgo="${tab}"><i aria-hidden="true">${ic}</i><b>${v}</b><span>${t}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
+  const h = `<div class="td-hello"><small>${DAYS[dayIdx(parseIso(today))]}, ${longDate(today)}</small><b>${les.length ? `Сьогодні ${les.length} ${plural(les.length, 'заняття', 'заняття', 'занять')}` : 'Сьогодні вільний день'}</b>
+      <span>${next != null ? `Далі: <b>${hm(next * 60)}</b> · ${esc(sl[next].student)}` : les.length ? 'Усі заняття на сьогодні позаду 🎉' : 'Час для планів і перевірки ДЗ'}</span></div>
+    ${tile('students', '👥', act.length, plural(act.length, 'учень', 'учні', 'учнів'), `🟢 ${online} онлайн`)}
+    ${tile('hw', '📬', cnt('#hwCount'), 'ДЗ на перевірку', '', cnt('#hwCount'))}
+    ${tile('chats', '💬', cnt('#chatCount'), 'непрочитаних', '', cnt('#chatCount'))}
+    ${tile('requests', '📝', cnt('#reqCount') + cnt('#trialCount'), 'заявки й пробні', '', cnt('#reqCount'))}
+    ${$('#tab-weekly') ? tile('weekly', '⚡', `${wok}<em>/${wk.length}</em>`, 'задача тижня', 'розвʼязали / пробували') : ''}`;
+  if (d._html !== h) d.innerHTML = d._html = h;
+}
+$('#panel').addEventListener('click', e => { const b = e.target.closest('[data-tdgo]'); if (b) showTab($('#panel .tabs'), b.dataset.tdgo); });
+$('#tProBtn')?.addEventListener('click', () => { const q = tPrefs(); q.pro ? delete q.pro : q.pro = '1'; tSave(q); });
 
 function renderMarks(rem) {
   // Усі учні; хто має заняття цього дня — зверху. Кожен клік = окремий урок.
@@ -3104,7 +3138,7 @@ function syncBoard(recs) {
   const mon = monthKey(), keep = board?.base?.m === mon, old = keep ? board.base.xp || {} : {}, base = {}, list = [];
   const today = parseIso(tzParts(BASE_TZ, Date.now()).date);
   const rows = Object.entries(students).filter(([, st]) => st.token && !st.test && !st.archived && !st.lbHide && !avatars[st.token]?.lbOff); // lbOff — учень сам прибрав себе
-  const first = n => n.trim().split(/\s+/)[0], dup = {};
+  const first = n => n.trim().split(/\s+/)[0], dup = {}, wkw = weekKey();
   rows.forEach(([n]) => dup[first(n)] = (dup[first(n)] || 0) + 1);
   for (const [n, st] of rows) {
     const r = recs[n] || [], t = attTotals(r);
@@ -3114,9 +3148,9 @@ function syncBoard(recs) {
     base[id] = id in old ? old[id] : Math.max(0, g.xp - XP.lesson * (t.m[mon] || 0));
     const av = avatars[st.token];
     list.push({ id, n: dup[w[0]] > 1 && w[1] ? `${w[0]} ${w[1][0]}.` : w[0], av: av ? { ...Object.fromEntries(Object.keys(AV_DEFAULT).map(k => [k, av[k] || AV_DEFAULT[k]])), ...(danceOk(av.dance, g.lvl) && av.dance !== 'none' ? { dance: av.dance } : {}), ...(av.frame !== 'none' && frameOk(av.frame, g.lvl, progress(r).best) ? { frame: av.frame } : {}) } : null,
-      lvl: g.lvl, xp: g.xp, mx: Math.max(0, g.xp - base[id]), st: progress(r).streak, md: g.medals.length, nw: (today - parseIso(t.first)) / 864e5 <= LB_NEW_DAYS ? 1 : 0 });
+      lvl: g.lvl, xp: g.xp, mx: Math.max(0, g.xp - base[id]), st: progress(r).streak, md: g.medals.length, nw: (today - parseIso(t.first)) / 864e5 <= LB_NEW_DAYS ? 1 : 0, ...(wklys[wkw + '@' + st.token] ? { wk: { o: wklys[wkw + '@' + st.token].ok ? 1 : 0, t: wklys[wkw + '@' + st.token].tries } } : {}) });
   }
-  const data = { list, base: { m: mon, xp: base } }, json = JSON.stringify(data);
+  const data = { list, base: { m: mon, xp: base }, wkw }, json = JSON.stringify(data);
   if (synced.board === json) return;
   synced.board = json;
   run(F.setDoc(F.doc(db, 'board', 'main'), data));
@@ -3163,7 +3197,7 @@ function renderBoard() {
   const heroes = [['🚀', 'Ривок місяця', best('mx'), x => `${x.mx} XP за місяць`], ['🔥', 'Найдовша серія', best('st'), x => `${x.st} ${plural(x.st, 'урок', 'уроки', 'уроків')} поспіль`],
     ['🏅', 'Колекціонер медалей', best('md'), x => `${x.md} ${plural(x.md, 'медаль', 'медалі', 'медалей')}`], ['🌱', 'Найкращий новачок', best('xp', x => x.nw), x => `рівень ${x.lvl}`]]
     .filter(h => h[2] && h[2][{ '🚀': 'mx', '🔥': 'st', '🏅': 'md', '🌱': 'xp' }[h[0]]] > 0);
-  const html = `<div class="rt">
+  const html = `${typeof wkCard === 'function' ? wkCard() : ''}<div class="rt">
     <header class="rt-hd"><span class="rt-cup">🏆</span><div><h3>Рейтинг учнів</h3><p>Найактивніші учні Balan Study</p></div></header>
     <div class="rt-tabs" role="tablist">${LB_TABS.map(([id, ic, t]) => `<button type="button" role="tab" aria-selected="${tab === id}" class="${tab === id ? 'on' : ''}" data-rttab="${id}"><i>${ic}</i>${t}</button>`).join('')}</div>
     <p class="rt-note">${tab === 'month' ? `<span class="rt-cd" data-rtend="${lbEnd()}">⏳ <b>—</b></span>` : ''}${note}</p>
@@ -7301,6 +7335,7 @@ if (!configured) {
       mine('mouse', m => { meMs = m; window.typRefresh?.forEach(f => f()); });
       mine('train', m => { meTrain = m; meTrainReady = true; window.typRefresh?.forEach(f => f()); });
       mine('vids', m => meVids = m);
+      mine('weekly', m => meWeekly = m);
       mine('notebook', m => { meNotebook = m; meNotebookReady = true; });
       mine('praise', m => mePraise = m);
       mine('notifs', m => meNotifs = m);
@@ -7365,7 +7400,7 @@ if (!configured) {
             F.onSnapshot(F.collectionGroup(db, 'photos'), s => {
               photos = {}; s.forEach(d => photos[d.id] = { ...d.data(), token: d.ref.parent.parent.id }); photosFresh = !s.metadata.fromCache; render();
             }, e => toast(e.message)),
-            ...['subs', 'spins', 'avatar', 'ratings', 'presence', 'gifts', 'vids', 'eggs', 'typ', 'mouse', 'train', 'trade', 'claims', 'mood', 'frz'].map(name => F.onSnapshot(F.collectionGroup(db, name), s => {
+            ...['subs', 'spins', 'avatar', 'ratings', 'presence', 'gifts', 'vids', 'eggs', 'typ', 'mouse', 'train', 'trade', 'claims', 'mood', 'frz', 'weekly'].map(name => F.onSnapshot(F.collectionGroup(db, name), s => {
               const m = {};
               s.forEach(d => m[d.id + '@' + d.ref.parent.parent.id] = { ...d.data({ serverTimestamps: 'estimate' }), id: d.id, token: d.ref.parent.parent.id, root: d.ref.parent.parent.parent.id });
               if (name === 'subs') subs = m;
@@ -7375,6 +7410,7 @@ if (!configured) {
               if (name === 'typ') typs = m;
               if (name === 'mouse') mss = m;
               if (name === 'train') trains = m;
+              if (name === 'weekly') wklys = m;
               if (name === 'vids') vids = m;
               if (name === 'trade') tProofs = m;
               if (name === 'claims') tClaims = m;

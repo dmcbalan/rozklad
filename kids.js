@@ -426,6 +426,23 @@ function kGroups() {
     const o = row.querySelector('.on'); if (o) row.scrollLeft = o.offsetLeft - (row.clientWidth - o.offsetWidth) / 2; }
 }
 
+// ---------- 🖥 Розширений вигляд: картка профілю й задача тижня в боковому меню, панель показників на «Огляді» (видно лише в ui-pro ≥1000px — CSS) ----------
+function kProRender() {
+  const bar = $('#me .me-tabs'), home = $('#tab-me-home');
+  if (!bar || !home) return;
+  if (!$('#kProCard')) bar.insertAdjacentHTML('afterbegin', '<div id="kProCard" class="kp-card"></div>');
+  if (!$('#kProWk')) bar.insertAdjacentHTML('beforeend', '<div id="kProWk" class="kp-wk"></div>');
+  if (!$('#kProKpi')) home.insertAdjacentHTML('afterbegin', '<div id="kProKpi" class="kp-kpi"></div>');
+  const g = myGrowth(), st = me.streak || 0, r = me.remaining ?? 0, put = (id, h) => { const el = $(id); if (el._html !== h) el.innerHTML = el._html = h; };
+  put('#kProCard', `<span class="kp-av">${avatarSvg(meAv(), g.lvl, 64)}<b>${g.lvl}</b></span><div class="kp-who"><b>${esc(me.name.split(/\s+/)[0])}</b><small>${esc(rank(g.lvl))}</small></div>
+    <div class="kp-xp"><i style="width:${Math.round(g.rest / g.need * 100)}%"></i></div><small class="kp-xpt">${g.xp.toLocaleString('uk')} XP · до рівня ${g.lvl + 1}: ${g.need - g.rest}</small>`);
+  put('#kProWk', typeof wkCard === 'function' ? wkCard(true) : '');
+  const tile = (cls, ic, v, t, go) => `<button type="button" class="kp-t ${cls}"${go ? ` data-gotab="${go}"` : ''}><i aria-hidden="true">${ic}</i><b>${v}</b><span>${t}</span></button>`;
+  put('#kProKpi', tile('fire', '🔥', st, `${plural(st, 'урок', 'уроки', 'уроків')} поспіль`, 'me-lessons') + tile('med', '🏅', g.medals.length, plural(g.medals.length, 'медаль', 'медалі', 'медалей'), 'me-awards')
+    + tile('coin', '🪙', kCoins().toLocaleString('uk'), 'Balan Coins', 'me-avatar') + tile('les', '📚', r, `${plural(r, 'урок', 'уроки', 'уроків')} на абонементі`, 'me-lessons')
+    + (typeof wkCard === 'function' ? wkCard() : ''));
+}
+
 // ---------- Малювання (викликає render() з app.js) ----------
 function kidsRender() {
   if (!me) return;
@@ -435,6 +452,7 @@ function kidsRender() {
   for (const a of ['kids', 'teens', 'adults']) b.classList.toggle('aud-' + a, me.aud === a);
   b.classList.toggle('ui-pro', kUiPro()); // розширений вигляд (лише CSS, ≥1000px)
   kGroups();
+  if (kUiPro()) kProRender();
   // шапка: монети, «Усі розділи», «Що нового»
   const hi = $('#meHi');
   if (hi && !hi.querySelector('.k-hi')) hi.insertAdjacentHTML('beforeend', '<div class="k-hi"></div>');
