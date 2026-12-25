@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Правила занять | Balan Study</title>
+<meta name="description" content="Правила занять Balan Study: абонемент, пропуски, перенесення і відпрацювання уроків.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" sizes="192x192">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@600&display=swap" rel="stylesheet">
+<script>try { const t = localStorage.getItem('rozklad-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<style>
+  :root { --bg: #F4F6FF; --surf: #fff; --ink: #0F1733; --mute: #4A5578; --line: #D9DFF5; --acc: #6C5CE7; color-scheme: light; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #070B1A; --surf: #111A33; --ink: #EEF1FF; --mute: #9EABD0; --line: #26335A; --acc: #9B8CFF; color-scheme: dark; } }
+  :root[data-theme="dark"] { --bg: #070B1A; --surf: #111A33; --ink: #EEF1FF; --mute: #9EABD0; --line: #26335A; --acc: #9B8CFF; color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink); font: 16px/1.6 Onest, system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 18px calc(48px + env(safe-area-inset-bottom, 0px)); }
+  .back { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; color: var(--ink); text-decoration: none; font-weight: 600; background: var(--surf); box-shadow: inset 0 0 0 1px var(--line); }
+  .back:hover { box-shadow: inset 0 0 0 1.5px var(--acc); }
+  h1 { margin: 28px 0 6px; font: 600 clamp(26px, 6vw, 38px)/1.15 Unbounded, Onest, sans-serif; }
+  .lead { margin: 0 0 24px; color: var(--mute); }
+  ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  li { display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-radius: 18px; background: var(--surf); box-shadow: inset 0 0 0 1px var(--line); }
+  li span { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; background: var(--bg); }
+  li p { margin: 0; align-self: center; }
+  li:first-child { box-shadow: inset 0 0 0 1.5px var(--acc); }
+  .note { margin: 24px 0 0; color: var(--mute); font-size: 14px; text-align: center; }
+  .note a { color: var(--acc); }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./">← До розкладу</a>
+  <h1>Правила занять</h1>
+  <p class="lead">Щоб заняття проходили чесно і для учня, і для викладача.</p>
+  <ol>
+    <li><span aria-hidden="true">💳</span><p>Кошти за абонемент не повертаються. Натомість жоден оплачений урок не пропадає: усі уроки повністю відпрацьовуються.</p></li>
+    <li><span aria-hidden="true">🚫</span><p>Якщо учень пропускає урок без попередження, урок списується з абонемента.</p></li>
+    <li><span aria-hidden="true">⏰</span><p>Про пропуск чи перенесення достатньо попередити хоча б за 1 хвилину до початку уроку. Тоді урок переноситься без списання.</p></li>
+    <li><span aria-hidden="true">👨‍🏫</span><p>Якщо урок скасовує або пропускає викладач, урок не списується, а додається до абонемента.</p></li>
+    <li><span aria-hidden="true">⏳</span><p>Урок можна закінчити пізніше. Наприклад, учень позаймався 45 хвилин і мусить терміново піти: решту 15 хвилин відпрацюємо на наступному занятті.</p></li>
+    <li><span aria-hidden="true">🕒</span><p>Якщо учень запізнюється, урок закінчується у звичний час. Якщо ж запізнюється викладач, увесь пропущений час відпрацьовується.</p></li>
+    <li><span aria-hidden="true">📶</span><p>Якщо урок зірвався через інтернет чи техніку викладача, час відпрацьовується. Якщо через техніку учня, урок переносимо за домовленістю.</p></li>
+    <li><span aria-hidden="true">❄️</span><p>На час хвороби чи канікул абонемент можна заморозити: уроки збережуться до повернення.</p></li>
+  </ol>
+  <p class="note">Питання щодо правил? Напишіть у <a href="https://t.me/dmcbalan" target="_blank" rel="noopener">Telegram @dmcbalan</a></p>
+</main>
+</body>
+</html>

@@ -346,11 +346,11 @@ footer :is(.link, .btn) { --f: var(--mute); display: inline-flex; align-items: c
   cursor: pointer; transition: transform .15s, box-shadow .15s, background .15s; }
 footer :is(.link, .btn):hover { transform: translateY(-2px); background: color-mix(in srgb, var(--f) 18%, var(--surf)); box-shadow: inset 0 0 0 1.5px var(--f), 0 8px 20px -10px var(--f); }
 footer [hidden] { display: none !important; }
-/* Правила занять — внизу по центру, сірим */
-.rl-foot { max-width: 720px; margin: 36px auto 14px; padding: 0 16px; text-align: center; color: var(--mute); opacity: .8; font-size: 13px; line-height: 1.55; }
-.rl-foot h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: inherit; }
-.rl-foot ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-@media (max-width: 760px) { .rl-foot { margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); font-size: 12.5px; } }
+/* Посилання на сторінку правил — внизу по центру, сірим */
+.rl-foot { margin: 32px auto 10px; text-align: center; font-size: 13.5px; }
+.rl-foot a { color: var(--mute); opacity: .8; text-decoration: none; border-bottom: 1px dashed currentColor; }
+.rl-foot a:hover { opacity: 1; }
+@media (max-width: 760px) { .rl-foot { margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } }
 .folio-mode .rl-foot { display: none; }
 footer #snowBtn { --f: #5BC0EB; }
 footer .tg-foot { --f: #2AABEE; color: #fff; background: #2AABEE; box-shadow: 0 8px 20px -10px #2AABEE; }
